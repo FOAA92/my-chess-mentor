@@ -364,6 +364,7 @@ $('saved').addEventListener('click', (e) => {
 $('loadpgn').addEventListener('click', () => { const t = $('pgn').value.trim(); if (t) openReview(t); });
 
 let cgames = [];
+const RESULT = { win: 'won', checkmated: 'lost (checkmated)', resigned: 'lost (resigned)', timeout: 'lost on time', abandoned: 'lost (left the game)', lose: 'lost', agreed: 'draw (agreed)', repetition: 'draw (repetition)', stalemate: 'draw (stalemate)', insufficient: 'draw (not enough material)', '50move': 'draw (50-move rule)', timevsinsufficient: 'draw (time vs not enough material)' };
 $('fetch').addEventListener('click', async () => {
   const u = $('user').value.trim().toLowerCase();
   if (!u) return;
@@ -385,7 +386,7 @@ $('fetch').addEventListener('click', async () => {
       const meW = x.white.username.toLowerCase() === u;
       const me = meW ? x.white : x.black, op = meW ? x.black : x.white;
       const d = new Date(x.end_time * 1000).toISOString().slice(0, 10);
-      return '<button data-i="' + i + '">' + d + ', ' + esc(x.time_class) + ', ' + (meW ? 'White' : 'Black') + ' vs ' + esc(op.username) + ' (' + op.rating + '): ' + esc(me.result) + '</button>';
+      return '<button data-i="' + i + '">' + d + ', ' + esc(x.time_class) + ', ' + (meW ? 'White' : 'Black') + ' vs ' + esc(op.username) + ' (' + op.rating + '): ' + esc(RESULT[me.result] || me.result) + '</button>';
     }).join('');
   } catch (e) {
     $('gmsg').textContent = 'chess.com did not answer this browser. Paste the game instead (on chess.com: the game, then Share, then PGN).';

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Chess Mentor</title>
+<meta name="description" content="Remy's own chess trainer: play, review, learn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script src="vendor/chess.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>My Chess Mentor</h1>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-play" aria-selected="true">Play</button>
+      <button role="tab" id="t-review" aria-selected="false">Review</button>
+      <button role="tab" id="t-games" aria-selected="false">My games</button>
+    </div>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="boardrow">
+        <div class="evalbar" id="evalbar" hidden aria-hidden="true"><i id="evalfill" style="height:50%"></i></div>
+        <div class="boardbox"><div class="board" id="board" aria-label="Chess board"></div></div>
+      </div>
+      <div class="ctr" id="nav" hidden>
+        <button id="n-start" aria-label="Start">|&lt;</button>
+        <button id="n-prev" aria-label="Previous move">&lt;</button>
+        <button id="n-next" aria-label="Next move">&gt;</button>
+        <button id="n-end" aria-label="End">&gt;|</button>
+        <button id="flip2">Flip</button>
+      </div>
+    </div>
+
+    <div>
+      <!-- PLAY -->
+      <section id="p-play">
+        <div class="card">
+          <div class="row">
+            <select id="color" aria-label="Your colour"><option value="w">I play White</option><option value="b">I play Black</option><option value="r">Random colour</option></select>
+            <select id="level" aria-label="Engine level"></select>
+          </div>
+          <div class="ctr">
+            <button class="main" id="newgame">New game</button>
+            <button id="undo">Take back</button>
+            <button id="flip">Flip</button>
+            <button id="resign">Resign</button>
+          </div>
+          <label class="inline muted" style="margin-top:8px"><input type="checkbox" id="showeval"> Show the engine's number (off is better practice)</label>
+        </div>
+        <div class="card">
+          <p class="msg" id="pmsg">Press New game.</p>
+          <div class="moves" id="pmoves"></div>
+          <div class="ctr"><button id="toreview" disabled>Review this game</button></div>
+        </div>
+      </section>
+
+      <!-- REVIEW -->
+      <section id="p-review" hidden>
+        <div class="card" id="r-empty">
+          <h2>No game loaded</h2>
+          <p class="muted">Finish a game in Play, or open one from My games.</p>
+        </div>
+        <div class="card" id="r-setup" hidden>
+          <h2 id="r-title">Game</h2>
+          <div class="row">
+            <select id="mycolor" aria-label="Which side you played"><option value="w">I played White</option><option value="b">I played Black</option></select>
+            <select id="depth" aria-label="Review depth"><option value="10">Fast check (depth 10)</option><option value="12" selected>Normal (depth 12)</option><option value="16">Deep (depth 16, slow on phone)</option></select>
+          </div>
+          <div class="ctr"><button class="main" id="run">Review this game</button></div>
+          <div class="bar" id="rbar" hidden><i></i></div>
+          <p class="muted" id="rprog"></p>
+        </div>
+        <div id="r-out" hidden>
+          <div class="card">
+            <div class="stats">
+              <div class="stat"><span class="muted">Your accuracy</span><b id="acc-me">0</b></div>
+              <div class="stat"><span class="muted">Opponent accuracy</span><b id="acc-opp">0</b></div>
+            </div>
+            <svg class="graph" id="graph" viewBox="0 0 100 40" preserveAspectRatio="none" aria-label="Win chance over the game"></svg>
+            <p class="muted" style="margin:6px 0 0">White's winning chances over the game. Tap to jump.</p>
+          </div>
+          <div class="card">
+            <h2>This move</h2>
+            <p class="msg" id="rnote">Pick a move or a key moment.</p>
+            <p class="muted" id="rbest"></p>
+            <div class="ctr"><button id="retry" hidden>Try this move again</button><button id="showbest" hidden>Show best move</button></div>
+          </div>
+          <div class="card">
+            <h2>Key moments</h2>
+            <div class="keys" id="keys"></div>
+          </div>
+          <div class="card">
+            <h2>Your moves</h2>
+            <div class="counts" id="counts"></div>
+          </div>
+          <div class="card">
+            <h2>Move list</h2>
+            <div class="moves" id="rmoves"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MY GAMES -->
+      <section id="p-games" hidden>
+        <div class="card">
+          <h2>From chess.com</h2>
+          <div class="row">
+            <input id="user" aria-label="chess.com username" value="foaa" autocomplete="off">
+            <button class="main" id="fetch">Load my latest games</button>
+          </div>
+          <p class="muted" id="gmsg">Reads your public games. Nothing is sent anywhere else.</p>
+          <div class="games" id="cgames"></div>
+        </div>
+        <div class="card">
+          <h2>Paste a game (PGN)</h2>
+          <textarea id="pgn" aria-label="PGN text" placeholder="[Event &quot;Live Chess&quot;] ... 1. e4 e5 2. Nf3 Nc6 3. c3"></textarea>
+          <div class="ctr"><button class="main" id="loadpgn">Open in Review</button></div>
+        </div>
+        <div class="card">
+          <h2>Saved on this device</h2>
+          <div class="games" id="saved"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+  <p class="foot">My Chess Mentor, phase 1. Engine: Stockfish 19 lite (GPL-3.0) running in your browser. Your games and progress stay on this device.</p>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

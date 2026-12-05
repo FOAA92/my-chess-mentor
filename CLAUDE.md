@@ -1,0 +1,53 @@
+# My Chess Mentor: instructions for Claude Code
+
+Owner: Remy Hamel (GitHub FOAA92). English. Live site: https://foaa92.github.io/my-chess-mentor/
+(GitHub Pages, branch main, folder root; publishes about a minute after a push).
+
+## What this is
+
+Remy's own chess simulator to play, learn, test and train with. Target: a 2026, AAA-looking successor to
+Chessmaster: Grandmaster Edition (2007), plus every chess.com Premium feature rebuilt our own way, free, with AI.
+Personal use first; later maybe to train other people.
+
+Full research, feature list and build order live in Remy's FLOW folder (Google Drive mirror of his laptop):
+`FLOW/Operations/Live/Claude/My-Chess-Mentor/` (PLAN.md, Feature-Map.md) and the chess knowledge in
+`FLOW/Foundation/Skills/Chess/` (Knowledge/Principles, Tactics, Strategy, Endgames, Masters, Glossary;
+Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do not copy them into this repo.
+
+## Phase status
+
+- P1 Play and review: LIVE (2026-12-05). Files: index.html, css/app.css, js/app.js, js/board.js, js/engine.js, js/review.js.
+- Next (Remy's ask, 2026-12-05): **3D presentation layer**, AAA look, several themed piece sets including his
+  **Neon set** (his brand look: dark background, glowing electric purple #A855F7 with cyan accents; confirm with
+  Remy), customizable pieces and boards, animated moves and captures, a 2D toggle like Chessmaster.
+- Then: P2 Train (puzzles, mistakes deck, openings with spaced repetition), P3 Coach (candidates, pros and cons),
+  P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
+
+## Architecture rules
+
+- Static site, no build server needed by Pages. A build step (for example Vite) is fine if the output is committed
+  or deployed by a GitHub Actions workflow; ask Remy before adding Actions.
+- Rules: chess.js 0.10.3 (global `Chess`). Engine: Stockfish 19 lite single-threaded (vendor/stockfish), in a
+  Web Worker through js/engine.js. Keep the engine and rules independent of the renderer so 2D and 3D share them.
+- 3D: three.js is the default choice. Keep a performance tier for phones (lower shadows, smaller textures).
+- Data stays on the device (localStorage). Never put personal data, keys or tokens in the repo; it is public.
+- Outside calls allowed: chess.com public API (works from the live site), Lichess APIs (cloud eval, explorer,
+  tablebase). Anything else: ask Remy first.
+
+## Asset and licence rules
+
+- App licence: GPL-3.0 (ships Stockfish). chess.js BSD-2. Maia-3 is AGPL-3.0.
+- 3D models, textures, sounds, fonts: only CC0, public domain, or licences that allow redistribution in a public
+  repo; record each asset's source and licence in ASSETS.md. Remy can also make assets on his laptop (Blender,
+  ComfyUI with Hunyuan3D, FLUX).
+- No chess.com, Chessmaster or other brand names, art, UI copies or terms (chess.com asks for this explicitly).
+  No real people's likeness or voices.
+
+## Working rules (Remy's)
+
+- Plain, self-explanatory names. File names: underscores between parts, hyphens within, no spaces.
+- No em dashes anywhere (code comments, UI text, docs).
+- Precise numbers, no rounding in anything he reads (show decimals).
+- Big changes: outline first, then build in pieces; test in a real browser (Playwright) on desktop and phone sizes.
+- Ask Remy before: new names, money, new third-party services or installs, publishing anywhere new.
+- Commit message ends with the Co-Authored-By line Claude Code adds.

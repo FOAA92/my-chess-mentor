@@ -1,0 +1,110 @@
+/* ==========================================================================
+   DARK PRISM theme tokens, v2.0 (2026-12-07), LOCKED by Remy 2026-12-07: change only with his approval (v2.1 fix, v3.0 new look)
+   A style, not a brand: never write "Dark Prism" inside an app.
+   Every value below was picked by Remy in Reviews 1 to 7 (see V2-Plan.md).
+   Apps swap themes by swapping this one file: all names use the neutral --ui- prefix.
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+
+  /* ---- Appearance dials (the Appearance panel writes these three) ----
+     Glow:   default 110%, safe range 60 to 160%, slider 0 to 200%
+     Blur:   default 4px, slider 0 to 12px
+     Glass density: default 25% (mostly clear), slider 15 to 60%           */
+  --ui-k: 1.1;                         /* glow strength, 1 = 100% */
+  --ui-k2: 1.165;                      /* glow reach = k ^ 1.6 (set by the panel script) */
+  --ui-blur: 4px;
+  --ui-glass: 0.25;
+
+  /* ---- Surfaces: elevation = a step lighter ---- */
+  --ui-bg: #050407;          /* Void canvas */
+  --ui-s1: #0b0a0e;          /* panels, the rail */
+  --ui-s2: #111015;          /* cards, raised rows */
+  --ui-s3: #18171d;          /* inputs, hover */
+  --ui-s4: #201e26;          /* selected, pressed */
+  --ui-line: rgba(255, 255, 255, 0.07);
+  --ui-line-2: rgba(255, 255, 255, 0.12);
+  --ui-line-3: rgba(255, 255, 255, 0.20);
+  --ui-scrim: rgba(5, 4, 7, 0.6);
+  --ui-glass-bg: rgba(24, 23, 29, var(--ui-glass));   /* pop-ups only: modals, menus, search, toasts */
+  --ui-glass-line: rgba(178, 102, 255, 0.32);
+
+  /* ---- Text ladder (AA on every surface except t4) ---- */
+  --ui-t1: #eeedf2;          /* titles, values */
+  --ui-t2: #a9a6b4;          /* body, labels */
+  --ui-t3: #85818f;          /* hints, meta */
+  --ui-t4: #4b4856;          /* disabled, decoration only */
+
+  /* ---- Accent: Electric Purple ---- */
+  --ui-accent: #8f00ff;       /* fills, active marks, focal glow (Remy's saved favorite, 143 0 255) */
+  --ui-accent-hi: #b266ff;    /* text, links and icons on dark */
+  --ui-accent-soft: rgba(143, 0, 255, 0.16);
+  --ui-accent-line: rgba(143, 0, 255, 0.55);
+
+  /* Glow recipes: every glow scales with the dial (100% = the V1 look, same recipe as the review boards) */
+  --ui-glow: 0 0 0 1px rgba(143, 0, 255, calc(0.75 * var(--ui-k))),
+             0 0 calc(18px * var(--ui-k2)) calc(-2px * var(--ui-k2)) rgba(143, 0, 255, calc(0.75 * var(--ui-k))),
+             0 0 calc(42px * var(--ui-k2)) calc(-8px * var(--ui-k2)) rgba(143, 0, 255, calc(0.55 * var(--ui-k)));
+  --ui-glow-soft: 0 0 calc(18px * var(--ui-k2)) calc(-6px * var(--ui-k2)) rgba(143, 0, 255, var(--ui-k));
+  --ui-glow-text: 0 0 calc(10px * var(--ui-k2)) rgba(143, 0, 255, calc(0.85 * var(--ui-k))),
+                  0 0 calc(26px * var(--ui-k2)) rgba(143, 0, 255, calc(0.45 * var(--ui-k)));
+  --ui-glow-chart: calc(2.2px * var(--ui-k2));   /* blur radius for Glow charts */
+
+  /* ---- Status: vivid, one meaning each ---- */
+  --ui-ok: #00ff41;      /* healthy, done, live */
+  --ui-warn: #ffc224;    /* waiting, caution, at risk */
+  --ui-bad: #ff2e55;     /* failed, blocked */
+  --ui-info: #00f0ff;    /* info, facts */
+  --ui-new: #c6ff00;     /* new, unread */
+  --ui-heat: #ff6b00;    /* effort, cost */
+  --ui-urgent: #ff3d8b;  /* urgent, keep rare */
+  --ui-cold: #7dd3ff;    /* archived, paused, cooling */
+
+  /* ---- Categories: different things, different colors (rule 7).
+     Never two things with one color on the same screen. ---- */
+  --ui-cat-1: #b84dff;   /* violet */
+  --ui-cat-2: #c6ff00;   /* lime   */
+  --ui-cat-3: #4d8dff;   /* blue   */
+  --ui-cat-4: #ffc224;   /* amber  */
+  --ui-cat-5: #00f0ff;   /* cyan   */
+  --ui-cat-6: #ff3d8b;   /* pink   */
+  --ui-cat-5-dash: none;   /* line style for series 5: dashed in colour-blind mode */
+  --ui-cat-6-dash: none;   /* line style for series 6: dotted in colour-blind mode */
+
+  /* ---- Type: Outfit + JetBrains Mono ---- */
+  --ui-sans: 'Outfit', 'Segoe UI', system-ui, sans-serif;
+  --ui-mono: 'JetBrains Mono', Consolas, monospace;
+  --ui-fs-xs: 11px; --ui-fs-sm: 12px; --ui-fs-md: 13px; --ui-fs-base: 14px;
+  --ui-fs-lg: 16px; --ui-fs-xl: 20px; --ui-fs-2xl: 28px; --ui-fs-3xl: 40px; --ui-fs-hero: 56px;
+  --ui-track-caps: 0.22em;
+  --ui-track-tight: -0.01em;
+
+  /* ---- Icons: 24 grid, 1.6 stroke, rounded ends ---- */
+  --ui-icon-stroke: 1.6;
+  --ui-icon-sm: 16px; --ui-icon-md: 20px; --ui-icon-lg: 24px;
+
+  /* ---- Shape and space: Soft corners, Compact density (0.75 of V1) ---- */
+  --ui-r-sm: 6px; --ui-r-md: 10px; --ui-r-lg: 14px; --ui-r-pill: 999px;
+  --ui-sp-1: 3px; --ui-sp-2: 6px; --ui-sp-3: 9px; --ui-sp-4: 12px; --ui-sp-5: 18px; --ui-sp-6: 24px; --ui-sp-7: 36px;
+
+  /* ---- Layout: icon rail only, no top bar (rule 8: one job, one place) ---- */
+  --ui-rail-w: 64px;
+  --ui-rail-btn: 40px;
+
+  /* ---- Motion: Quick ---- */
+  --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ui-dur-1: 140ms; --ui-dur-2: 240ms; --ui-dur-3: 420ms;
+}
+
+/* Colour-blind mode (v2.2, Remy, Review 8: "4 colours plus line styles").
+   The Appearance panel sets data-cb="on" on <html>. Four hues that stay apart for red-green
+   colour blindness; series 5 and 6 reuse violet and lime, dashed and dotted. Default look unchanged. */
+:root[data-cb="on"] {
+  --ui-cat-3: #00f0ff; --ui-cat-4: #ff3d8b; --ui-cat-5: #b84dff; --ui-cat-6: #c6ff00;
+  --ui-cat-5-dash: 6 4; --ui-cat-6-dash: 2 4;
+}
+
+/* Reduced motion: switch to Still (fades only, no movement) */
+@media (prefers-reduced-motion: reduce) {
+  :root { --ui-dur-1: 0ms; --ui-dur-2: 100ms; --ui-dur-3: 100ms; --ui-ease: linear; }
+}

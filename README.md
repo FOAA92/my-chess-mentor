@@ -1,15 +1,29 @@
 # My Chess Mentor
 
 Remy's own chess trainer: play against an engine, review any game move by move, and open his chess.com games.
-Built with Claude. Phase 1 of 7 (see the plan in Remy's FLOW folder: Operations/Live/Claude/My-Chess-Mentor).
+Built with Claude. Phase 1 v2 (coach review) and the start of phase 2 (drills). Plan in Remy's FLOW folder:
+Operations/Live/Claude/My-Chess-Mentor.
 
-## What phase 1 does
+## What it does
 
-- **Play:** play the engine at level 1 to 20, take back, flip, resign, optional engine number.
-- **Review:** every move checked by Stockfish in your browser; win-chance graph; your accuracy; each move
-  labelled (Only move, Best, Good, Inaccuracy, Mistake, Missed chance, Blunder); key moments; best line;
-  "Try this move again" on your mistakes.
+- **Play:** play the engine at level 1 to 20 with tap-to-move and legal-move dots; take back, flip, resign,
+  optional engine number (off by default: better practice).
+- **Review, in three steps plus a report:**
+  1. **Your take:** before any engine verdict, flag up to 3 of your moves you think went wrong and write one
+     line about your plan. Time per move comes from the PGN clock.
+  2. **Key moments:** for each turning point you first try to find a better move on the board (two timed hints,
+     then "Show me"). Then the coach explains it: what happened, why (f7 counts, forks, discovered attacks,
+     loose pieces, mate threats, all checked in code), the cause, your options with pros, cons and a line to
+     step through, the long game (material, king, endgame) and one rule to keep.
+  3. **Debrief:** an after action review: plan, what happened, why, what went right, and up to 3 "next time"
+     points.
+  - **Full report:** accuracy (reference only), labels, accuracy by phase, time per move, every move.
+- **Train:** the positions you chose come back at growing gaps (1, 3, 7, 14, 30 days). Miss one and it comes
+  back tomorrow.
 - **My games:** load your latest chess.com games (public data) or paste any PGN; games are saved on this device.
+
+Every square, piece and line the coach names comes from the engine or from code that checks the board. No
+language model writes the explanations, so nothing is invented. A live talking coach is a later phase.
 
 ## Privacy
 
@@ -28,3 +42,4 @@ These are our own labels; this app is not affiliated with chess.com or Lichess.
 - This app: GPL-3.0 (see LICENSE), because it ships the Stockfish engine.
 - Stockfish 19 lite via Stockfish.js by Nathan Rugg: GPL-3.0 (vendor/stockfish/Copying.txt).
 - chess.js 0.10.3 by Jeff Hlywa: BSD-2-Clause (vendor/chess.js.LICENSE).
+- Fonts, logo and look: see ASSETS.md.

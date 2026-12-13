@@ -16,7 +16,13 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
 
 ## Phase status
 
-- P1 Play and review: LIVE (2026-12-05). Files: index.html, css/app.css, js/app.js, js/board.js, js/engine.js, js/review.js.
+- P1 Play and review: LIVE (2026-12-05). v2 LIVE (2026-12-13): whole app in Remy's design system (css/tokens.css,
+  css/components.css, js/icons.js: copy updates from FLOW Lab/Templates/Design-Systems/Dark-Prism, never edit here;
+  never print the design system's name in the app), coach review (js/coach.js: think first, timed hints, options
+  with pros and cons, after action debrief; every claim computed in code, no LLM), js/chessutil.js, js/drills.js.
+- P2 Train: STARTED (2026-12-13): spaced drills from reviewed games (1, 3, 7, 14, 30 days). Puzzles and openings
+  still to come.
+- Research behind v2: FLOW Operations/Live/Claude/Intel/Chess-Coach-Review/ (Dossier.md, Brief.html).
 - Next (Remy's ask, 2026-12-05): **3D presentation layer**, AAA look, several themed piece sets including his
   **Neon set** (his brand look: dark background, glowing electric purple #A855F7 with cyan accents; confirm with
   Remy), customizable pieces and boards, animated moves and captures, a 2D toggle like Chessmaster.

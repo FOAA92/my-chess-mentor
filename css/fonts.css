@@ -1,0 +1,5 @@
+/* Outfit and JetBrains Mono, SIL Open Font License 1.1 (see ASSETS.md). Served from this site, no outside calls. */
+@font-face{font-family:'Outfit';font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/Outfit_400.woff2) format('woff2');}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:500;font-display:swap;src:url(../fonts/Outfit_500.woff2) format('woff2');}
+@font-face{font-family:'Outfit';font-style:normal;font-weight:600;font-display:swap;src:url(../fonts/Outfit_600.woff2) format('woff2');}
+@font-face{ font-family: 'JetBrains Mono'; font-style: normal; font-weight: 100 800; font-display: swap; src: url(../fonts/JetBrains-Mono_100-800.woff2) format('woff2'); }

@@ -6,6 +6,9 @@ Operations/Live/Claude/My-Chess-Mentor.
 
 ## What it does
 
+- **3D board:** the board is 3D by default, with three piece sets (Neon, Classic, Crystal), three boards (Neon grid,
+  Walnut, Slate), animated moves and captures, a player or overhead camera, and a 2D switch. All under Board look
+  (the cube button). Quality Auto picks Medium on phones and High on computers; Low turns off the glow.
 - **Play:** play the engine at level 1 to 20 with tap-to-move and legal-move dots; take back, flip, resign,
   optional engine number (off by default: better practice).
 - **Review, in three steps plus a report:**
@@ -42,4 +45,5 @@ These are our own labels; this app is not affiliated with chess.com or Lichess.
 - This app: GPL-3.0 (see LICENSE), because it ships the Stockfish engine.
 - Stockfish 19 lite via Stockfish.js by Nathan Rugg: GPL-3.0 (vendor/stockfish/Copying.txt).
 - chess.js 0.10.3 by Jeff Hlywa: BSD-2-Clause (vendor/chess.js.LICENSE).
-- Fonts, logo and look: see ASSETS.md.
+- three.js r187: MIT (vendor/three/LICENSE).
+- Fonts, logo, 3D pieces and look: see ASSETS.md.

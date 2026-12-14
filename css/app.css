@@ -208,3 +208,23 @@ textarea.ta:focus-visible { outline: none; border-color: var(--ui-accent-line); 
 @media (max-width: 1060px) { .boardcol { display: contents; } .brow { order: 1; } .caption { order: 2; } .navrow { order: 3; } .coachcol { order: 4; } .tracepanel { order: 5; } }
 [hidden] { display: none !important; }
 .caption:empty { display: none; }
+
+/* 3D board and the Board look panel */
+.bbox canvas.board3d { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--ui-r-sm); user-select: none; -webkit-user-select: none; }
+.p-pop.look { width: 330px; max-height: calc(100vh - 20px); overflow-y: auto; }
+.look .bl { margin-top: 12px; display: grid; gap: 6px; }
+.look .bl.off { opacity: .4; pointer-events: none; }
+.look .row { display: flex; gap: 8px; align-items: center; }
+.look .seg { display: flex; border: 1px solid var(--ui-line-2); border-radius: var(--ui-r-sm); overflow: hidden; }
+.look .seg button { flex: 1; padding: 7px 6px; font: 500 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t2); background: transparent; border: 0; border-right: 1px solid var(--ui-line-2); min-height: 32px; }
+.look .seg button:last-child { border-right: 0; }
+.look .seg button[aria-pressed="true"] { background: var(--ui-accent-soft); color: var(--ui-t1); box-shadow: inset 0 -2px 0 var(--ui-accent); }
+.look .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.look .swatches button { display: grid; justify-items: center; gap: 6px; padding: 8px 4px; border-radius: var(--ui-r-sm); border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t2); font: 500 var(--ui-fs-sm) var(--ui-sans); }
+.look .swatches button[aria-pressed="true"] { border-color: var(--ui-accent); color: var(--ui-t1); box-shadow: var(--ui-glow-soft); }
+.look .sw { display: flex; gap: 6px; height: 26px; align-items: center; }
+.look .sw i { width: 20px; height: 20px; border-radius: 50%; display: block; }
+.look .sw.chk { display: grid; grid-template-columns: 13px 13px; gap: 0; padding: 3px; background: var(--f); border-radius: 4px; height: auto; }
+.look .sw.chk i { width: 13px; height: 13px; border-radius: 0; background: var(--l); }
+.look .sw.chk i:nth-child(2), .look .sw.chk i:nth-child(3) { background: var(--d); }
+.look .small { font-size: var(--ui-fs-sm); color: var(--ui-t3); }

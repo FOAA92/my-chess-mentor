@@ -1,6 +1,8 @@
 // My Chess Mentor: app shell. Play, Review (your take, key moments, debrief, full report), Train, My games.
 import { Engine, winPct } from './engine.js';
-import { Board, GLYPH } from './board.js';
+import { GLYPH } from './board.js';
+import { BoardView } from './boardview.js';
+import { PIECE_SETS, BOARDS } from './board_styles.js';
 import { review, keyMoments, accuracy, LABELS, VERSION, isError } from './review.js';
 import { noteFor, debrief } from './coach.js';
 import { moveNo, lineText, SIDE } from './chessutil.js';
@@ -15,6 +17,7 @@ Object.assign(UI_ICONS, {
   stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="2"/>',
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0013 0M12 18v2.5"/>',
   chev: '<path d="M9 5.5l6.5 6.5L9 18.5"/>', first: '<path d="M17 5.5L10.5 12l6.5 6.5M7 5.5v13"/>',
+  cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3.5a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V17h5v-.6c0-.8.4-1.5 1-2A6 6 0 0012 3.5z"/>',
 });
 uiIconsFill();
@@ -34,14 +37,15 @@ function save() {
 }
 
 const engine = new Engine();
-const board = new Board($('#board'), onTap);
+const board = new BoardView($('#board'), $('.bbox'), onTap);
+window.mcm = { board };   // for browser tests
 let sec = 'play';
 
 // ---------- shared UI ----------
 let tt; function toast(msg, ic = 'info') { const t = $('#toast'); t.innerHTML = `${icon(ic)}<span>${esc(msg)}</span>`; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
 function caption(html, ask) { const c = $('#cap'); c.innerHTML = html || ''; c.classList.toggle('ask', !!ask); }
 function evalBar(w, txt) { const show = w != null; $('#ebar').hidden = !show; if (!show) return; const flip = board.o.flip; const f = $('#efill'); f.style.height = w + '%'; f.style.top = flip ? 0 : 'auto'; f.style.bottom = flip ? 'auto' : 0; $('#etxt').textContent = txt || ''; }
-function boardIntoView() { const b = $('#board').getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight) $('.bbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function boardIntoView() { const b = $('.bbox').getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight) $('.bbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 const legalTo = (fen, from) => new Chess(fen).moves({ square: from, verbose: true }).map((m) => m.to);
 const ownPiece = (fen, s) => { const g = new Chess(fen), p = g.get(s); return p && p.color === g.turn(); };
 
@@ -58,7 +62,7 @@ $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => sho
 function onTap(s) { if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); }
 document.addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-  if (e.key === 'Escape') closeAppear();
+  if (e.key === 'Escape') { closeAppear(); closeLook(); }
   if (sec === 'review' && rev.rv) { if (e.key === 'ArrowLeft') $('#bPrev').click(); if (e.key === 'ArrowRight') $('#bNext').click(); }
 });
 
@@ -505,13 +509,48 @@ function applyAp(saveIt = true) {
 pop.addEventListener('input', (e) => { const i = e.target.closest('[data-s]'); if (!i) return; ap[i.dataset.s] = +i.value; applyAp(); });
 pop.querySelector('[data-cbt]').addEventListener('click', () => { ap.cb = !ap.cb; applyAp(); toast(ap.cb ? 'Colour-blind safe on.' : 'Colour-blind safe off.', 'check'); });
 pop.querySelector('[data-reset]').addEventListener('click', () => { ap = { ...DEF }; applyAp(); toast('Reset. Defaults restored.', 'refresh'); });
-function openAppear() { pop.classList.add('on'); $('#gear').classList.add('on'); const r = $('#gear').getBoundingClientRect(), phone = innerWidth <= 640;
-  pop.style.left = `${Math.max(10, Math.min(innerWidth - pop.offsetWidth - 10, phone ? r.right - pop.offsetWidth : r.right + 10))}px`;
-  pop.style.top = `${Math.max(10, phone ? r.top - pop.offsetHeight - 10 : r.bottom - pop.offsetHeight)}px`; }
+function placePop(p, btn) { const r = btn.getBoundingClientRect(), phone = innerWidth <= 640;
+  p.style.left = `${Math.max(10, Math.min(innerWidth - p.offsetWidth - 10, phone ? r.right - p.offsetWidth : r.right + 10))}px`;
+  p.style.top = `${Math.max(10, phone ? r.top - p.offsetHeight - 10 : Math.min(r.bottom - p.offsetHeight, innerHeight - p.offsetHeight - 10))}px`; }
+function openAppear() { closeLook(); pop.classList.add('on'); $('#gear').classList.add('on'); placePop(pop, $('#gear')); }
 function closeAppear() { pop.classList.remove('on'); $('#gear').classList.remove('on'); }
 $('#gear').addEventListener('click', (e) => { e.stopPropagation(); pop.classList.contains('on') ? closeAppear() : openAppear(); });
 document.addEventListener('mousedown', (e) => { if (pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#gear')) closeAppear(); });
-window.addEventListener('resize', closeAppear);
+window.addEventListener('resize', () => { closeAppear(); closeLook(); });
+
+// ================= Board look panel (2D or 3D, pieces, board, camera, moves, quality) =================
+const look = $('#look');
+const seg = (k, opts) => `<div class="seg" role="group" data-k="${k}">${opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="${board.v[k] === v}">${t}</button>`).join('')}</div>`;
+const pieceSw = (id, P) => { const g = (c) => (c ? `box-shadow:0 0 0 2px var(${c}),0 0 10px var(${c})` : ''); return `<span class="sw"><i style="background:${P.w};${g(P.wg)}"></i><i style="background:${P.b};${g(P.bg)}"></i></span>`; };
+const boardSw = (B) => `<span class="sw chk" style="--l:${B.l};--d:${B.d};--f:${B.frame}"><i></i><i></i><i></i><i></i></span>`;
+function drawLook() {
+  const v = board.v, d3 = v.mode === '3d';
+  look.innerHTML = `<h4>${icon('cube')}Board look</h4><p class="sub">Saved on this device. Changes show on the board right away.</p>
+    <div class="bl"><span class="p-micro">View</span>${seg('mode', [['3d', '3D'], ['2d', '2D']])}</div>
+    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Pieces</span><div class="swatches" data-k="set">${Object.entries(PIECE_SETS).map(([id, P]) => `<button data-v="${id}" aria-pressed="${v.set === id}">${pieceSw(id, P)}${P.name}</button>`).join('')}</div></div>
+    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Board</span><div class="swatches" data-k="board">${Object.entries(BOARDS).map(([id, B]) => `<button data-v="${id}" aria-pressed="${v.board === id}">${boardSw(B)}${B.name}</button>`).join('')}</div></div>
+    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Camera</span><div class="row">${seg('cam', [['player', 'Player'], ['top', 'From above']])}<button class="p-btn ghost" data-resetview>Reset</button></div></div>
+    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Moves</span>${seg('anim', [['normal', 'Animated'], ['fast', 'Fast'], ['off', 'Instant']])}</div>
+    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Quality</span>${seg('quality', [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']])}<p class="small">Auto: Medium on phones, High on computers. Low turns off the glow and saves battery.</p></div>
+    ${board.failed ? '<p class="small" style="color:var(--ui-warn)">3D could not start in this browser, so the board stays 2D.</p>' : ''}
+    <p class="small">${matchMedia('(pointer: fine)').matches ? 'Mouse: drag to turn the board, scroll to zoom, double-click to reset.' : 'Tap pieces as usual. Use Camera to change the angle.'}</p>`;
+}
+look.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.hasAttribute('data-resetview')) { board.resetView(); return; }
+  const k = b.closest('[data-k]')?.dataset.k; if (!k || board.v[k] === b.dataset.v) return;
+  try { await board.update({ [k]: b.dataset.v }); } catch (err) { toast('3D could not start in this browser. Staying in 2D.', 'warn'); }
+  drawLook(); trace();
+});
+function openLook() {
+  closeAppear(); drawLook(); look.classList.add('on'); $('#lookBtn').classList.add('on');
+  const bb = $('.bbox').getBoundingClientRect();   // beside the board on wide screens, so every change shows while you pick
+  if (innerWidth > 1060 && bb.right + look.offsetWidth + 26 < innerWidth) { look.style.left = `${bb.right + 16}px`; look.style.top = `${Math.max(10, Math.min(bb.top, innerHeight - look.offsetHeight - 10))}px`; }
+  else placePop(look, $('#lookBtn'));
+}
+function closeLook() { look.classList.remove('on'); $('#lookBtn').classList.remove('on'); }
+$('#lookBtn').addEventListener('click', (e) => { e.stopPropagation(); look.classList.contains('on') ? closeLook() : openLook(); });
+document.addEventListener('mousedown', (e) => { if (look.classList.contains('on') && !look.contains(e.target) && !e.target.closest('#lookBtn')) closeLook(); });
 applyAp(false);
 const tip = $('#tip');
 $$('.p-rail-btn[data-tip]').forEach((b) => { b.addEventListener('mouseenter', () => { if (innerWidth <= 640) return; const r = b.getBoundingClientRect(); tip.textContent = b.dataset.tip; tip.style.left = `${r.right + 10}px`; tip.style.top = `${r.top + r.height / 2 - 14}px`; tip.classList.add('on'); }); b.addEventListener('mouseleave', () => tip.classList.remove('on')); });

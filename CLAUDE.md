@@ -23,9 +23,11 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
 - P2 Train: STARTED (2026-12-13): spaced drills from reviewed games (1, 3, 7, 14, 30 days). Puzzles and openings
   still to come.
 - Research behind v2: FLOW Operations/Live/Claude/Intel/Chess-Coach-Review/ (Dossier.md, Brief.html).
-- Next (Remy's ask, 2026-12-05): **3D presentation layer**, AAA look, several themed piece sets including his
-  **Neon set** (his brand look: dark background, glowing electric purple #A855F7 with cyan accents; confirm with
-  Remy), customizable pieces and boards, animated moves and captures, a 2D toggle like Chessmaster.
+- 3D presentation layer: v1 LIVE (2026-12-13). js/board3d.js (three.js r187 in vendor/three, import map in
+  index.html, loaded only when 3D is on), js/boardview.js (one board API, 2D or 3D), js/board_styles.js (sets and
+  boards). Pieces built in code (lathe and extrude), Neon set uses the design system's accent and info colours.
+  Render on demand (no idle loop). Tiers: High, Medium (phones), Low (no bloom). Next 3D steps: sculpted piece
+  models from Remy's laptop (Blender or Hunyuan3D, glTF, record in ASSETS.md), sounds, environment themes.
 - Then: P2 Train (puzzles, mistakes deck, openings with spaced repetition), P3 Coach (candidates, pros and cons),
   P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
 

@@ -34,7 +34,13 @@ export function createPlayCoach(engine) {
           out.unshift({ k: 'mate', t: `He threatens mate${line[0] ? `, starting with ${line[0].san}` : ''}. Deal with that first.` }); if (line[0]) hl.push(line[0].mv.to);
         } else if (l) {
           const now = await engine.analyse(fen, { depth: 9 }), drop = mine(winPct(now.lines[0]), me) - mine(winPct(l), me), line = playLine(nul, l.pv, 1);
-          if (drop >= 15 && line[0]) { out.push({ k: 'threat', t: `He threatens ${line[0].san}. Look at what it would win before you move.` }); hl.push(line[0].mv.to); }
+          if (drop >= 15 && line[0]) {
+            const m0 = line[0].mv, d = Math.round(drop * 100) / 100;
+            const t = m0.captured
+              ? `He threatens ${m0.san}, taking your ${NAME[m0.captured]} on ${m0.to}. Your win chance would drop by ${d} points if you ignore it.`
+              : `If you ignore it, his best move is ${m0.san} and your win chance would drop by ${d} points. Check what ${m0.san} would attack.`;
+            out.push({ k: 'threat', t }); hl.push(m0.to);
+          }
         }
       }
     }

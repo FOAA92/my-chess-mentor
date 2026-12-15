@@ -20,6 +20,7 @@ Every asset shipped in this public repo, its source and its licence.
 | Picture tiles | assets/thumbs/*.webp | Rendered from this app (tools/make_thumbs.py) | Original work, GPL-3.0 with the app |
 | Sounds | js/sound.js (synthesized live, no files) | Made for this app with Claude | Original work, GPL-3.0 with the app |
 | Puzzles | data/puzzles/*.json (9,177 puzzles) | Lichess puzzle database, https://database.lichess.org/#puzzles | CC0 |
+| Academy lessons | data/academy.json (29 lessons, 69 tasks) | Text written for this app with Claude; positions checked on the Lichess tablebase (https://tablebase.lichess.ovh), puzzles from the Lichess puzzle database, lines from the Lichess masters explorer; built by tools/build_academy.py | Text: original work, GPL-3.0 with the app. Puzzles: CC0. Moves and results: facts |
 | Starter opening sets | data/openings_builtin.json (72 lines) | Move sequences from the Lichess masters explorer (most played master moves), https://lichess.org/analysis#explorer | Chess moves are facts; built by tools/build_opening_sets.py |
 | Studio light map (HDRI) | assets/env/studio_512.hdr (cut to 512 x 256) | Poly Haven, "Studio Small 09", https://polyhaven.com/a/studio_small_09 | CC0 |
 | Oak veneer texture | assets/textures/oak_*.webp | Poly Haven, "Oak Veneer 01", https://polyhaven.com/a/oak_veneer_01 | CC0 |

@@ -37,6 +37,11 @@ Operations/Live/Claude/My-Chess-Mentor.
     1, 3, 7, 14, 30, 60 days; mastered after two clean runs in a row), with masters' move stats. Six starter sets
     from master games; Import your own PGN or Chess-Trainer.html (stays on your device).
   - Mistakes: key positions from your reviews come back at growing gaps.
+- **Academy:** 29 short lessons in 7 units, endgame first: the basic mates, king and pawn, tactics, mate patterns,
+  rook endings (Lucena, Philidor), defence (the blunder check) and the Ponziani. Each lesson ends with tasks on the
+  board: play an ending against perfect play (Lichess tablebase; a move that throws the result away is caught and
+  can be taken back), puzzles from the built-in set, quick questions and opening lines. Finished lessons come back
+  for review at 1, 3, 7, 14, 30 and 60 days; Train Today shows what is due.
 - **My games:** load your latest chess.com games (public data) or paste any PGN; games are saved on this device.
 
 Every square, piece and line the coach names comes from the engine or from code that checks the board. No

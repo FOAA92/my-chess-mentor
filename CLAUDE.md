@@ -42,7 +42,12 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
 - P3 Coach while you play: LIVE (2026-12-15). js/playcoach.js (lastMove with null-move threat check, candidates
   multipv 3 with pros and cons from coach.features, blunder check: win-chance loss of 10 points or more holds the move,
   plan from attack maps). Settings in localStorage mcm.coach.v1. Acceptance: tools/test_coach_50.mjs.
-- Then: P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
+- P4 Academy: LIVE (2026-12-15). js/academy.js, data/academy.json built by tools/build_academy.py (29 lessons in 7 units,
+  endgame first: basic mates, king and pawn, tactics, mate patterns, rook endings, defence, Ponziani). Tasks: play vs
+  perfect play (Lichess tablebase; engine fallback offline, slips then unchecked), bundled Lichess puzzles by theme,
+  questions (tablebase-checked answers where marked), opening lines. Lesson text is written for the app, never copied
+  from FLOW. Review gaps 1, 3, 7, 14, 30, 60 days; progress in localStorage mcm.academy.v1. Rebuild after any edit.
+- Then: P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
 
 ## Architecture rules
 

@@ -5,7 +5,7 @@ import * as P from './puzzles.js';
 import * as O from './openings.js';
 
 export function createTrain(x) {
-  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView } = x;
+  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy } = x;
   const focus = () => setTimeout(() => boardIntoView && boardIntoView(), 50);
   const el = () => $('#s-train');
   const T = { tab: 'today', sets: null, mode: null, pick: null, opts: { theme: 'mix', masters: true } };
@@ -189,6 +189,7 @@ export function createTrain(x) {
       <div class="today">
         <div class="trow"><span class="ic">${icon('target')}</span><div><b>Mistakes</b><span class="small">${md} due · ${Drills.all().length} in your deck</span></div><button class="p-btn ${md ? 'primary' : 'ghost'}" data-a="mk-start" ${md ? '' : 'disabled'}>Start</button></div>
         <div class="trow"><span class="ic">${icon('knight')}</span><div><b>Opening lines</b><span class="small">${od} due${firstDue ? ' · first: ' + esc(firstDue.name) : ''}</span></div><button class="p-btn ${od ? 'primary' : 'ghost'}" data-a="ln-start" data-v="${firstDue ? esc(firstDue.id) : ''}" data-k="drill" ${od ? '' : 'disabled'}>Start</button></div>
+        ${academy ? (() => { const a = academy.summary(); return `<div class="trow"><span class="ic">${icon('book')}</span><div><b>Academy</b><span class="small">${a.due} review${a.due === 1 ? '' : 's'} due · ${a.done} of ${a.total} lessons${a.next ? ' · next: ' + esc(a.next.title) : ''}</span></div><button class="p-btn ${a.due ? 'primary' : 'ghost'}" data-a="ac-open">Open</button></div>`; })() : ''}
         <div class="trow"><span class="ic">${icon('bulb')}</span><div><b>Puzzles</b><span class="small">Rating ${r2(st.rating)} · ${td.length} today (${td.filter((x) => x.won).length} solved)</span></div><button class="p-btn primary" data-a="pz-rated">Start</button></div>
         <div class="trow"><span class="ic">${icon('eye')}</span><div><b>Puzzle of the day</b><span class="small">From Lichess (needs the internet)</span></div><button class="p-btn ghost" data-a="pz-daily">Open</button></div>
       </div></div>`;
@@ -228,6 +229,7 @@ export function createTrain(x) {
     if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(T.mode.type === 'puzzle' && T.tab === 'puzzles') && !(T.mode.type === 'line' && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes')) T.mode = null; return show(); }
     if (b.hasAttribute('data-masters')) { T.opts.masters = !T.opts.masters; saveOpts(); return show(); }
     const a = b.dataset.a, v = b.dataset.v;
+    if (a === 'ac-open') return academy && academy.open();
     if (a === 'pz-rated') return startPuzzle('rated');
     if (a === 'pz-daily') return startPuzzle('daily');
     if (a === 'pz-next') return startPuzzle(T.mode && T.mode.kind === 'daily' ? 'rated' : T.mode.kind);

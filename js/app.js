@@ -11,7 +11,8 @@ import * as Drills from './drills.js';
 import { createTrain } from './train.js';
 import { createAcademy } from './academy.js';
 import { createPatterns } from './patterns.js';
-import { importText as importOpeningText } from './openings.js';
+import { importText as importOpeningText, sets as openingSets } from './openings.js';
+import { Maia } from './maia.js';
 import { createPlayCoach } from './playcoach.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -62,7 +63,7 @@ function show(s) {
   $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', patterns: 'My patterns', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
-  if (s === 'play') drawPlay(); if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'patterns') patterns.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
+  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'patterns') patterns.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
 function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); }
@@ -74,6 +75,12 @@ document.addEventListener('keydown', (e) => {
 
 // ================= PLAY =================
 const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '' };
+// Opponent settings: Stockfish levels, or the human-like opponent (Maia-3) at a rating. Kept on this device.
+const opp = Object.assign({ kind: 'engine', elo: 1200, variety: true, htime: true, start: 'std' }, (() => { try { return JSON.parse(localStorage.getItem('mcm.opponent_play.v1') || '{}'); } catch (e) { return {}; } })());
+const saveOpp = () => { try { localStorage.setItem('mcm.opponent_play.v1', JSON.stringify(opp)); } catch (e) { /* ignore */ } };
+const maia = new Maia(); let maiaMsg = '', oppSets = [], eloHint = '';
+openingSets().then((x) => { oppSets = x; }).catch(() => {});
+const oppName = () => (opp.kind === 'human' ? 'Human-like ' + opp.elo : 'Engine level ' + play.level);
 // ----- coach while you play (js/playcoach.js): his last move, your candidates, blunder check, your plan -----
 const pc = createPlayCoach(engine);
 const coach = { on: true, check: true, speak: false };
@@ -109,11 +116,18 @@ function drawPlay() {
   $('#s-play').innerHTML = `<div class="card"><span class="p-micro">New game</span>
     <div class="fields" style="margin-top:8px">
       <label class="field"><span class="p-micro">Your colour</span><select class="sel" id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
-      <label class="field"><span class="p-micro">Engine level</span><select class="sel" id="level">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${i + 1 === play.level ? 'selected' : ''}>Level ${i + 1}${i === 0 ? ' (easiest)' : i === 19 ? ' (full strength)' : ''}</option>`).join('')}</select></label>
+      <label class="field"><span class="p-micro">Opponent</span><select class="sel" id="oppkind"><option value="engine" ${opp.kind === 'engine' ? 'selected' : ''}>Engine (levels 1 to 20)</option><option value="human" ${opp.kind === 'human' ? 'selected' : ''}>Human-like (by rating)</option></select></label>
+      ${opp.kind === 'engine' ? `<label class="field"><span class="p-micro">Engine level</span><select class="sel" id="level">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${i + 1 === play.level ? 'selected' : ''}>Level ${i + 1}${i === 0 ? ' (easiest)' : i === 19 ? ' (full strength)' : ''}</option>`).join('')}</select></label>`
+        : `<label class="field"><span class="p-micro">Its rating (600 to 2600)</span><input class="sel" id="elo" type="number" min="600" max="2600" step="10" value="${opp.elo}"></label>`}
+      <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option>${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>A line from: ${esc(x.name)}</option>`).join('')}</select></label>
     </div>
+    ${opp.kind === 'human' ? `<p class="small">Plays the moves a real player of that rating tends to play, mistakes included (Maia-3, University of Toronto). Ratings are on the Lichess blitz scale, which usually runs about 100 to 200 points above chess.com.${eloHint ? ' ' + esc(eloHint) : ''}</p>
+    <div class="togrow"><button class="p-toggle" role="switch" id="variety" aria-checked="${opp.variety}" aria-label="Opening variety"></button><span>Vary the opening (its first 6 moves are drawn from what players of that rating play, so games differ)</span></div>
+    <div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>
+    ${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
     <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn danger" id="resign">Resign</button></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
-    <div class="card"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>
+    <div class="card"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>${play.note ? `<p class="small">${esc(play.note)} vs ${esc(oppName())}</p>` : `<p class="small">vs ${esc(oppName())}</p>`}
     <div class="pmoves">${Array.from({ length: Math.ceil(h.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(h[2 * i])}</span><span>${esc(h[2 * i + 1] || '')}</span>`).join('')}</div>
     <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 ? 'disabled' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;
   $('#color').value = play.me;
@@ -121,14 +135,14 @@ function drawPlay() {
   const vd = cst.verdict && cst.verdict.level === 'danger' ? cst.verdict : null;
   board.set({ fen: g.fen(), flip: play.me === 'b' ? !play.userFlip : play.userFlip, last: lm ? lm.from + lm.to : null, pick: play.pick, dots: play.pick ? legalTo(g.fen(), play.pick) : [], check: g.in_check() ? kingOf(g) : null,
     arrows: vd && vd.replyUci ? [vd.replyUci] : cst.arrow ? [cst.arrow] : [], hl: vd ? (vd.hl || []) : coach.on && cst.last ? cst.last.hl.slice(1) : [] });
-  caption(play.over ? '' : cst.checking ? 'Coach is checking your move.' : vd ? `<span class="k">Careful</span>The cyan arrow is his best answer.` : play.thinking ? 'Engine is thinking.' : g.turn() === play.me ? 'Your move: tap a piece, then its square.' : '', !!vd);
+  caption(play.over ? '' : cst.checking ? 'Coach is checking your move.' : vd ? `<span class="k">Careful</span>The cyan arrow is his best answer.` : play.thinking ? (opp.kind === 'human' ? 'Your opponent is thinking.' : 'Engine is thinking.') : g.turn() === play.me ? 'Your move: tap a piece, then its square.' : '', !!vd);
   if (!play.showEval) evalBar(null);
 }
 const kingOf = (g) => { const b = g.board(); for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const p = b[r][f]; if (p && p.type === 'k' && p.color === g.turn()) return 'abcdefgh'[f] + (8 - r); } return null; };
 function status(t, cls) { play.msg = t; play.cls = cls || ''; const m = $('#pmsg'); if (m) { m.textContent = t; m.className = 'status ' + (cls || ''); } }
 function endCheck() {
   const g = play.game; let t = null;
-  if (g.in_checkmate()) t = g.turn() === play.me ? 'Checkmate. The engine wins.' : 'Checkmate. You win.';
+  if (g.in_checkmate()) t = g.turn() === play.me ? `Checkmate. ${opp.kind === 'human' ? 'Your opponent' : 'The engine'} wins.` : 'Checkmate. You win.';
   else if (g.in_stalemate()) t = 'Stalemate. Draw.'; else if (g.in_threefold_repetition()) t = 'Draw by repetition.';
   else if (g.insufficient_material()) t = 'Draw: not enough material to mate.'; else if (g.in_draw()) t = 'Draw (50-move rule).';
   if (t) { play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); keepGame(pgnOf(g), 'play'); }
@@ -136,14 +150,26 @@ function endCheck() {
 }
 async function engineMove() {
   const g = play.game; if (play.over || g.turn() === play.me) return;
-  play.thinking = true; drawPlay(); status('Engine is thinking.');
-  const fenB = g.fen(), res = await engine.analyse(fenB, { skill: play.level - 1, movetime: 250 + play.level * 40 });
-  const u = res.bestmove; g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  play.thinking = true; drawPlay(); status(opp.kind === 'human' ? 'Your opponent is thinking.' : 'Engine is thinking.');
+  const fenB = g.fen(); let u;
+  if (opp.kind === 'human') u = await humanMove(g); else u = (await engine.analyse(fenB, { skill: play.level - 1, movetime: 250 + play.level * 40 })).bestmove;
+  if (!u || play.game !== g || play.over) { play.thinking = false; return; }
+  g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   play.thinking = false; resetCoachTurn(); cst.verdict = null; cst.last = null;
   const over = endCheck(); if (!over) status('Your move.' + (g.in_check() ? ' You are in check.' : ''));
   drawPlay(); if (play.showEval) evalNow();
   if (coach.on && !over) { const game = g, n = g.history().length; const lm = await pc.lastMove(fenB, u, play.me); if (play.game !== game || game.history().length !== n) return; cst.last = lm; drawPlay(); const warn = lm.notes.find((x) => ['mate', 'threat', 'check'].includes(x.k)); if (warn) speak(warn.t); }
 }
+async function humanMove(g) {
+  const t0 = performance.now();
+  try { if (!maia.session) { status('Loading the human-like opponent...'); await maia.load(maiaProgress); maiaMsg = ''; } }
+  catch (e) { status('The human-like opponent could not load (' + e.message + '). Switch to Engine.'); return null; }
+  const c = new Chess(), fens = [c.fen()]; g.history().forEach((m) => { c.move(m); fens.push(c.fen()); });
+  const pred = await maia.predict(fens, opp.elo, opp.elo), pick = Maia.choose(pred, opp.variety && g.history().length < 12);
+  if (opp.htime) { const wait = 1000 + Math.random() * 2000 - (performance.now() - t0); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); }
+  return pick.uci;
+}
+function maiaProgress(part, got, total) { maiaMsg = `First time only: downloading the ${part === 'model' ? 'opponent model' : 'runtime'} (${(got / 1048576).toFixed(2)} of ${(total / 1048576).toFixed(2)} MB). Kept on this device after that.`; status(maiaMsg); }
 async function evalNow() { const r = await engine.analyse(play.game.fen(), { depth: 10 }); const l = r.lines[0]; evalBar(winPct(l), l ? (l.kind === 'mate' ? '#' + l.value : ((l.value > 0 ? '+' : '') + (l.value / 100).toFixed(2))) : ''); }
 async function checkThenReply(fenB, m) {   // blunder check: hold your move until the coach has looked at it
   if (!(coach.on && coach.check)) return engineMove();
@@ -165,9 +191,11 @@ function playTap(s) {
 }
 $('#s-play').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.id === 'newgame') { const c = $('#color').value; play.level = +$('#level').value; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); status(play.me === 'w' ? 'You are White. Your move.' : 'You are Black. The engine starts.'); drawPlay(); engineMove(); }
+  if (t.id === 'newgame') { const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
+    status((line ? `Started from: ${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind === 'human' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
   if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); if (g.turn() !== play.me && g.history().length) g.undo(); play.over = false; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
   if (t.id === 'pflip') { play.userFlip = !play.userFlip; drawPlay(); }
+  if (t.id === 'variety' || t.id === 'htime') { opp[t.id] = !opp[t.id]; saveOpp(); drawPlay(); return; }
   if (t.id === 'resign' && !play.over && play.game.history().length) { play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
   if (t.id === 'showeval') { play.showEval = !play.showEval; drawPlay(); if (play.showEval) evalNow(); }
   if (t.id === 'toreview') openReview(pgnOf(play.game), play.me);
@@ -182,10 +210,25 @@ $('#s-play').addEventListener('click', async (e) => {
   if (t.dataset.c === 'anyway') { cst.verdict = null; drawPlay(); engineMove(); return; }
   const cb = e.target.closest('[data-cand]'); if (cb) { cst.arrow = cst.arrow === cb.dataset.cand ? null : cb.dataset.cand; drawPlay(); }
 });
-$('#s-play').addEventListener('change', (e) => { if (e.target.id === 'level') play.level = +e.target.value; });
+$('#s-play').addEventListener('change', (e) => {
+  if (e.target.id === 'level') play.level = +e.target.value;
+  if (e.target.id === 'elo') { opp.elo = Math.max(600, Math.min(2600, +e.target.value || 1200)); saveOpp(); }
+  if (e.target.id === 'startfrom') { opp.start = e.target.value; saveOpp(); }
+  if (e.target.id === 'oppkind') { opp.kind = e.target.value; saveOpp(); if (opp.kind === 'human') suggestElo(); drawPlay(); }
+});
+function startLine() {
+  if (!opp.start || opp.start === 'std') return null;
+  const set = oppSets.find((x) => x.id === opp.start); if (!set) return null;
+  const lines = set.lines.filter((l) => !l.avoid && l.moves.length); if (!lines.length) return null;
+  const l = lines[Math.floor(Math.random() * lines.length)];
+  return { color: set.color, moves: l.moves, name: `${set.name}, ${l.name}` };
+}
+// A starting rating for the human-like opponent from your chess.com games, if they are downloaded in My patterns.
+async function suggestElo() { try { const r = await patterns.latestRating(); if (r) { eloHint = `Your latest chess.com ${r.tc} rating is ${r.rating}; about ${r.rating + 100} to ${r.rating + 200} on this scale.`; drawPlay(); } } catch (e) { /* no data */ } }
+if (opp.kind === 'human') setTimeout(suggestElo, 0);
 function pgnOf(g, result) {
   const c = new Chess(); g.history().forEach((s) => c.move(s));
-  const d = new Date(), eng = 'Engine level ' + play.level;
+  const d = new Date(), eng = oppName();
   c.header('Event', 'My Chess Mentor', 'Date', `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`, 'White', play.me === 'w' ? 'Me' : eng, 'Black', play.me === 'b' ? 'Me' : eng, 'Result', result || play.result || (c.in_checkmate() ? (c.turn() === 'w' ? '0-1' : '1-0') : c.in_draw() ? '1/2-1/2' : '*'));
   return c.pgn();
 }

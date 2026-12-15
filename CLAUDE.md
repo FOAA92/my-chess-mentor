@@ -56,7 +56,12 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Opponent tab (js/opponent.js, 2026-12-15): an opponent's public games (last 12 months, 3 years or all), what they play by
   colour, matchup labels (Strength, Weakness, Threat, Opportunity, rules shown in the app), head to head from your games,
   drill set from their lines into Train (localStorage). Chess data only: no times of day or other personal habits.
-- Then: P5 Sparring (Maia-3), P7 optional Claude coach chat. Details in Feature-Map.md.
+- P5 Sparring: built 2026-12-15. js/maia.js (Maia-3 5M fp16 in vendor/maia3, AGPL-3.0; ONNX Runtime Web 1.31.1 wasm,
+  single thread, in vendor/onnxruntime, MIT; both cached in Cache Storage mcm-maia-v1 after the first download). Encoding
+  checked equal to maia3-js on 1,708 positions; fp16 file agrees with fp32 on the top move in 99.42% of 345 positions.
+  Play: Opponent = Engine or Human-like (rating 600 to 2600, Lichess blitz scale), opening variety (samples its first
+  6 moves), human pause, Start from any Train set line (also opponent drill sets). Settings in mcm.opponent_play.v1.
+- Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 
 ## Architecture rules

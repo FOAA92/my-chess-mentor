@@ -31,3 +31,5 @@ Every asset shipped in this public repo, its source and its licence.
 
 Add a row here before adding any new model, texture, sound or font. Only CC0, public domain, or licences that
 allow redistribution in a public repo.
+| Human-like opponent model | vendor/maia3/maia3_5m_fp16.onnx (12,224,112 bytes) | Maia-3 5M, University of Toronto CSSLab, https://github.com/CSSLab/maia3; ONNX export from the npm package maia3-js 0.2.0 (MIT); converted to half precision by tools/convert_maia_fp16.py; details in vendor/maia3/README.md | AGPL-3.0 (vendor/maia3/LICENSE) |
+| Model runtime | vendor/onnxruntime/ (ort.wasm.min.mjs, ort-wasm-simd-threaded.mjs and .wasm, 1.31.1) | ONNX Runtime Web, Microsoft, https://github.com/microsoft/onnxruntime | MIT (vendor/onnxruntime/LICENSE) |

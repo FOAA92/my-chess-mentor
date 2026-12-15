@@ -29,6 +29,9 @@ Operations/Live/Claude/My-Chess-Mentor.
   3. **Debrief:** an after action review: plan, what happened, why, what went right, and up to 3 "next time"
      points.
   - **Full report:** accuracy (reference only), labels, accuracy by phase, time per move, every move.
+- **Sparring (in Play):** choose Opponent: Engine (Stockfish levels) or Human-like, a model of real players at a
+  rating from 600 to 2600 (Maia-3, University of Toronto, runs in your browser; about 27 MB downloaded once). Vary the
+  opening, take a human pause, and start from any line in Train, including a drill set made from an opponent's games.
 - **Train:** four tabs.
   - Today: what is due (mistakes, opening lines, puzzles, puzzle of the day).
   - Puzzles: 9,177 Lichess puzzles (CC0) built in and offline, your own puzzle rating, 24 themes, Rush (3 or 5

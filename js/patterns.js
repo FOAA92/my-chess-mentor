@@ -237,6 +237,12 @@ export function createPatterns(x) {
   return {
     async draw() { if (!P.recs || (getUser() || '').toLowerCase() !== P.user) { P.recs = null; if (P.view !== 'opp') draw(); await loadAll(); } if (P.view === 'opp') await opp.ensure(); draw(); },
     opponent: () => opp.state(),
+    async latestRating() {
+      if (!P.recs) await loadAll();
+      const rated = (P.recs || []).filter((r) => r.rated && r.tc !== 'daily').sort((a, b) => b.t - a.t);
+      const pref = rated.find((r) => r.tc === 'rapid') || rated[0];
+      return pref ? { tc: pref.tc, rating: pref.me } : null;
+    },
     tap() { /* the board only shows positions here */ },
     state: () => P,   // for browser tests
   };

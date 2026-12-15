@@ -1,11 +1,11 @@
 // My Chess Mentor: names and swatch colours of the 3D piece sets and boards (shared by the panel and the 3D board).
 export const PIECE_SETS = {
-  neon: { name: 'Neon', w: '#cfc8e6', b: '#0d0b14', wg: '--ui-accent-hi', bg: '--ui-info' },
-  classic: { name: 'Classic', w: '#efe3c8', b: '#2b1a12' },
-  crystal: { name: 'Crystal', w: '#f4f2ff', b: '#5b3a8c' },
+  neon: { name: 'Neon', w: '#d9d3ec', b: '#0c0a12', wg: '--ui-accent-hi', bg: '--ui-info' },
+  classic: { name: 'Classic', w: '#ece8e1', b: '#1c1a1c' },
+  crystal: { name: 'Crystal', w: '#f4f2ff', b: '#6b46a8' },
 };
 export const BOARDS = {
-  neon: { name: 'Neon grid', l: '#1b1630', d: '#0b0912', frame: '#07060b' },
-  walnut: { name: 'Walnut', l: '#d9b98c', d: '#8a5a35', frame: '#3a2416' },
-  slate: { name: 'Slate', l: '#5d5a66', d: '#2c2a33', frame: '#161519' },
+  neon: { name: 'Neon grid', l: '#2e2454', d: '#0a0812', frame: '#07060b' },
+  walnut: { name: 'Walnut', l: '#e3bf8a', d: '#7a5136', frame: '#4a3020' },
+  marble: { name: 'Marble', l: '#e8e6e2', d: '#26252a', frame: '#2a2622' },
 };

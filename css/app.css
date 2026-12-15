@@ -228,3 +228,11 @@ textarea.ta:focus-visible { outline: none; border-color: var(--ui-accent-line); 
 .look .sw.chk i { width: 13px; height: 13px; border-radius: 0; background: var(--l); }
 .look .sw.chk i:nth-child(2), .look .sw.chk i:nth-child(3) { background: var(--d); }
 .look .small { font-size: var(--ui-fs-sm); color: var(--ui-t3); }
+
+.bbox { position: relative; }
+.bbox.loading3d::after { content: 'Loading the 3D board'; position: absolute; right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px;
+  font: 500 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t2); background: var(--ui-s2); border: 1px solid var(--ui-line-2); animation: pulse3d 1.2s ease-in-out infinite; }
+@keyframes pulse3d { 50% { opacity: .55; } }
+.bbox canvas.board3d { animation: in3d .45s ease-out; }
+@keyframes in3d { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bbox canvas.board3d, .bbox.loading3d::after { animation: none; } }

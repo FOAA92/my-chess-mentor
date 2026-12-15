@@ -6,8 +6,8 @@ Operations/Live/Claude/My-Chess-Mentor.
 
 ## What it does
 
-- **3D board:** the board is 3D by default, with three piece sets (Neon, Classic, Crystal), three boards (Neon grid,
-  Walnut, Slate), animated moves and captures, a player or overhead camera, and a 2D switch. All under Board look
+- **3D board:** the board is 3D by default, with three piece sets (Neon, Classic, Crystal) on a real Staunton model, three boards
+  (Neon grid with glass reflections, Walnut inlay, Marble), animated moves and captures, a player or overhead camera, and a 2D switch. All under Board look
   (the cube button). Quality Auto picks Medium on phones and High on computers; Low turns off the glow.
 - **Play:** play the engine at level 1 to 20 with tap-to-move and legal-move dots; take back, flip, resign,
   optional engine number (off by default: better practice).

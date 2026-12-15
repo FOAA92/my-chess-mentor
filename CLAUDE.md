@@ -25,9 +25,12 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
 - Research behind v2: FLOW Operations/Live/Claude/Intel/Chess-Coach-Review/ (Dossier.md, Brief.html).
 - 3D presentation layer: v1 LIVE (2026-12-13). js/board3d.js (three.js r187 in vendor/three, import map in
   index.html, loaded only when 3D is on), js/boardview.js (one board API, 2D or 3D), js/board_styles.js (sets and
-  boards). Pieces built in code (lathe and extrude), Neon set uses the design system's accent and info colours.
-  Render on demand (no idle loop). Tiers: High, Medium (phones), Low (no bloom). Next 3D steps: sculpted piece
-  models from Remy's laptop (Blender or Hunyuan3D, glTF, record in ASSETS.md), sounds, environment themes.
+  boards). v2 graphics (2026-12-15): js/board3d_assets.js loads assets/ (Poly Haven CC0 Staunton set as GLB,
+  studio HDRI, oak and walnut veneer); pieces built in code only as a fallback. Neon set: Fresnel rim and glow
+  pads; neon board reflects (Reflector). Post: MSAA, GTAO (High), bloom, vignette, Neutral tone mapping.
+  Tiers: High (desktop), Medium (phones: no GTAO, 512 reflections), Low (no post, no reflections).
+  Asset pipeline: gltf-transform (dedup, prune, 1k WebP) and OpenCV for HDR and textures; keep files small.
+  Next 3D steps: sounds, environment themes, piece styles beyond Staunton.
 - Then: P2 Train (puzzles, mistakes deck, openings with spaced repetition), P3 Coach (candidates, pros and cons),
   P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
 

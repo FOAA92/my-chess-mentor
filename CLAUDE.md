@@ -20,8 +20,11 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   css/components.css, js/icons.js: copy updates from FLOW Lab/Templates/Design-Systems/Dark-Prism, never edit here;
   never print the design system's name in the app), coach review (js/coach.js: think first, timed hints, options
   with pros and cons, after action debrief; every claim computed in code, no LLM), js/chessutil.js, js/drills.js.
-- P2 Train: STARTED (2026-12-13): spaced drills from reviewed games (1, 3, 7, 14, 30 days). Puzzles and openings
-  still to come.
+- P2 Train: LIVE (2026-12-15). js/train.js (tabs Today, Puzzles, Openings, Mistakes), js/puzzles.js (data/puzzles:
+  9,177 Lichess CC0 puzzles in rating bands, Elo-style rating, Rush, Lichess daily puzzle), js/openings.js (starter
+  sets data/openings_builtin.json from the masters explorer; imports from PGN or Chess-Trainer.html stay in
+  localStorage only, never in the repo; spaced repetition, mastered = two clean runs in a row, as in Remy's old
+  trainer), js/drills.js (mistakes deck, also fed by missed puzzles). Rebuild data with tools/.
 - Research behind v2: FLOW Operations/Live/Claude/Intel/Chess-Coach-Review/ (Dossier.md, Brief.html).
 - 3D presentation layer: v1 LIVE (2026-12-13). js/board3d.js (three.js r187 in vendor/three, import map in
   index.html, loaded only when 3D is on), js/boardview.js (one board API, 2D or 3D), js/board_styles.js (sets and
@@ -36,7 +39,7 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   FLOW My-Chess-Mentor/My-Set_Kit.md). Scenes in assets/scenes (light HDR + background JPG, table under board).
   Sound: js/sound.js, Web Audio synthesis per material; BoardView classifies each move. Picture tiles in
   assets/thumbs, rebuilt with tools/make_thumbs.py whenever the catalog or the look changes.
-- Then: P2 Train (puzzles, mistakes deck, openings with spaced repetition), P3 Coach (candidates, pros and cons),
+- Then: P3 Coach (candidates, pros and cons),
   P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
 
 ## Architecture rules

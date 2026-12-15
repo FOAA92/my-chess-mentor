@@ -237,3 +237,25 @@ textarea.ta:focus-visible { outline: none; border-color: var(--ui-accent-line); 
 .bbox canvas.board3d { animation: in3d .45s ease-out; }
 @keyframes in3d { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .bbox canvas.board3d, .bbox.loading3d::after { animation: none; } }
+
+/* Train: Today, Puzzles, Openings, Mistakes */
+.today { display: grid; gap: 8px; margin-top: 10px; }
+.today .trow { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--ui-line-2); border-radius: var(--ui-r-md); background: var(--ui-s2); }
+.today .trow .ic svg { width: 22px; height: 22px; color: var(--ui-accent-hi); }
+.today .trow b { display: block; color: var(--ui-t1); }
+.today .trow .small { display: block; }
+.pz-big { font: 600 40px/1.1 var(--ui-mono); color: var(--ui-t1); margin: 4px 0; }
+.pz-head { display: flex; justify-content: space-between; align-items: center; }
+.pz-head b { font-size: 20px; color: var(--ui-warn); }
+.pz-rate { margin-top: 6px; } .pz-rate b { font-family: var(--ui-mono); }
+.pz-rate .up { color: var(--ui-ok); font-family: var(--ui-mono); } .pz-rate .down { color: var(--ui-bad); font-family: var(--ui-mono); }
+.oline { font-family: var(--ui-mono); font-size: var(--ui-fs-sm); color: var(--ui-t2); margin-top: 8px; line-height: 1.7; }
+.oline .n { color: var(--ui-t3); margin-left: 4px; }
+.fb.warn { color: var(--ui-warn); }
+.masters { margin-top: 10px; display: grid; gap: 6px; }
+.masters .mrow { display: grid; grid-template-columns: 52px 1fr 64px; gap: 8px; align-items: center; font-size: var(--ui-fs-sm); }
+.masters .mrow .small { grid-column: 2 / 4; margin-top: -4px; }
+.oset-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.oset-h h3 { margin: 2px 0 8px; }
+.oset-n { text-align: right; } .oset-n b { display: block; font-family: var(--ui-mono); font-size: 18px; color: var(--ui-t1); }
+.oset .grow[data-avoid] span:first-child { color: var(--ui-t3); }

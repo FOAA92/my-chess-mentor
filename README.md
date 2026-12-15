@@ -24,8 +24,14 @@ Operations/Live/Claude/My-Chess-Mentor.
   3. **Debrief:** an after action review: plan, what happened, why, what went right, and up to 3 "next time"
      points.
   - **Full report:** accuracy (reference only), labels, accuracy by phase, time per move, every move.
-- **Train:** the positions you chose come back at growing gaps (1, 3, 7, 14, 30 days). Miss one and it comes
-  back tomorrow.
+- **Train:** four tabs.
+  - Today: what is due (mistakes, opening lines, puzzles, puzzle of the day).
+  - Puzzles: 9,177 Lichess puzzles (CC0) built in and offline, your own puzzle rating, 24 themes, Rush (3 or 5
+    minutes), and the Lichess puzzle of the day. Missed puzzles go to Mistakes.
+  - Openings: Learn (follow the arrows, read the note) and Drill (the app plays the other side; spaced repetition
+    1, 3, 7, 14, 30, 60 days; mastered after two clean runs in a row), with masters' move stats. Six starter sets
+    from master games; Import your own PGN or Chess-Trainer.html (stays on your device).
+  - Mistakes: key positions from your reviews come back at growing gaps.
 - **My games:** load your latest chess.com games (public data) or paste any PGN; games are saved on this device.
 
 Every square, piece and line the coach names comes from the engine or from code that checks the board. No

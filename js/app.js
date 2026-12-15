@@ -8,6 +8,7 @@ import { review, keyMoments, accuracy, LABELS, VERSION, isError } from './review
 import { noteFor, debrief } from './coach.js';
 import { moveNo, lineText, SIDE } from './chessutil.js';
 import * as Drills from './drills.js';
+import { createTrain } from './train.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -39,7 +40,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board, sound };   // for browser tests
+window.mcm = { board, sound, get trainer() { return trainer; } };   // for browser tests
 let sec = 'play';
 
 // ---------- shared UI ----------
@@ -414,40 +415,11 @@ $('#say').addEventListener('click', () => {
   } catch (e) { toast('Reading aloud is not available in this browser.', 'warn'); }
 });
 
-// ================= TRAIN =================
-const train = { cur: null, pick: null, tries: 0, done: false };
-function updateBadge() { const n = Drills.due().length, b = $('#dueBadge'); b.hidden = !n; b.textContent = n; }
-function drawTrain() {
-  const due = Drills.due(), up = Drills.upcoming();
-  if (train.cur && !Drills.has(train.cur.id)) train.cur = null;
-  if (!train.cur && due.length) { train.cur = due[0]; train.tries = 0; train.done = false; train.pick = null; }
-  const d = train.cur;
-  $('#s-train').innerHTML = `<div class="card"><span class="p-micro">Your drills · ${due.length} due today · ${Drills.all().length} in total</span>
-    ${d ? `<h2>${esc(d.mv)}: find the better move</h2><p class="lead">From ${esc(d.game)}. ${train.done ? '' : `You are ${d.color === 'w' ? 'White' : 'Black'}. Tap a piece, then its square.`}</p>
-      ${train.tries && !train.done ? `<div class="hintbox"><span class="p-micro">${icon('bulb')} Hint</span><div style="margin-top:4px">${esc(train.tries === 1 ? d.hint.text : d.rule)}</div></div>` : ''}
-      <div class="fb" id="tfb">${train.done ? esc(train.done) : ''}</div>
-      <div class="acts">${train.done ? `<button class="p-btn primary" id="tnext">Next drill ${icon('chev')}</button>` : train.tries ? '<button class="p-btn accent-outline" id="tshow">Show me</button>' : ''}<button class="p-btn ghost" id="tdel">Remove this drill</button></div>`
-      : `<h2>${Drills.all().length ? 'All done for today' : 'No drills yet'}</h2><p class="empty">${Drills.all().length ? 'Come back on the next due date below.' : 'Review a game: your key mistakes come here and return at growing gaps (1, 3, 7, 14, 30 days).'}</p>`}</div>
-    ${up.length ? `<div class="card"><span class="p-micro">Coming up</span><div class="glist" style="margin-top:8px">${up.slice(0, 12).map((x) => `<div class="grow"><span>${esc(x.mv)}</span><span class="res small">${esc(x.motif)}</span><span class="s">${Drills.dueText(x)}</span></div>`).join('')}</div></div>` : ''}`;
-  if (d) { board.set({ fen: d.fen, flip: d.color === 'b', pick: train.pick, dots: train.pick ? legalTo(d.fen, train.pick) : [], hl: train.tries && !train.done ? (d.hint.sq || []) : [] }); caption(train.done ? '' : `<span class="k">Drill</span>${esc(d.motif ? 'Pattern: ' + d.motif + '. ' : '')}Find the move.`, !train.done); }
-  else { board.set({ fen: 'start', flip: false }); caption(''); }
-  evalBar(null); updateBadge();
-}
-function trainTap(s) {
-  const d = train.cur; if (!d || train.done) return;
-  if (!train.pick || s === train.pick) { train.pick = s === train.pick ? null : ownPiece(d.fen, s) ? s : null; drawTrain(); return; }
-  if (!legalTo(d.fen, train.pick).includes(s)) { train.pick = ownPiece(d.fen, s) ? s : null; drawTrain(); return; }
-  const u = train.pick + s; train.pick = null;
-  if (d.accepted.some((a) => a.slice(0, 4) === u)) { const x = Drills.grade(d.id, train.tries === 0); train.done = train.tries === 0 ? `Solved. Next time: ${Drills.dueText(x)} (${Drills.gapDays(x)} day${Drills.gapDays(x) === 1 ? '' : 's'}).` : `Solved with a hint. It comes back tomorrow.`; toast('Correct.', 'check'); }
-  else { train.tries++; if (train.tries >= 3) { Drills.grade(d.id, false); train.done = `The move was ${d.best}. It comes back tomorrow.`; } }
-  drawTrain();
-}
-$('#s-train').addEventListener('click', (e) => {
-  const t = e.target.closest('button'); if (!t || !train.cur) return;
-  if (t.id === 'tnext') { train.cur = null; drawTrain(); }
-  if (t.id === 'tshow') { Drills.grade(train.cur.id, false); train.done = `The move was ${train.cur.best}. It comes back tomorrow.`; drawTrain(); }
-  if (t.id === 'tdel') { Drills.remove(train.cur.id); train.cur = null; toast('Drill removed.', 'trash'); drawTrain(); }
-});
+// ================= TRAIN (js/train.js) =================
+const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView() });
+function updateBadge() { trainer.badge(); }
+function drawTrain() { trainer.draw(); }
+function trainTap(s) { trainer.tap(s); }
 
 // ================= MY GAMES =================
 let cgames = [], cmsg = 'Reads your public games. Nothing is sent anywhere else.';

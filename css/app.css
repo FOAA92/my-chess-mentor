@@ -344,3 +344,5 @@ button.pt-row:hover { background: var(--ui-s2); border-color: var(--ui-line); }
   .pt-frow .field { min-width: 0; flex: 1 1 140px; }
 }
 @media (max-width: 640px) { .pt-games .grow { flex-wrap: wrap; row-gap: 4px; } .pt-games .grow > span:first-child { flex: 1 1 100%; } .pt-games .grow .s { margin-left: auto; } }
+.op-match .pt-row { grid-template-columns: minmax(0, 2fr) 96px 78px 70px 78px 96px; cursor: default; }
+@media (max-width: 640px) { .op-match .pt-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: none; } .op-match .pt-row > span { grid-area: auto !important; } .op-match .pt-row > span:nth-child(n+2) { font-size: var(--ui-fs-sm); color: var(--ui-t2); } }

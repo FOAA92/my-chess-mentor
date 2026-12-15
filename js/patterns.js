@@ -4,6 +4,7 @@
 import * as Data from './patterns_data.js';
 import * as S from './patterns_stats.js';
 import { winPct } from './engine.js';
+import { createOpponent } from './opponent.js';
 
 const KEY = 'mcm.patterns.v1';
 const p2 = (x) => (x * 100).toFixed(2) + '%', sgn = (x) => (x >= 0 ? '+' : '') + (x * 100).toFixed(2);
@@ -16,7 +17,10 @@ export function createPatterns(x) {
   const st = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
   const P = { f: Object.assign({}, S.DEFAULTS, st.f || {}, { drill: [] }), dim: st.dim || 'opp', ocol: 'w', omode: 'names', plies: 4, omin: 5, open: null, rx: 'date',
     recs: null, user: null, sync: null, scan: null, scanMap: new Map(), listN: 30, fen: 'start' };
-  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ f: { ...P.f, drill: [] }, dim: P.dim })); } catch (e) { /* ignore */ } };
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ f: { ...P.f, drill: [] }, dim: P.dim, view: P.view })); } catch (e) { /* ignore */ } };
+  P.view = st.view || 'me';
+  const opp = createOpponent({ $, esc, icon, toast, myRecs: () => P.recs, myUser: () => P.user || getUser(), importLines: x.importLines, openTrain, openReview, setFen: (f) => { P.fen = f; }, redraw: () => draw() });
+  const tabs = () => `<div class="steps"><div class="p-tabs" role="tablist" aria-label="My patterns">${[['me', 'My games'], ['opp', 'Opponent']].map(([k, t]) => `<button role="tab" data-a="view" data-v="${k}" aria-selected="${P.view === k}">${t}</button>`).join('')}</div></div>`;
 
   async function loadAll() {
     P.user = (getUser() || '').toLowerCase(); if (!P.user) { P.recs = []; return; }
@@ -181,15 +185,18 @@ export function createPatterns(x) {
       <span class="acts"><button class="p-btn accent-outline" data-a="sync">${icon('refresh')}Update</button><button class="p-btn ghost" data-a="wipe">Remove from this device</button></span></div>`;
   }
   function draw() {
+    if (P.view === 'opp') { el().innerHTML = tabs() + opp.html(); board.set({ fen: P.fen, flip: false }); caption(''); evalBar(null); return; }
     if (!P.recs) { el().innerHTML = '<div class="card"><p class="small">Opening your games...</p></div>'; return; }
     const has = P.recs.length > 0, rs = has ? cur() : [];
-    el().innerHTML = syncHtml() + (has ? filterBar() + cards(rs) + (rs.length ? leaksHtml(rs) + breakdownHtml(rs) + ratingHtml(rs) + openingsHtml(rs) + clockHtml(rs) + scanHtml(rs) + listHtml(rs) : '<div class="card"><p class="small">No games match these filters. Widen the date range or clear a filter.</p></div>') : '');
+    el().innerHTML = tabs() + syncHtml() + (has ? filterBar() + cards(rs) + (rs.length ? leaksHtml(rs) + breakdownHtml(rs) + ratingHtml(rs) + openingsHtml(rs) + clockHtml(rs) + scanHtml(rs) + listHtml(rs) : '<div class="card"><p class="small">No games match these filters. Widen the date range or clear a filter.</p></div>') : '');
     board.set({ fen: P.fen, flip: P.f.color === 'b' || (P.fen !== 'start' && P.ocol === 'b') }); caption(''); evalBar(null);
   }
   function posOf(moves) { const g = new Chess(); moves.split(' ').filter(Boolean).forEach((m) => g.move(m, { sloppy: true })); return g.fen(); }
 
   el().addEventListener('click', async (e) => {
+    const ob = e.target.closest('[data-o]'); if (ob) return opp.click(ob);
     const b = e.target.closest('[data-a]'); if (!b) return;
+    if (b.dataset.a === 'view') { P.view = b.dataset.v; P.fen = 'start'; persist(); if (P.view === 'opp') await opp.ensure(); return draw(); }
     const a = b.dataset.a, v = b.dataset.v, f = P.f;
     if (a === 'sync') return doSync();
     if (a === 'stop') { P.sync.stop = true; return; }
@@ -220,6 +227,7 @@ export function createPatterns(x) {
     if (['drill', 'leakgames', 'scandrill', 'ofilter'].includes(a)) el().querySelector('.pt-filters').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   el().addEventListener('change', (e) => {
+    if (e.target.dataset.oF) return opp.change(e);
     const k = e.target.dataset.f; if (!k) return;
     if (k === 'dim') P.dim = e.target.value; else if (k === 'plies') P.plies = +e.target.value; else if (k === 'omin') P.omin = +e.target.value; else P.f[k] = e.target.value;
     persist(); draw();
@@ -227,7 +235,8 @@ export function createPatterns(x) {
   const confirmWipe = () => { const ok = el().querySelector('[data-a=wipe]').dataset.armed === '1'; if (!ok) { el().querySelector('[data-a=wipe]').dataset.armed = '1'; el().querySelector('[data-a=wipe]').textContent = 'Tap again to remove'; } return ok; };
 
   return {
-    async draw() { if (!P.recs || (getUser() || '').toLowerCase() !== P.user) { P.recs = null; draw(); await loadAll(); } draw(); },
+    async draw() { if (!P.recs || (getUser() || '').toLowerCase() !== P.user) { P.recs = null; if (P.view !== 'opp') draw(); await loadAll(); } if (P.view === 'opp') await opp.ensure(); draw(); },
+    opponent: () => opp.state(),
     tap() { /* the board only shows positions here */ },
     state: () => P,   // for browser tests
   };

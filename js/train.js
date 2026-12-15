@@ -269,7 +269,7 @@ export function createTrain(x) {
       else if (M.type === 'mistake' && !M.done) tapMove(M.d.fen, s, mistakeMove);
     },
     badge: () => { ensureSets().then(badge); },
-    open(tab) { T.tab = tab; T.mode = null; T.pick = null; show(); },
+    open(tab) { T.tab = tab; T.mode = null; T.pick = null; T.sets = null; show(); },
     state: () => T,   // for browser tests
   };
 }

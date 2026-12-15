@@ -11,6 +11,7 @@ import * as Drills from './drills.js';
 import { createTrain } from './train.js';
 import { createAcademy } from './academy.js';
 import { createPatterns } from './patterns.js';
+import { importText as importOpeningText } from './openings.js';
 import { createPlayCoach } from './playcoach.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -474,7 +475,7 @@ $('#say').addEventListener('click', () => {
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
 const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
-const patterns = createPatterns({ board, $, esc, icon, caption, toast, evalBar, engine, getUser: () => store.user, setUser: (u) => { store.user = u; save(); }, openReview: (pgn, col) => openReview(pgn, col), openLesson: (id) => { show('academy'); academy.open(id); }, openTrain: (tab) => { show('train'); trainer.open(tab); } });
+const patterns = createPatterns({ board, $, esc, icon, caption, toast, evalBar, engine, getUser: () => store.user, setUser: (u) => { store.user = u; save(); }, openReview: (pgn, col) => openReview(pgn, col), openLesson: (id) => { show('academy'); academy.open(id); }, openTrain: (tab) => { show('train'); trainer.open(tab); }, importLines: (text) => importOpeningText(text) });
 function updateBadge() { trainer.badge(); }
 function drawTrain() { trainer.draw(); }
 function trainTap(s) { trainer.tap(s); }

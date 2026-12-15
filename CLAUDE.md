@@ -53,6 +53,9 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   moves, Wilson 95% ranges, score vs Elo expected, leak rules with minimum samples), js/patterns.js (filter bar with
   game-count and date ranges, custom dates, compare with the period before; drill-down chips; engine scan depth 9;
   fixes open Academy lessons or Train). Research: FLOW Operations/Live/Claude/Intel/My-Patterns/Dossier.md.
+  Opponent tab (js/opponent.js, 2026-12-15): an opponent's public games (last 12 months, 3 years or all), what they play by
+  colour, matchup labels (Strength, Weakness, Threat, Opportunity, rules shown in the app), head to head from your games,
+  drill set from their lines into Train (localStorage). Chess data only: no times of day or other personal habits.
 - Then: P5 Sparring (Maia-3), P7 optional Claude coach chat. Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

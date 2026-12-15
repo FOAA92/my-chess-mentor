@@ -49,6 +49,8 @@ Operations/Live/Claude/My-Chess-Mentor.
   Academy or Train), score broken down by 15 dimensions (time of day, game in a session, after a loss, lowest clock,
   game length, opening and more), rating by date or game number, openings by name or first moves, clock and
   accuracy, an engine scan that sorts your big mistakes by type, and the game list (tap to review).
+  The Opponent tab downloads a player's public games and shows what they play with each colour, how your openings
+  match up against theirs, your games against them, and makes a drill set in Train from their main lines.
 - **My games:** load your latest chess.com games (public data) or paste any PGN; games are saved on this device.
 
 Every square, piece and line the coach names comes from the engine or from code that checks the board. No

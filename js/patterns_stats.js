@@ -181,3 +181,30 @@ export function leaks(rs, scan) {
   }
   return out.sort((a, b) => b.weight - a.weight);
 }
+
+// ---------- opponent analysis ----------
+// Matchup by opening family for one board colour of yours (myCol): your games with that colour against the
+// opponent's games with the other colour. Labels follow the SWOT idea used by opponent-prep tools, with minimum
+// samples and a 5-point margin so a few games never decide a label.
+export const MATCH = { minN: 5, margin: 0.05, often: 0.1 };
+export function matchup(mine, theirs, myCol) {
+  const thCol = myCol === 'w' ? 'b' : 'w', A = openings(mine, myCol), B = openings(theirs, thCol);
+  const baseA = agg(mine.filter((r) => r.col === myCol)), baseB = agg(theirs.filter((r) => r.col === thCol));
+  const keys = new Set([...A.map((x) => x.key), ...B.map((x) => x.key)]);
+  return [...keys].map((key) => {
+    const a = A.find((x) => x.key === key) || agg([]), b = B.find((x) => x.key === key) || agg([]);
+    const share = baseB.n ? b.n / baseB.n : 0, my = a.n >= MATCH.minN ? a.score - baseA.score : null, th = b.n >= MATCH.minN ? b.score - baseB.score : null, M = MATCH.margin;
+    let label = '';
+    if (my != null && th != null && my >= M && th <= -M) label = 'Strength';
+    else if (my != null && th != null && my <= -M && th >= M) label = 'Weakness';
+    else if (th != null && share >= MATCH.often && th >= M && (my == null || my <= 0)) label = 'Threat';
+    else if (b.n >= MATCH.minN && share >= MATCH.often && a.n > b.n && (my == null || my >= 0)) label = 'Opportunity';
+    return { key, mine: { ...a, key }, theirs: { ...b, key }, share, label };
+  }).filter((x) => x.theirs.n >= MATCH.minN || x.label).sort((x, y) => y.theirs.n - x.theirs.n);
+}
+// Their most played lines with one colour, as SAN move lists (first `plies` half-moves), for a drill set.
+export function topLines(theirs, thCol, plies = 10, minN = 3, max = 12) {
+  const m = new Map();
+  theirs.filter((r) => r.col === thCol).forEach((r) => { const k = r.first.split(' ').slice(0, plies).join(' '); if (k.split(' ').length === plies) m.set(k, (m.get(k) || 0) + 1); });
+  return [...m.entries()].filter(([, n]) => n >= minN).sort((a, b) => b[1] - a[1]).slice(0, max).map(([k, n]) => ({ moves: k.split(' '), n }));
+}

@@ -62,14 +62,16 @@ async function getJson(url) {
 }
 
 // Download what is missing. onProgress(done, total, games); stop() returns true to stop between months.
-export async function sync(user, onProgress, stop) {
+// opts.sinceMonths: only download that many most recent months (for opponents with very long histories).
+export async function sync(user, onProgress, stop, opts = {}) {
   user = user.toLowerCase();
   const a = await getJson('https://api.chess.com/pub/player/' + encodeURIComponent(user) + '/games/archives');
   if (!a) throw new Error('No chess.com player named ' + user + '.');
   const have = new Map((await months(user)).map((m) => [m.ym, m]));
   const now = new Date(), cut = now.getUTCFullYear() * 12 + now.getUTCMonth() - 1;   // this month and last month stay open
   const list = (a.archives || []).map((u) => { const m = u.match(/(\d{4})\/(\d{2})$/); return { u, ym: m[1] + '-' + m[2], k: +m[1] * 12 + (+m[2] - 1) }; });
-  const todo = list.filter((m) => !(have.get(m.ym) || {}).done || m.k >= cut);
+  const since = opts.sinceMonths ? now.getUTCFullYear() * 12 + now.getUTCMonth() - opts.sinceMonths + 1 : -Infinity;
+  const todo = list.filter((m) => m.k >= since && (!(have.get(m.ym) || {}).done || m.k >= cut));
   let added = 0;
   for (let i = 0; i < todo.length; i++) {
     if (stop && stop()) return { stopped: true, added, months: list.length };

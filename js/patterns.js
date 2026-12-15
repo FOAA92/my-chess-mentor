@@ -19,7 +19,7 @@ export function createPatterns(x) {
     recs: null, user: null, sync: null, scan: null, scanMap: new Map(), listN: 30, fen: 'start' };
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ f: { ...P.f, drill: [] }, dim: P.dim, view: P.view })); } catch (e) { /* ignore */ } };
   P.view = st.view || 'me';
-  const opp = createOpponent({ $, esc, icon, toast, myRecs: () => P.recs, myUser: () => P.user || getUser(), importLines: x.importLines, openTrain, openReview, setFen: (f) => { P.fen = f; }, redraw: () => draw() });
+  const opp = createOpponent({ $, esc, icon, toast, myRecs: () => P.recs, myUser: () => P.user || getUser(), importLines: x.importLines, playPersona: x.playPersona, engine, openTrain, openReview, setFen: (f) => { P.fen = f; }, redraw: () => draw() });
   const tabs = () => `<div class="steps"><div class="p-tabs" role="tablist" aria-label="My patterns">${[['me', 'My games'], ['opp', 'Opponent']].map(([k, t]) => `<button role="tab" data-a="view" data-v="${k}" aria-selected="${P.view === k}">${t}</button>`).join('')}</div></div>`;
 
   async function loadAll() {

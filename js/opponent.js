@@ -4,6 +4,8 @@
 // Chess data only: openings, results, time controls. No times of day or other habits of a person. Kept on this device.
 import * as Data from './patterns_data.js';
 import * as S from './patterns_stats.js';
+import * as Personas from './personas.js';
+import { winPct } from './engine.js';
 
 const KEY = 'mcm.opponent.v1';
 const p2 = (x) => (x * 100).toFixed(2) + '%', sgn = (x) => (x >= 0 ? '+' : '') + (x * 100).toFixed(2);
@@ -11,13 +13,37 @@ const TCN = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', daily: 'Daily' }
 const LAB = { Strength: 'up', Weakness: 'down', Threat: 'down', Opportunity: 'up' };
 
 export function createOpponent(x) {
-  const { $, esc, icon, toast, myRecs, myUser, importLines, openTrain, openReview, setFen, redraw } = x;
+  const { $, esc, icon, toast, myRecs, myUser, importLines, openTrain, openReview, setFen, redraw, playPersona, engine } = x;
   const st = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })();
   const O = { user: st.user || '', recent: st.recent || [], months: st.months || 12, tc: st.tc || [], recs: null, sync: null, plies: 4 };
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ user: O.user, recent: O.recent, months: O.months, tc: O.tc })); } catch (e) { /* ignore */ } };
   const flt = (rs) => (O.tc.length ? rs.filter((r) => O.tc.includes(r.tc)) : rs);
 
-  async function load() { O.recs = O.user ? S.annotate(await Data.load(O.user)) : []; }
+  async function load() { O.recs = O.user ? S.annotate(await Data.load(O.user)) : []; O.scans = new Map(O.user ? (await Data.scans(O.user)).map((r) => [r.id, r]) : []); }
+  // Accuracy check: replays games with the engine (depth 9) and scores every move of both players the same way
+  // (accuracy per move from the loss in win chance, the public Lichess formula), so his play is compared with his
+  // opponents' play in the very same games.
+  async function scanAcc(n) {
+    const todo = flt(O.recs).filter((r) => !O.scans.has(r.id)).sort((a, b) => b.t - a.t).slice(0, n);
+    if (!todo.length) return toast('Every game in this filter is already checked.', 'check');
+    O.scan = { i: 0, n: todo.length, stop: false }; redraw();
+    for (const r of todo) {
+      if (O.scan.stop) break;
+      const pgn = await Data.pgnOf(O.user, r.id), g = new Chess();
+      if (pgn && g.load_pgn(pgn, { sloppy: true })) {
+        const h = g.history(), w = new Chess(), fens = [w.fen()]; h.forEach((m) => { w.move(m); fens.push(w.fen()); });
+        const wp = [];
+        for (const f of fens) { const t = new Chess(f); if (t.in_checkmate()) wp.push(t.turn() === 'w' ? 0 : 100); else if (t.in_draw()) wp.push(50); else wp.push(winPct((await engine.analyse(f, { depth: 9 })).lines[0])); }
+        const acc = { w: [], b: [] };
+        h.forEach((_, i) => { const col = i % 2 === 0 ? 'w' : 'b', side = (v) => (col === 'w' ? v : 100 - v), loss = Math.max(0, side(wp[i]) - side(wp[i + 1])); acc[col].push(Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669))); });
+        const avg = (a) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : null), mine = r.col, other = mine === 'w' ? 'b' : 'w';
+        const rec = { id: r.id, accHim: avg(acc[mine]), accOpp: avg(acc[other]), moves: acc[mine].length };
+        O.scans.set(r.id, rec); await Data.saveScan(O.user, rec);
+      }
+      O.scan.i++; redraw();
+    }
+    O.scan = null; redraw();
+  }
   async function fetchOpp(u) {
     u = (u || '').trim().toLowerCase(); if (!u) return toast('Type the opponent\'s chess.com username.', 'warn');
     if (u === (myUser() || '').toLowerCase()) return toast('That is you. My games shows your own patterns.', 'warn');
@@ -68,7 +94,20 @@ export function createOpponent(x) {
     const prepCard = `<div class="card"><span class="p-micro">Prepare</span><p class="small">Turns their most played lines into a drill set in Train, from your side of the board, using only games that start the way you usually start (your first move as White, your usual replies as Black). Later moves on your side are what their opponents played, so check them. The set stays on this device.</p>
       <div class="acts"><button class="p-btn primary" data-o="drill" data-v="w">When I have White (${prep('w')})</button><button class="p-btn accent-outline" data-o="drill" data-v="b">When I have Black (${prep('b')})</button></div></div>`;
     const h2hCard = `<div class="card"><span class="p-micro">Your games against ${esc(O.user)}</span>${h2h.length ? `<p>${hh.n} games: ${hh.W} won, ${hh.D} drawn, ${hh.L} lost (${p2(hh.score)}).</p><div class="glist" style="margin-top:8px">${[...h2h].sort((p, q) => q.t - p.t).slice(0, 10).map((r) => `<button class="grow" data-o="game" data-v="${esc(r.id)}"><span>${r.col === 'w' ? 'White' : 'Black'} · ${esc(S.openingName(r.slug).family)}</span><span class="res">${{ W: 'Won', D: 'Draw', L: 'Lost' }[r.res]}</span><span class="s">${new Date(r.t * 1000).toLocaleDateString('en-CA')}</span></button>`).join('')}</div>` : `<p class="small">${me.length ? 'No games between you in your downloaded games.' : 'Download your own games in My games first to see your matchup.'}</p>`}</div>`;
-    return pick + summary + rep('w', `What ${esc(O.user)} plays as White`) + rep('b', `What ${esc(O.user)} plays as Black`) + mt('w') + mt('b') + prepCard + h2hCard;
+    const sc = rs.map((r) => O.scans.get(r.id)).filter((z) => z && z.accHim != null), avgOf = (a) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : null);
+    const ccA = rs.filter((r) => r.acc != null && r.oacc != null);
+    const accCard = `<div class="card"><span class="p-micro">Accuracy compared with his opponents</span>
+      <p>${sc.length ? `Engine check of ${sc.length} game${sc.length === 1 ? '' : 's'}: ${esc(O.user)} averaged ${avgOf(sc.map((z) => z.accHim)).toFixed(2)}% move accuracy; his opponents in the same games averaged ${avgOf(sc.map((z) => z.accOpp)).toFixed(2)}%.` : 'No games checked yet.'}
+      ${ccA.length ? ` chess.com accuracy, ${ccA.length} reviewed game${ccA.length === 1 ? '' : 's'}: him ${avgOf(ccA.map((r) => r.acc)).toFixed(2)}, his opponents ${avgOf(ccA.map((r) => r.oacc)).toFixed(2)}.` : ''}</p>
+      ${sc.length >= 10 ? `<p class="small">${sc.filter((z) => z.accHim >= 90).length} of ${sc.length} checked games at 90% or more.</p>` : `<p class="small">Check at least 10 games before reading anything into this.</p>`}
+      ${signalsHtml(rs, avgOf)}
+      <p class="small">For your own watch list only. High accuracy has ordinary causes: a rating that has not caught up with real strength, good preparation, short or one-sided games, opponents who blunder early. It is not evidence of anything else, and the app makes no such judgment.</p>
+      <div class="acts">${O.scan ? `<span class="small">Checking game ${O.scan.i + 1} of ${O.scan.n}...</span><button class="p-btn ghost" data-o="scanstop">Stop</button>` : [10, 25].map((n) => `<button class="p-btn ${n === 10 ? 'primary' : 'ghost'}" data-o="scan" data-v="${n}">Check the latest ${n}</button>`).join('')}</div></div>`;
+    const simOk = O.recs.length >= Personas.MIN_GAMES;
+    const simCard = `<div class="card"><span class="p-micro">Play against a simulation of ${esc(O.user)}</span>
+      <p class="small">${simOk ? `Uses his own opening moves from his ${O.recs.length} games, wherever a position came up in ${Personas.MIN_SEEN} or more of them, then the human-like model at his rating (his chess.com rating plus 150, the usual gap to the model's scale).` : `Needs ${Personas.MIN_GAMES} games or more; ${O.recs.length} stored. Download all his games first.`}</p>
+      <div class="acts"><button class="p-btn primary" data-o="sim" ${simOk ? '' : 'disabled'}>${icon('play')}Build the simulation and play</button></div></div>`;
+    return pick + summary + simCard + accCard + rep('w', `What ${esc(O.user)} plays as White`) + rep('b', `What ${esc(O.user)} plays as Black`) + mt('w') + mt('b') + prepCard + h2hCard;
   }
 
   // Their lines that start the way you usually start (White: your first move; Black: your usual reply to their first move).
@@ -79,6 +118,23 @@ export function createOpponent(x) {
     if (myCol === 'w') { const f1 = common(me.filter((r) => r.col === 'w'), 1)[0]; if (f1) theirs = theirs.filter((r) => r.first.split(' ')[0] === f1); }
     else { const mine2 = new Set(common(me.filter((r) => r.col === 'b'), 2).slice(0, 6)); if (mine2.size) theirs = theirs.filter((r) => mine2.has(r.first.split(' ').slice(0, 2).join(' '))); }
     return S.topLines(theirs, myCol === 'w' ? 'b' : 'w');
+  }
+
+  // Unusual patterns: several separate, factual signals, each with its rule and its numbers. Daily (correspondence) games
+  // are kept apart, because days per move naturally give much higher accuracy. No overall verdict or probability.
+  function signalsHtml(rs, avgOf) {
+    const groups = [['Live games (bullet, blitz, rapid)', rs.filter((r) => r.tc !== 'daily')], ['Daily games', rs.filter((r) => r.tc === 'daily')]];
+    const rows = groups.map(([name, g]) => {
+      const sc = g.map((r) => O.scans.get(r.id)).filter((z) => z && z.accHim != null), cc = g.filter((r) => r.acc != null && r.oacc != null), a = S.agg(g), sig = [];
+      if (sc.length >= 10) { const d = avgOf(sc.map((z) => z.accHim)) - avgOf(sc.map((z) => z.accOpp)); sig.push([d >= 10, `Engine check: ${d >= 0 ? '+' : ''}${d.toFixed(2)} points over his opponents in ${sc.length} games (watch at +10 or more).`]); }
+      if (cc.length >= 10) { const d = avgOf(cc.map((r) => r.acc)) - avgOf(cc.map((r) => r.oacc)); sig.push([d >= 15, `chess.com accuracy: ${d >= 0 ? '+' : ''}${d.toFixed(2)} points over his opponents in ${cc.length} reviewed games (watch at +15 or more).`]); }
+      if (cc.length >= 10) { const hi = cc.filter((r) => r.acc >= 90).length, ohi = cc.filter((r) => r.oacc >= 90).length; sig.push([hi / cc.length >= 0.5 && hi >= 3 * Math.max(1, ohi), `Games at 90%+ accuracy: him ${hi} of ${cc.length}, his opponents ${ohi} of ${cc.length} (watch at half his games and three times his opponents).`]); }
+      if (a.n >= 30) sig.push([a.vsExp >= 0.15, `Score against what the ratings predicted: ${a.vsExp >= 0 ? '+' : ''}${(a.vsExp * 100).toFixed(2)} points in ${a.n} games (watch at +15 or more).`]);
+      if (!sig.length) return `<p class="small"><b>${name}:</b> not enough games for any signal.</p>`;
+      const on = sig.filter((x) => x[0]).length;
+      return `<p class="small"><b>${name}: ${on} of ${sig.length} signals ${on === 1 ? 'is' : 'are'} unusual.</b></p><ul class="small op-sig">${sig.map(([f, t]) => `<li class="${f ? 'down' : ''}">${f ? 'Unusual. ' : 'Normal. '}${esc(t)}</li>`).join('')}</ul>`;
+    }).join('');
+    return `<div class="op-sigs"><span class="p-micro">Unusual patterns to watch</span>${rows}<p class="small">Daily games allow days per move, so very high accuracy there is common. A signal is a number outside the usual range, nothing more.</p></div>`;
   }
 
   async function click(b) {
@@ -92,6 +148,9 @@ export function createOpponent(x) {
       if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to remove'; return; }
       await Data.clear(O.user); O.recent = O.recent.filter((u) => u !== O.user); O.user = O.recent[0] || ''; persist(); await load(); toast('Removed from this device.', 'trash'); return redraw();
     }
+    if (a === 'scan') return scanAcc(+v);
+    if (a === 'scanstop') { if (O.scan) O.scan.stop = true; return; }
+    if (a === 'sim') { try { return playPersona(Personas.fromPlayer(O.user, O.recs)); } catch (e) { return toast(e.message, 'warn'); } }
     if (a === 'drill') {
       const myCol = v, L = linesFor(myCol);
       if (!L.length) return toast('Not enough repeated lines to make a set.', 'warn');

@@ -1,0 +1,109 @@
+// My Chess Mentor: profiles and your data. The app files hold only shared content (lessons, puzzles, opening sets,
+// the opponent model). Everything personal lives in this browser: settings and progress in localStorage, downloaded
+// games in IndexedDB. Each profile has its own copy of the personal settings and progress; switching swaps them.
+// Backup writes one file you keep; restore reads it back; reset wipes a profile or the whole app on this device.
+import * as Data from './patterns_data.js';
+
+const META = 'mcm.profiles.v1', BUNDLE = 'mcm.bundle.';
+const personal = (k) => (k.startsWith('mcm.') && k !== META && !k.startsWith(BUNDLE)) || k === 'ui-appearance';
+const keys = () => Object.keys(localStorage).filter(personal);
+const GROUPS = [['mcm.v1', 'Your games and reviews, chess.com username'], ['mcm.puzzles.v1', 'Puzzle rating and history'], ['mcm.academy.v1', 'Academy progress'],
+  ['mcm.openings.v1', 'Opening line progress'], ['mcm.openings.user.v1', 'Your imported opening sets'], ['mcm.drills.v1', 'Mistakes deck'], ['mcm.personas.v1', 'Personalities and player simulations'],
+  ['mcm.opponent.v1', 'Opponent tab: players looked up'], ['mcm.opponent_play.v1', 'Opponent choice in Play'], ['mcm.patterns.v1', 'My patterns filters'], ['mcm.coach.v1', 'Coach settings'],
+  ['mcm.train.v1', 'Train settings'], ['mcm.board.v1', 'Board look and sound'], ['ui-appearance', 'Light or dark appearance']];
+
+export function meta() {
+  let m = null; try { m = JSON.parse(localStorage.getItem(META) || 'null'); } catch (e) { /* new */ }
+  if (!m || !m.list || !m.list.length) { m = { active: 'p1', list: [{ id: 'p1', name: 'Me', created: Date.now() }] }; try { localStorage.setItem(META, JSON.stringify(m)); } catch (e) { /* private mode */ } }
+  return m;
+}
+const saveMeta = (m) => localStorage.setItem(META, JSON.stringify(m));
+const snapshot = () => { const o = {}; keys().forEach((k) => { o[k] = localStorage.getItem(k); }); return o; };
+const clearPersonal = () => keys().forEach((k) => localStorage.removeItem(k));
+const restore = (o) => Object.entries(o || {}).forEach(([k, v]) => { if (personal(k)) localStorage.setItem(k, v); });
+const usersOf = (o) => { const u = new Set(); try { const s = JSON.parse(o['mcm.v1'] || '{}'); if (s.user) u.add(s.user.toLowerCase()); } catch (e) { /* none */ } try { (JSON.parse(o['mcm.opponent.v1'] || '{}').recent || []).forEach((x) => u.add(x)); } catch (e) { /* none */ } return [...u]; };
+const bytes = (s) => (s ? new Blob([s]).size : 0);
+const kb = (n) => (n / 1024).toFixed(2) + ' KB', mb = (n) => (n / 1048576).toFixed(2) + ' MB';
+
+export function switchTo(id) {
+  const m = meta(); if (id === m.active) return;
+  localStorage.setItem(BUNDLE + m.active, JSON.stringify(snapshot()));
+  clearPersonal();
+  try { restore(JSON.parse(localStorage.getItem(BUNDLE + id) || '{}')); } catch (e) { /* empty profile */ }
+  localStorage.removeItem(BUNDLE + id);
+  m.active = id; saveMeta(m); location.reload();
+}
+
+export function createDataPanel(x) {
+  const { $, esc, icon, toast } = x;
+  const el = () => $('#s-data');
+  const S = { players: {}, est: null, persisted: null, arm: '' };
+  const arm = (a) => { if (S.arm === a) { S.arm = ''; return true; } S.arm = a; draw(); return false; };
+
+  async function refresh() {
+    try { S.players = await Data.players(); } catch (e) { S.players = {}; }
+    try { S.est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; S.persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; } catch (e) { /* not supported */ }
+    draw();
+  }
+  function draw() {
+    const m = meta(), cur = m.list.find((p) => p.id === m.active), snap = snapshot(), mine = usersOf(snap);
+    const rows = GROUPS.filter(([k]) => snap[k] != null).map(([k, t]) => `<div class="grow"><span>${esc(t)}</span><span class="s">${kb(bytes(snap[k]))}</span></div>`).join('');
+    const pl = Object.entries(S.players).sort((a, b) => b[1] - a[1]);
+    el().innerHTML = `<div class="card"><span class="p-micro">Profiles</span><h2>${esc(cur.name)}</h2>
+      <p class="small">Each profile has its own games, progress, ratings, personalities and settings. Switching reloads the app.</p>
+      <div class="glist" style="margin-top:8px">${m.list.map((p) => `<div class="grow"><span>${esc(p.name)}${p.id === m.active ? ' <span class="small">(in use)</span>' : ''}</span><span class="acts" style="margin:0">${p.id === m.active ? `<button class="p-btn ghost" data-d="rename" data-v="${p.id}">Rename</button>` : `<button class="p-btn accent-outline" data-d="switch" data-v="${p.id}">Switch to</button><button class="p-btn ghost" data-d="delprof" data-v="${p.id}">${S.arm === 'del' + p.id ? 'Tap again to delete' : 'Delete'}</button>`}</span></div>`).join('')}</div>
+      <div class="fields" style="margin-top:10px"><label class="p-input">${icon('user')}<input id="newprof" aria-label="New profile name" placeholder="New profile name" autocomplete="off"></label><button class="p-btn primary" data-d="addprof">${icon('plus')}Add profile</button></div></div>
+
+      <div class="card"><span class="p-micro">What this profile has stored on this device</span>
+      <div class="glist" style="margin-top:8px">${rows || '<p class="small">Nothing yet.</p>'}</div>
+      <p class="small" style="margin-top:10px">Downloaded games (shared by all profiles on this device, removed with the profile that downloaded them):</p>
+      <div class="glist" style="margin-top:6px">${pl.length ? pl.map(([u, n]) => `<div class="grow"><span>${esc(u)}${mine.includes(u) ? '' : ' <span class="small">(other profile)</span>'}</span><span class="res small">${n} games</span><button class="p-btn ghost" data-d="delplayer" data-v="${esc(u)}">${S.arm === 'pl' + u ? 'Tap again to remove' : 'Remove'}</button></div>`).join('') : '<p class="small">None.</p>'}</div>
+      ${S.est ? `<p class="small" style="margin-top:10px">This app uses ${mb(S.est.usage || 0)} of ${mb(S.est.quota || 0)} the browser allows here, including the cached opponent model.${S.persisted === true ? ' Storage is protected from automatic clean-up.' : ''}</p>` : ''}
+      ${S.persisted === false ? `<div class="acts"><button class="p-btn accent-outline" data-d="persist">${icon('shield')}Protect my data from automatic clean-up</button></div><p class="small">Browsers may clear site data when the device runs low on space. This asks the browser to keep it.</p>` : ''}</div>
+
+      <div class="card"><span class="p-micro">Backup and restore</span>
+      <p class="small">A backup is one file with this profile's progress and settings. Add downloaded games to make it complete (larger file). Keep it somewhere safe, for example your Google Drive.</p>
+      <div class="acts"><button class="p-btn primary" data-d="export">${icon('download')}Back up this profile</button><button class="p-btn accent-outline" data-d="exportall">${icon('download')}Back up with downloaded games</button>
+      <label class="p-btn ghost" style="cursor:pointer">${icon('upload')}Restore from a backup<input type="file" accept=".json,application/json" data-d-file hidden></label></div>
+      ${S.pending ? `<div class="fb warn">Restore "${esc(S.pending.name)}" (made ${esc(S.pending.date)}) into the profile ${esc(cur.name)}? Its current progress and settings are replaced.</div><div class="acts"><button class="p-btn primary" data-d="dorestore">Replace and restore</button><button class="p-btn ghost" data-d="cancel">Cancel</button></div>` : ''}</div>
+
+      <div class="card"><span class="p-micro">Reset</span>
+      <p class="small">Reset this profile: clears its progress, settings and the games it downloaded. Reset everything: the app goes back to how it is for someone opening it the first time, all profiles included.</p>
+      <div class="acts"><button class="p-btn ghost" data-d="resetprof">${S.arm === 'rp' ? 'Tap again to reset ' + esc(cur.name) : 'Reset this profile'}</button><button class="p-btn danger" data-d="resetall">${S.arm === 'ra' ? 'Tap again: erase everything' : 'Reset everything'}</button></div></div>`;
+  }
+  function download(obj, name) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  async function exportNow(withGames) {
+    const m = meta(), cur = m.list.find((p) => p.id === m.active), snap = snapshot(), d = new Date();
+    const out = { app: 'My Chess Mentor', kind: 'profile-backup', version: 1, exported: d.toISOString(), profile: { name: cur.name }, storage: snap, players: [] };
+    if (withGames) for (const u of usersOf(snap)) { try { out.players.push(await Data.exportPlayer(u)); } catch (e) { /* skip */ } }
+    const day = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+    download(out, `My-Chess-Mentor_Backup_${cur.name.replace(/[^A-Za-z0-9-]+/g, '-')}_${day}.json`);
+    toast('Backup file saved to your downloads.', 'check');
+  }
+
+  el().addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    const a = b.dataset.d, v = b.dataset.v, m = meta();
+    if (a === 'switch') return switchTo(v);
+    if (a === 'addprof') { const n = (el().querySelector('#newprof').value || '').trim(); if (!n) return toast('Type a name first.', 'warn'); const id = 'p' + Date.now().toString(36); m.list.push({ id, name: n.slice(0, 40), created: Date.now() }); saveMeta(m); toast(`Profile ${n} added. Switch to it to start fresh.`, 'check'); return draw(); }
+    if (a === 'rename') { const inp = el().querySelector('#newprof'), n = (inp.value || '').trim(); if (!n) { inp.focus(); return toast('Type the new name in the box, then press Rename.', 'info'); } m.list.find((p) => p.id === v).name = n.slice(0, 40); saveMeta(m); return draw(); }
+    if (a === 'delprof') { if (!arm('del' + v)) return; let bundle = {}; try { bundle = JSON.parse(localStorage.getItem(BUNDLE + v) || '{}'); } catch (er) { /* empty */ } for (const u of usersOf(bundle)) await Data.clear(u); localStorage.removeItem(BUNDLE + v); m.list = m.list.filter((p) => p.id !== v); saveMeta(m); toast('Profile deleted.', 'trash'); return refresh(); }
+    if (a === 'delplayer') { if (!arm('pl' + v)) return; await Data.clear(v); toast(`${v}'s games removed from this device.`, 'trash'); return refresh(); }
+    if (a === 'persist') { const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; toast(ok ? 'Protected.' : 'The browser said no (it often grants this after you use the app for a while, or once it is installed).', ok ? 'check' : 'warn'); return refresh(); }
+    if (a === 'export') return exportNow(false);
+    if (a === 'exportall') return exportNow(true);
+    if (a === 'cancel') { S.pending = null; return draw(); }
+    if (a === 'dorestore') { const p = S.pending.data; clearPersonal(); restore(p.storage); for (const pl of p.players || []) await Data.importPlayer(pl); S.pending = null; toast('Restored. Reloading.', 'check'); return setTimeout(() => location.reload(), 600); }
+    if (a === 'resetprof') { if (!arm('rp')) return; for (const u of usersOf(snapshot())) await Data.clear(u); clearPersonal(); return location.reload(); }
+    if (a === 'resetall') { if (!arm('ra')) return; Object.keys(localStorage).filter((k) => k.startsWith('mcm.') || k === 'ui-appearance').forEach((k) => localStorage.removeItem(k)); await Data.deleteAll(); try { (await caches.keys()).filter((k) => k.startsWith('mcm-')).forEach((k) => caches.delete(k)); } catch (er) { /* none */ } return setTimeout(() => location.reload(), 300); }
+  });
+  el().addEventListener('change', async (e) => {
+    if (!e.target.hasAttribute('data-d-file')) return; const f = e.target.files[0]; if (!f) return;
+    try { const d = JSON.parse(await f.text()); if (d.kind !== 'profile-backup' || !d.storage) throw new Error('not a My Chess Mentor backup'); S.pending = { data: d, name: d.profile ? d.profile.name : 'backup', date: (d.exported || '').slice(0, 10) }; draw(); }
+    catch (er) { toast('Could not read that file: ' + er.message, 'warn'); }
+  });
+
+  return { draw: () => { draw(); refresh(); }, profileName: () => { const m = meta(); return (m.list.find((p) => p.id === m.active) || {}).name; } };
+}

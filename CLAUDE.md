@@ -61,6 +61,10 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   checked equal to maia3-js on 1,708 positions; fp16 file agrees with fp32 on the top move in 99.42% of 345 positions.
   Play: Opponent = Engine or Human-like (rating 600 to 2600, Lichess blitz scale), opening variety (samples its first
   6 moves), human pause, Start from any Train set line (also opponent drill sets). Settings in mcm.opponent_play.v1.
+- Profiles and data: LIVE (2026-12-15). js/data_panel.js (rail button Profiles and data): several profiles on one device
+  (each holds its own copy of every personal localStorage key; switching saves the current set as mcm.bundle.<id> and loads
+  the other), what is stored, backup file (optionally with downloaded games from IndexedDB), restore, reset profile, reset
+  everything (localStorage mcm.*, IndexedDB mcm-patterns, Cache Storage mcm-*). Any new personal key must start with mcm.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

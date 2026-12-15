@@ -85,3 +85,21 @@ export async function sync(user, onProgress, stop, opts = {}) {
   }
   return { stopped: false, added, months: list.length };
 }
+
+// Backup and restore: every stored game (records and PGN) of one player, as plain arrays.
+export async function exportPlayer(user) {
+  const d = await db(), get = (s) => req(d.transaction(s).objectStore(s).getAll(range(user)));
+  return { user, games: await get('games'), pgn: await get('pgn'), months: await get('months') };
+}
+export async function importPlayer(p) {
+  const u = p.user;
+  await tx('games', 'readwrite', (s) => p.games.forEach((r) => s.put(r, u + ':' + r.id)));
+  await tx('pgn', 'readwrite', (s) => p.games.forEach((r, i) => { if (p.pgn[i] != null) s.put(p.pgn[i], u + ':' + r.id); }));
+  await tx('months', 'readwrite', (s) => (p.months || []).forEach((m) => s.put(m, u + ':' + m.ym)));
+}
+export async function players() {
+  const d = await db(), keys = await req(d.transaction('games').objectStore('games').getAllKeys()), n = {};
+  keys.forEach((k) => { const u = String(k).split(':')[0]; n[u] = (n[u] || 0) + 1; });
+  return n;
+}
+export function deleteAll() { dbp = null; return new Promise((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); }); }

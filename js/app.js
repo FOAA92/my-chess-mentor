@@ -14,6 +14,7 @@ import { createPatterns } from './patterns.js';
 import { importText as importOpeningText, sets as openingSets } from './openings.js';
 import { Maia } from './maia.js';
 import * as Personas from './personas.js';
+import { createDataPanel, meta as profileMeta } from './data_panel.js';
 import { createPlayCoach } from './playcoach.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -61,10 +62,10 @@ function show(s) {
   sec = s; stopSay();
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s));
-  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', patterns: 'My patterns', games: 'My games', look: 'Look and feel' }[s];
+  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
-  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'patterns') patterns.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
+  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
 function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); }
@@ -530,6 +531,8 @@ $('#say').addEventListener('click', () => {
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
 const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
+const dataPanel = createDataPanel({ $, esc, icon, toast });
+{ const m = profileMeta(), p = m.list.find((x) => x.id === m.active); const b = $('#dataBtn'); if (b && p) b.dataset.tip = 'Profile: ' + p.name; }
 const patterns = createPatterns({ board, $, esc, icon, caption, toast, evalBar, engine, getUser: () => store.user, setUser: (u) => { store.user = u; save(); }, openReview: (pgn, col) => openReview(pgn, col), openLesson: (id) => { show('academy'); academy.open(id); }, openTrain: (tab) => { show('train'); trainer.open(tab); }, playPersona: (p) => { Personas.save(p); opp.kind = 'persona'; opp.persona = p.id; saveOpp(); show('play'); toast(`${p.name} is ready. Pick your colour and press New game.`, 'check'); }, engine, importLines: (text) => importOpeningText(text) });
 function updateBadge() { trainer.badge(); }
 function drawTrain() { trainer.draw(); }

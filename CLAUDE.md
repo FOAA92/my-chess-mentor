@@ -39,8 +39,10 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   FLOW My-Chess-Mentor/My-Set_Kit.md). Scenes in assets/scenes (light HDR + background JPG, table under board).
   Sound: js/sound.js, Web Audio synthesis per material; BoardView classifies each move. Picture tiles in
   assets/thumbs, rebuilt with tools/make_thumbs.py whenever the catalog or the look changes.
-- Then: P3 Coach (candidates, pros and cons),
-  P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
+- P3 Coach while you play: LIVE (2026-12-15). js/playcoach.js (lastMove with null-move threat check, candidates
+  multipv 3 with pros and cons from coach.features, blunder check: win-chance loss of 10 points or more holds the move,
+  plan from attack maps). Settings in localStorage mcm.coach.v1. Acceptance: tools/test_coach_50.mjs.
+- Then: P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
 
 ## Architecture rules
 

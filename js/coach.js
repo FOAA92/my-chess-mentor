@@ -15,7 +15,7 @@ function matWords(n) {
 const pieceAt = (fen, s) => boardMap(fen)[s];
 
 // What the opponent's best reply does to you (the punishment).
-function threat(r) {
+export function threat(r) {
   const me = r.color, them = opp(me), pv = (r.reply && r.reply.pv) || [];
   const line = playLine(r.fenAfter, pv, 8);
   const facts = { me, them, line, motifs: [], why: [], hl: [] };
@@ -89,7 +89,7 @@ const RULES = {
   default: 'Blunder check before every move: what can they check, capture or attack?',
 };
 
-function features(fen, uci, me) {
+export function features(fen, uci, me) {
   const g = new Chess(fen), mv = g.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   if (!mv) return [];
   const out = [], before = boardMap(fen), after = boardMap(g.fen());

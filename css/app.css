@@ -259,3 +259,23 @@ textarea.ta:focus-visible { outline: none; border-color: var(--ui-accent-line); 
 .oset-h h3 { margin: 2px 0 8px; }
 .oset-n { text-align: right; } .oset-n b { display: block; font-family: var(--ui-mono); font-size: 18px; color: var(--ui-t1); }
 .oset .grow[data-avoid] span:first-child { color: var(--ui-t3); }
+
+/* Coach while you play */
+.coachcard .ctoggles { display: grid; gap: 6px; margin: 8px 0 4px; }
+.coachcard .csec { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--ui-line-1, var(--ui-line-2)); }
+.cnotes { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; }
+.cnotes li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; font-size: var(--ui-fs-sm); color: var(--ui-t2); }
+.cnotes li svg { width: 16px; height: 16px; margin-top: 2px; color: var(--ui-t3); }
+.cnotes li.k-mate svg, .cnotes li.k-threat svg, .cnotes li.k-check svg { color: var(--ui-bad); }
+.cnotes li.k-mate span, .cnotes li.k-threat span { color: var(--ui-t1); }
+.cnotes li.k-capture svg { color: var(--ui-warn); } .cnotes li.k-quiet svg { color: var(--ui-ok); }
+.cands { display: grid; gap: 8px; margin-top: 8px; }
+.cand { display: grid; gap: 3px; text-align: left; padding: 8px 10px; border-radius: var(--ui-r-md); border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t2); font: inherit; cursor: pointer; }
+.cand:hover { border-color: var(--ui-accent); }
+.cand .hd { display: flex; gap: 8px; align-items: baseline; } .cand .hd b { color: var(--ui-t1); font-family: var(--ui-mono); }
+.cand .hd .tg { font-size: 12px; color: var(--ui-accent-hi); } .cand .hd .mono { margin-left: auto; }
+.cand .pc { font-size: var(--ui-fs-sm); } .cand .pro { color: var(--ui-t2); } .cand .con { color: var(--ui-warn); }
+.cand .ln { font-family: var(--ui-mono); font-size: 12px; color: var(--ui-t3); }
+.verdict.danger { margin-top: 6px; padding: 10px; border-radius: var(--ui-r-md); border: 1px solid var(--ui-bad); background: color-mix(in srgb, var(--ui-bad) 10%, transparent); color: var(--ui-t1); font-size: var(--ui-fs-sm); }
+.verdict.danger ul { margin: 6px 0 0 16px; color: var(--ui-t2); }
+.small.warnt { color: var(--ui-warn); } .small.okt { color: var(--ui-ok); }

@@ -12,6 +12,11 @@ Operations/Live/Claude/My-Chess-Mentor.
   Gold and silver). Boards: Neon grid, Walnut, Marble, Green marble. Scenes: Dark, Studio, Lounge, Fireside,
   Ballroom, Castle, Neon studio (rooms add a table). Motion: speed, Arc, Slide or Hop, capture effect, last-move
   highlight. Sound: synthesized to match the board, volume, on or off. View: 3D or 2D, camera, quality.
+- **Coach while you play** (on by default, in Play): follows the move routine from Remy's learning method. 1. His
+  last move: checks, captures, new attacks on your pieces, and what he threatens next (mate threats first).
+  2. Your candidates, only when you ask: top three moves with pros, cons and the line, plus a Hint. 3. Blunder
+  check: your move is held until checked; if it drops your win chance by 10 points or more you can take it back.
+  Plus a short plan (loose pieces, castle, develop, targets) and optional read-aloud warnings.
 - **Play:** play the engine at level 1 to 20 with tap-to-move and legal-move dots; take back, flip, resign,
   optional engine number (off by default: better practice).
 - **Review, in three steps plus a report:**

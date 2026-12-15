@@ -9,6 +9,7 @@ import { noteFor, debrief } from './coach.js';
 import { moveNo, lineText, SIDE } from './chessutil.js';
 import * as Drills from './drills.js';
 import { createTrain } from './train.js';
+import { createPlayCoach } from './playcoach.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -70,6 +71,36 @@ document.addEventListener('keydown', (e) => {
 
 // ================= PLAY =================
 const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '' };
+// ----- coach while you play (js/playcoach.js): his last move, your candidates, blunder check, your plan -----
+const pc = createPlayCoach(engine);
+const coach = { on: true, check: true, speak: false };
+try { Object.assign(coach, JSON.parse(localStorage.getItem('mcm.coach.v1') || '{}')); } catch (e) { /* defaults */ }
+const saveCoach = () => { try { localStorage.setItem('mcm.coach.v1', JSON.stringify(coach)); } catch (e) { /* ignore */ } };
+const cst = { last: null, cands: null, hint: null, verdict: null, checking: false, busy: false, arrow: null, uses: { cands: 0, hints: 0, saves: 0 } };
+function speak(t) { if (!coach.speak) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-CA'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* no voice */ } }
+const KIND_IC = { mate: 'warn', check: 'warn', threat: 'warn', capture: 'target', info: 'eye', quiet: 'check' };
+function coachHtml() {
+  const g = play.game, myTurn = !play.over && g.turn() === play.me && !play.thinking, v = cst.verdict;
+  const sw = (id, on, label) => `<div class="togrow"><button class="p-toggle" role="switch" data-ct="${id}" aria-checked="${on}" aria-label="${label}"></button><span>${label}</span></div>`;
+  let h = `<div class="card coachcard"><span class="p-micro">Coach</span>
+    <div class="ctoggles">${sw('on', coach.on, 'Coach on')}${coach.on ? sw('check', coach.check, 'Blunder check before each move') + sw('speak', coach.speak, 'Read warnings aloud') : ''}</div>`;
+  if (!coach.on) return h + '<p class="small">Off. Turn it on for help during the game; your review still works the same.</p></div>';
+  if (play.over && !g.history().length) return h + '<p class="small">Start a game. Every move: 1. what did his move change, 2. your candidates, 3. blunder check. The coach follows the same order.</p></div>';
+  h += `<div class="csec"><span class="p-micro">1 · His last move${cst.last ? ': ' + esc(cst.last.san) : ''}</span>${cst.last ? `<ul class="cnotes">${cst.last.notes.map((n) => `<li class="k-${n.k}">${icon(KIND_IC[n.k] || 'eye')}<span>${esc(n.t)}</span></li>`).join('')}</ul>` : `<p class="small">${play.thinking ? 'Waiting for his move.' : 'No move from him yet.'}</p>`}</div>`;
+  h += `<div class="csec"><span class="p-micro">2 · Your candidates</span>`;
+  if (cst.cands) h += `<div class="cands">${cst.cands.map((c, i) => `<button class="cand" data-cand="${c.uci}"><span class="hd"><b>${esc(c.san)}</b><span class="tg">${c.kind}</span><span class="mono">${esc(c.eval)}</span></span>${c.pro.length ? `<span class="pc pro">${esc(c.pro.join(' '))}</span>` : ''}${c.con.length ? `<span class="pc con">${esc(c.con.join(' '))}</span>` : ''}<span class="ln">${esc(c.line)}</span></button>`).join('')}</div><p class="small">Tap one to see its arrow on the board. Your choice: the coach never moves for you.</p>`;
+  else h += `<p class="small">Find yours first: checks, captures, threats, then improving moves. Then compare.</p><div class="acts"><button class="p-btn accent-outline" data-c="cands" ${myTurn && !cst.busy ? '' : 'disabled'}>Show candidates</button><button class="p-btn ghost" data-c="hint" ${myTurn && !cst.busy ? '' : 'disabled'}>Hint</button></div>${cst.hint ? `<p class="small">Hint: look at your piece on <b>${cst.hint}</b>.</p>` : ''}`;
+  h += `</div><div class="csec"><span class="p-micro">3 · Blunder check</span>`;
+  if (cst.checking) h += '<p class="small">Checking your move.</p>';
+  else if (v && v.level === 'danger') h += `<div class="verdict danger"><b>${esc(v.text)}</b>${v.why && v.why.length ? `<ul>${v.why.slice(0, 2).map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div><div class="acts"><button class="p-btn primary" data-c="takeback">Take it back</button><button class="p-btn ghost" data-c="anyway">Play it anyway</button></div>`;
+  else if (v) h += `<p class="small ${v.level === 'loose' ? 'warnt' : 'okt'}">${esc(v.text)}</p>`;
+  else h += `<p class="small">${coach.check ? 'On: each move you make is checked before the engine answers. If it drops your win chance by 10 points or more, you can take it back.' : 'Off: your moves go straight to the engine.'}</p>`;
+  const pl = pc.plan(g.fen(), play.me, g.history().length);
+  h += `</div><div class="csec"><span class="p-micro">Your plan</span><ul class="cnotes">${pl.map((t) => `<li>${icon('chev')}<span>${esc(t)}</span></li>`).join('')}</ul></div>`;
+  const u = cst.uses; if (u.cands + u.hints + u.saves) h += `<p class="small">This game: candidates shown ${u.cands} times, hints ${u.hints}, saves ${u.saves}.</p>`;
+  return h + '</div>';
+}
+function resetCoachTurn() { cst.cands = null; cst.hint = null; cst.arrow = null; }
 function drawPlay() {
   const g = play.game, h = g.history();
   $('#s-play').innerHTML = `<div class="card"><span class="p-micro">New game</span>
@@ -81,11 +112,13 @@ function drawPlay() {
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
     <div class="card"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>
     <div class="pmoves">${Array.from({ length: Math.ceil(h.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(h[2 * i])}</span><span>${esc(h[2 * i + 1] || '')}</span>`).join('')}</div>
-    <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 ? 'disabled' : ''}>${icon('knight')}Review this game</button></div></div>`;
+    <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 ? 'disabled' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;
   $('#color').value = play.me;
   const v = g.history({ verbose: true }), lm = v[v.length - 1];
-  board.set({ fen: g.fen(), flip: play.me === 'b' ? !play.userFlip : play.userFlip, last: lm ? lm.from + lm.to : null, pick: play.pick, dots: play.pick ? legalTo(g.fen(), play.pick) : [], check: g.in_check() ? kingOf(g) : null });
-  caption(play.over ? '' : play.thinking ? 'Engine is thinking.' : g.turn() === play.me ? 'Your move: tap a piece, then its square.' : '');
+  const vd = cst.verdict && cst.verdict.level === 'danger' ? cst.verdict : null;
+  board.set({ fen: g.fen(), flip: play.me === 'b' ? !play.userFlip : play.userFlip, last: lm ? lm.from + lm.to : null, pick: play.pick, dots: play.pick ? legalTo(g.fen(), play.pick) : [], check: g.in_check() ? kingOf(g) : null,
+    arrows: vd && vd.replyUci ? [vd.replyUci] : cst.arrow ? [cst.arrow] : [], hl: vd ? (vd.hl || []) : coach.on && cst.last ? cst.last.hl.slice(1) : [] });
+  caption(play.over ? '' : cst.checking ? 'Coach is checking your move.' : vd ? `<span class="k">Careful</span>The cyan arrow is his best answer.` : play.thinking ? 'Engine is thinking.' : g.turn() === play.me ? 'Your move: tap a piece, then its square.' : '', !!vd);
   if (!play.showEval) evalBar(null);
 }
 const kingOf = (g) => { const b = g.board(); for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const p = b[r][f]; if (p && p.type === 'k' && p.color === g.turn()) return 'abcdefgh'[f] + (8 - r); } return null; };
@@ -101,30 +134,50 @@ function endCheck() {
 async function engineMove() {
   const g = play.game; if (play.over || g.turn() === play.me) return;
   play.thinking = true; drawPlay(); status('Engine is thinking.');
-  const res = await engine.analyse(g.fen(), { skill: play.level - 1, movetime: 250 + play.level * 40 });
+  const fenB = g.fen(), res = await engine.analyse(fenB, { skill: play.level - 1, movetime: 250 + play.level * 40 });
   const u = res.bestmove; g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
-  play.thinking = false;
-  if (!endCheck()) status('Your move.' + (g.in_check() ? ' You are in check.' : ''));
+  play.thinking = false; resetCoachTurn(); cst.verdict = null; cst.last = null;
+  const over = endCheck(); if (!over) status('Your move.' + (g.in_check() ? ' You are in check.' : ''));
   drawPlay(); if (play.showEval) evalNow();
+  if (coach.on && !over) { const game = g, n = g.history().length; const lm = await pc.lastMove(fenB, u, play.me); if (play.game !== game || game.history().length !== n) return; cst.last = lm; drawPlay(); const warn = lm.notes.find((x) => ['mate', 'threat', 'check'].includes(x.k)); if (warn) speak(warn.t); }
 }
 async function evalNow() { const r = await engine.analyse(play.game.fen(), { depth: 10 }); const l = r.lines[0]; evalBar(winPct(l), l ? (l.kind === 'mate' ? '#' + l.value : ((l.value > 0 ? '+' : '') + (l.value / 100).toFixed(2))) : ''); }
+async function checkThenReply(fenB, m) {   // blunder check: hold your move until the coach has looked at it
+  if (!(coach.on && coach.check)) return engineMove();
+  const game = play.game; cst.checking = true; play.thinking = true; drawPlay();
+  const v = await pc.check(fenB, m.from + m.to + (m.promotion || ''), play.me);
+  if (play.game !== game) return;
+  cst.checking = false; cst.verdict = v; play.thinking = false;
+  if (v && v.level === 'danger') { drawPlay(); speak(v.text); return; }
+  drawPlay(); engineMove();
+}
 function playTap(s) {
-  const g = play.game; if (play.over || play.thinking || g.turn() !== play.me) return;
+  const g = play.game; if (play.over || play.thinking || cst.verdict && cst.verdict.level === 'danger' || g.turn() !== play.me) return;
   if (play.pick && s !== play.pick) {
-    const m = g.move({ from: play.pick, to: s, promotion: 'q' });
+    const fenB = g.fen(), m = g.move({ from: play.pick, to: s, promotion: 'q' });
     play.pick = null;
-    if (m) { drawPlay(); if (!endCheck()) engineMove(); else if (play.showEval) evalNow(); return; }
+    if (m) { cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) checkThenReply(fenB, m); else if (play.showEval) evalNow(); return; }
   }
   play.pick = ownPiece(g.fen(), s) && play.pick !== s ? s : null; drawPlay();
 }
 $('#s-play').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
-  if (t.id === 'newgame') { const c = $('#color').value; play.level = +$('#level').value; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; await engine.newGame(); status(play.me === 'w' ? 'You are White. Your move.' : 'You are Black. The engine starts.'); drawPlay(); engineMove(); }
-  if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); if (g.turn() !== play.me && g.history().length) g.undo(); play.over = false; status('Move taken back. Your move.'); drawPlay(); }
+  if (t.id === 'newgame') { const c = $('#color').value; play.level = +$('#level').value; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); status(play.me === 'w' ? 'You are White. Your move.' : 'You are Black. The engine starts.'); drawPlay(); engineMove(); }
+  if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); if (g.turn() !== play.me && g.history().length) g.undo(); play.over = false; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
   if (t.id === 'pflip') { play.userFlip = !play.userFlip; drawPlay(); }
   if (t.id === 'resign' && !play.over && play.game.history().length) { play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
   if (t.id === 'showeval') { play.showEval = !play.showEval; drawPlay(); if (play.showEval) evalNow(); }
   if (t.id === 'toreview') openReview(pgnOf(play.game), play.me);
+  if (t.dataset.ct) { coach[t.dataset.ct] = !coach[t.dataset.ct]; saveCoach(); if (t.dataset.ct === 'on' && !coach.on) { cst.verdict = null; } drawPlay(); return; }
+  if (t.dataset.c === 'cands' || t.dataset.c === 'hint') {
+    const g = play.game, game = g, fen = g.fen(); cst.busy = true; drawPlay();
+    const cs = await pc.candidates(fen, play.me); cst.busy = false; if (play.game !== game || g.fen() !== fen) return;
+    if (t.dataset.c === 'cands') { cst.cands = cs; cst.uses.cands++; } else { cst.hint = cs[0] ? cs[0].uci.slice(0, 2) : null; cst.uses.hints++; }
+    drawPlay(); return;
+  }
+  if (t.dataset.c === 'takeback') { play.game.undo(); cst.verdict = null; cst.uses.saves++; status('Taken back. Find a safer move.'); drawPlay(); return; }
+  if (t.dataset.c === 'anyway') { cst.verdict = null; drawPlay(); engineMove(); return; }
+  const cb = e.target.closest('[data-cand]'); if (cb) { cst.arrow = cst.arrow === cb.dataset.cand ? null : cb.dataset.cand; drawPlay(); }
 });
 $('#s-play').addEventListener('change', (e) => { if (e.target.id === 'level') play.level = +e.target.value; });
 function pgnOf(g, result) {

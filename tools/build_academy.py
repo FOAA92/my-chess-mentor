@@ -240,5 +240,5 @@ out = {'version': 1, 'built': TODAY, 'units': UNITS, 'lessons': L}
 for l in L: assert l['unit'] in [u['id'] for u in UNITS], l['id']
 json.dump(out, open('data/academy.json', 'w'), separators=(',', ':'))
 txt = json.dumps(out)
-assert '—' not in txt and '–' not in txt, 'no dashes'
+assert chr(0x2014) not in txt and chr(0x2013) not in txt, 'no long dashes'
 print(len(L), 'lessons,', sum(len(l['tasks']) for l in L), 'tasks')

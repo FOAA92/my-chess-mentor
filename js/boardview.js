@@ -1,18 +1,37 @@
 // My Chess Mentor: one board for the app, drawn in 2D (SVG) or 3D (three.js, loaded only when used).
+// Also owns the look-and-feel settings (themes, styles, scenes, motion, sound) and plays move sounds.
 import { Board } from './board.js';
+import { DEFAULTS, THEMES, THEME_KEYS, migrate, themeOf, soundPack } from './board_styles.js';
+import { sound } from './sound.js';
 const KEY = 'mcm.board.v1';
-export const VIEW_DEFAULT = { mode: '3d', set: 'neon', board: 'neon', cam: 'player', anim: 'normal', quality: 'auto' };
+const placement = (fen) => (!fen || fen === 'start' ? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR' : fen.split(' ')[0]);
+function squares(fen) { const m = {}; placement(fen).split('/').forEach((row, ri) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } m['abcdefgh'[f] + (8 - ri)] = ch; f++; } }); return m; }
 
 export class BoardView {
   constructor(svg, host, onTap) {
     this.svg = svg; this.host = host; this.onTap = onTap; this.b2 = new Board(svg, onTap); this.b3 = null; this.o = this.b2.o;
-    this.v = { ...VIEW_DEFAULT };
+    this.v = { ...DEFAULTS };
     try { Object.assign(this.v, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* defaults */ }
-    if (this.v.board === 'slate') this.v.board = 'marble';
+    migrate(this.v); sound.on = this.v.soundOn; sound.setVolume(this.v.volume);
     this.ready = this.v.mode === '3d' ? this.use3d().catch(() => {}) : Promise.resolve();
   }
   get is3d() { return this.v.mode === '3d' && !!this.b3; }
-  set(o) { this.o = Object.assign({ flip: this.o.flip }, o); (this.is3d ? this.b3 : this.b2).set(this.o); }
+  set(o) {
+    const prev = this.o; this.o = Object.assign({ flip: this.o.flip }, o);
+    (this.is3d ? this.b3 : this.b2).set(this.o);
+    this.sound(prev, this.o);
+  }
+  // A sound for a single move: capture, castling, promotion, check or a plain move, timed to land with the piece.
+  sound(prev, o) {
+    if (!o.last || !prev || placement(prev.fen) === placement(o.fen)) return;
+    const a = squares(prev.fen), b = squares(o.fen), from = o.last.slice(0, 2), to = o.last.slice(2, 4);
+    const changed = new Set([...Object.keys(a), ...Object.keys(b)].filter((s) => a[s] !== b[s]));
+    if (changed.size > 4 || !b[to]) return;
+    const mover = a[from] || b[to], kind = o.check ? 'check' : a[to] || (mover.toLowerCase() === 'p' && from[0] !== to[0]) ? 'capture'
+      : mover.toLowerCase() === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2 ? 'castle' : a[from] && b[to] !== a[from] ? 'promote' : 'move';
+    const delay = this.is3d ? this.b3.dur() * 0.9 : 0;
+    sound.play(kind, soundPack(this.v), delay);
+  }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch (e) { /* not saved */ } }
   async use3d() {
     try {
@@ -25,10 +44,18 @@ export class BoardView {
     }
   }
   use2d() { if (this.b3) this.b3.show(false); this.svg.style.display = ''; this.b2.set(this.o); }
+  // Change settings. A theme fills in all its options; changing one of those options by hand makes the theme "Custom".
   async update(ch) {
-    Object.assign(this.v, ch); this.save();
+    if (ch.theme && THEMES[ch.theme]) { const t = THEMES[ch.theme]; ch = { ...ch }; THEME_KEYS.forEach((k) => { ch[k] = t[k]; }); }
+    Object.assign(this.v, ch); if (!ch.theme && THEME_KEYS.some((k) => k in ch)) this.v.theme = themeOf(this.v);
+    if ('soundOn' in ch) sound.on = ch.soundOn; if ('volume' in ch) sound.setVolume(ch.volume);
+    this.save();
     if ('mode' in ch) { if (ch.mode === '3d') await this.use3d(); else this.use2d(); return; }
-    if (this.b3 && this.b3.style(ch) === 'reload') { this.b3.dispose(); this.b3 = null; if (this.v.mode === '3d') await this.use3d(); }
+    if (!this.b3) return;
+    this.host.classList.add('loading3d');
+    try { if ((await this.b3.style(ch)) === 'reload') { this.b3.dispose(); this.b3 = null; if (this.v.mode === '3d') await this.use3d(); } }
+    finally { this.host.classList.remove('loading3d'); }
   }
+  preview(kind) { sound.on = true; sound.play(kind || 'move', soundPack(this.v)); sound.on = this.v.soundOn; }
   resetView() { if (this.b3) this.b3.resetView(); }
 }

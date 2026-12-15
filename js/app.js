@@ -2,7 +2,8 @@
 import { Engine, winPct } from './engine.js';
 import { GLYPH } from './board.js';
 import { BoardView } from './boardview.js';
-import { PIECE_SETS, BOARDS } from './board_styles.js';
+import { STYLES, FINISHES, BOARDS, SCENES, MOTION, SOUNDS, THEMES } from './board_styles.js';
+import { sound } from './sound.js';
 import { review, keyMoments, accuracy, LABELS, VERSION, isError } from './review.js';
 import { noteFor, debrief } from './coach.js';
 import { moveNo, lineText, SIDE } from './chessutil.js';
@@ -38,7 +39,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board };   // for browser tests
+window.mcm = { board, sound };   // for browser tests
 let sec = 'play';
 
 // ---------- shared UI ----------
@@ -53,16 +54,16 @@ function show(s) {
   sec = s; stopSay();
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s));
-  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', games: 'My games' }[s];
+  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
-  if (s === 'play') drawPlay(); if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'games') drawGames();
+  if (s === 'play') drawPlay(); if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
-function onTap(s) { if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); }
+function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); }
 document.addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
-  if (e.key === 'Escape') { closeAppear(); closeLook(); }
+  if (e.key === 'Escape') closeAppear();
   if (sec === 'review' && rev.rv) { if (e.key === 'ArrowLeft') $('#bPrev').click(); if (e.key === 'ArrowRight') $('#bNext').click(); }
 });
 
@@ -93,7 +94,7 @@ function endCheck() {
   if (g.in_checkmate()) t = g.turn() === play.me ? 'Checkmate. The engine wins.' : 'Checkmate. You win.';
   else if (g.in_stalemate()) t = 'Stalemate. Draw.'; else if (g.in_threefold_repetition()) t = 'Draw by repetition.';
   else if (g.insufficient_material()) t = 'Draw: not enough material to mate.'; else if (g.in_draw()) t = 'Draw (50-move rule).';
-  if (t) { play.over = true; status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); keepGame(pgnOf(g), 'play'); }
+  if (t) { play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); keepGame(pgnOf(g), 'play'); }
   return !!t;
 }
 async function engineMove() {
@@ -512,45 +513,72 @@ pop.querySelector('[data-reset]').addEventListener('click', () => { ap = { ...DE
 function placePop(p, btn) { const r = btn.getBoundingClientRect(), phone = innerWidth <= 640;
   p.style.left = `${Math.max(10, Math.min(innerWidth - p.offsetWidth - 10, phone ? r.right - p.offsetWidth : r.right + 10))}px`;
   p.style.top = `${Math.max(10, phone ? r.top - p.offsetHeight - 10 : Math.min(r.bottom - p.offsetHeight, innerHeight - p.offsetHeight - 10))}px`; }
-function openAppear() { closeLook(); pop.classList.add('on'); $('#gear').classList.add('on'); placePop(pop, $('#gear')); }
+function openAppear() { pop.classList.add('on'); $('#gear').classList.add('on'); placePop(pop, $('#gear')); }
 function closeAppear() { pop.classList.remove('on'); $('#gear').classList.remove('on'); }
 $('#gear').addEventListener('click', (e) => { e.stopPropagation(); pop.classList.contains('on') ? closeAppear() : openAppear(); });
 document.addEventListener('mousedown', (e) => { if (pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#gear')) closeAppear(); });
-window.addEventListener('resize', () => { closeAppear(); closeLook(); });
+window.addEventListener('resize', closeAppear);
 
-// ================= Board look panel (2D or 3D, pieces, board, camera, moves, quality) =================
-const look = $('#look');
-const seg = (k, opts) => `<div class="seg" role="group" data-k="${k}">${opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="${board.v[k] === v}">${t}</button>`).join('')}</div>`;
-const pieceSw = (id, P) => { const g = (c) => (c ? `box-shadow:0 0 0 2px var(${c}),0 0 10px var(${c})` : ''); return `<span class="sw"><i style="background:${P.w};${g(P.wg)}"></i><i style="background:${P.b};${g(P.bg)}"></i></span>`; };
-const boardSw = (B) => `<span class="sw chk" style="--l:${B.l};--d:${B.d};--f:${B.frame}"><i></i><i></i><i></i><i></i></span>`;
+// ================= Look and feel (themes, pieces, board, scene, motion, sound, view) =================
+const LOOK_TABS = [['themes', 'Themes'], ['pieces', 'Pieces'], ['board', 'Board'], ['scene', 'Scene'], ['motion', 'Motion'], ['sound', 'Sound'], ['view', 'View']];
+let lookTab = 'themes', mySet = null, demo = null;
+const thumb = (kind, id) => `assets/thumbs/${kind}_${id}.webp`;
+const tile = (k, id, name, note, kind, sel, extra = '') => `<button class="tile${sel ? ' on' : ''}" data-k="${k}" data-v="${id}" aria-pressed="${sel}">
+  <span class="pic"><img src="${thumb(kind, id)}" alt="" loading="lazy" onerror="this.remove()">${extra}</span><span class="nm">${esc(name)}</span>${note ? `<span class="nt">${esc(note)}</span>` : ''}</button>`;
+const seg = (k, opts) => `<div class="seg" role="group" data-k="${k}">${Object.entries(opts).map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(board.v[k]) === v}">${t}</button>`).join('')}</div>`;
 function drawLook() {
-  const v = board.v, d3 = v.mode === '3d';
-  look.innerHTML = `<h4>${icon('cube')}Board look</h4><p class="sub">Saved on this device. Changes show on the board right away.</p>
-    <div class="bl"><span class="p-micro">View</span>${seg('mode', [['3d', '3D'], ['2d', '2D']])}</div>
-    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Pieces</span><div class="swatches" data-k="set">${Object.entries(PIECE_SETS).map(([id, P]) => `<button data-v="${id}" aria-pressed="${v.set === id}">${pieceSw(id, P)}${P.name}</button>`).join('')}</div></div>
-    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Board</span><div class="swatches" data-k="board">${Object.entries(BOARDS).map(([id, B]) => `<button data-v="${id}" aria-pressed="${v.board === id}">${boardSw(B)}${B.name}</button>`).join('')}</div></div>
-    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Camera</span><div class="row">${seg('cam', [['player', 'Player'], ['top', 'From above']])}<button class="p-btn ghost" data-resetview>Reset</button></div></div>
-    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Moves</span>${seg('anim', [['normal', 'Animated'], ['fast', 'Fast'], ['off', 'Instant']])}</div>
-    <div class="bl${d3 ? '' : ' off'}"><span class="p-micro">Quality</span>${seg('quality', [['auto', 'Auto'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']])}<p class="small">Auto: Medium on phones, High on computers. Low turns off the glow and saves battery.</p></div>
+  const v = board.v, d3 = v.mode === '3d' && !board.failed, el = $('#s-look');
+  const off = (only3d) => (only3d && !d3 ? ' off' : '');
+  let body = '';
+  if (lookTab === 'themes') body = `<p class="small">A theme sets the pieces, board, room, movement and sound in one tap. Change anything after and it becomes Custom.</p>
+    <div class="tiles">${Object.entries(THEMES).map(([id, t]) => tile('theme', id, t.name, `${STYLES[t.style].name}, ${FINISHES[t.set].name}, ${SCENES[t.scene].name}`, 'theme', v.theme === id)).join('')}</div>
+    ${v.theme === 'custom' ? '<p class="small" style="margin-top:8px">Now: Custom (your own mix).</p>' : ''}`;
+  if (lookTab === 'pieces') body = `<span class="p-micro">Shape</span><div class="tiles">${Object.entries(STYLES).filter(([id, S]) => !S.optional || mySet).map(([id, S]) => tile('style', id, S.name, S.note, 'style', v.style === id)).join('')}</div>
+    ${mySet ? '' : '<p class="small">Your own set appears here once its file is in the app (see the kit in FLOW).</p>'}<p class="small">Modern set: "A Beautiful Game" by Moeen Sayed and Mujtaba Sayed, Academy Software Foundation, CC BY 4.0.</p>
+    <span class="p-micro" style="margin-top:14px;display:block">Finish</span><div class="tiles">${Object.entries(FINISHES).map(([id, F]) => tile('set', id, F.name, id === 'classic' ? "The shape's own materials" : '', 'finish', v.set === id, `<i class="sw2" style="--w:${F.w};--b:${F.b}"></i>`)).join('')}</div>`;
+  if (lookTab === 'board') body = `<div class="tiles">${Object.entries(BOARDS).map(([id, B]) => tile('board', id, B.name, '', 'board', v.board === id, `<i class="chk2" style="--l:${B.l};--d:${B.d};--f:${B.frame}"></i>`)).join('')}</div>
+    <span class="p-micro" style="margin-top:14px;display:block">Last move</span>${seg('highlight', MOTION.highlight.opts)}`;
+  if (lookTab === 'scene') body = `<p class="small">The room around the board. Rooms put the board on a table and light the pieces with that room's light.</p><div class="tiles">${Object.entries(SCENES).map(([id, S]) => tile('scene', id, S.name, S.note, 'scene', v.scene === id)).join('')}</div>`;
+  if (lookTab === 'motion') body = ['anim', 'motion', 'capture'].map((k) => `<span class="p-micro">${MOTION[k].name}</span>${seg(k, MOTION[k].opts)}`).join('<div style="height:10px"></div>')
+    + `<div class="acts"><button class="p-btn accent-outline" data-demo>${icon('play')}Preview a move</button><button class="p-btn ghost" data-demoreset>Start again</button></div>`;
+  if (lookTab === 'sound') body = `<div class="togrow"><button class="p-toggle" role="switch" data-sound aria-checked="${v.soundOn}" aria-label="Sound"></button><span>Sound ${v.soundOn ? 'on' : 'off'}</span></div>
+    <div class="p-sl" style="margin-top:10px"><div class="t">Volume <b>${v.volume}%</b></div><input class="p-range" type="range" min="0" max="100" step="5" value="${v.volume}" data-vol aria-label="Volume"></div>
+    <span class="p-micro" style="margin-top:12px;display:block">Sound of the pieces</span>${seg('sound', SOUNDS)}
+    <div class="acts"><button class="p-btn ghost" data-try="move">Move</button><button class="p-btn ghost" data-try="capture">Capture</button><button class="p-btn ghost" data-try="castle">Castle</button><button class="p-btn ghost" data-try="check">Check</button><button class="p-btn ghost" data-try="end">Game over</button></div>
+    <p class="small">Made live in your browser to match the board: wood knocks, stone clacks, glass rings, soft synth. No sound files.</p>`;
+  if (lookTab === 'view') body = `<span class="p-micro">Board</span>${seg('mode', { '3d': '3D', '2d': '2D' })}
+    <div class="${off(true)}"><span class="p-micro" style="margin-top:12px;display:block">Camera</span><div class="row">${seg('cam', { player: 'Player', low: 'Low', top: 'From above' })}<button class="p-btn ghost" data-resetview>Reset</button></div>
+    <span class="p-micro" style="margin-top:12px;display:block">Quality</span>${seg('quality', { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' })}
+    <p class="small">Auto: Medium on phones, High on computers. Low turns off glow, reflections and soft shading to save battery.</p></div>
     ${board.failed ? '<p class="small" style="color:var(--ui-warn)">3D could not start in this browser, so the board stays 2D.</p>' : ''}
     <p class="small">${matchMedia('(pointer: fine)').matches ? 'Mouse: drag to turn the board, scroll to zoom, double-click to reset.' : 'Tap pieces as usual. Use Camera to change the angle.'}</p>`;
+  const need3d = ['pieces', 'board', 'scene', 'motion'].includes(lookTab) && !d3;
+  el.innerHTML = `<div class="card look2"><div class="p-tabs ltabs" role="tablist" aria-label="Look and feel">${LOOK_TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${lookTab === k}">${t}</button>`).join('')}</div>
+    ${need3d ? '<p class="small" style="color:var(--ui-warn)">These show on the 3D board. Switch to 3D under View.</p>' : ''}<div class="lbody${need3d ? ' off' : ''}">${body}</div></div>`;
 }
-look.addEventListener('click', async (e) => {
+const DEMO_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5', DEMO_MOVES = ['O-O', 'd6', 'Bxf7+', 'Kxf7', 'Ng5+', 'Kg8', 'Qf3'];
+function demoReset() { demo = { g: new Chess(DEMO_FEN), i: 0 }; board.set({ fen: DEMO_FEN, flip: false, last: 'f8c5' }); caption('Preview board. Changes show here right away.'); evalBar(null); }
+function demoStep() {
+  if (!demo || demo.i >= DEMO_MOVES.length) demoReset();
+  const m = demo.g.move(DEMO_MOVES[demo.i++]); if (!m) return;
+  board.set({ fen: demo.g.fen(), flip: false, last: m.from + m.to, check: demo.g.in_check() ? kingOf(demo.g) : null });
+}
+$('#s-look').addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.hasAttribute('data-resetview')) { board.resetView(); return; }
-  const k = b.closest('[data-k]')?.dataset.k; if (!k || board.v[k] === b.dataset.v) return;
-  try { await board.update({ [k]: b.dataset.v }); } catch (err) { toast('3D could not start in this browser. Staying in 2D.', 'warn'); }
+  if (b.dataset.tab) { lookTab = b.dataset.tab; drawLook(); return; }
+  if (b.hasAttribute('data-resetview')) return board.resetView();
+  if (b.hasAttribute('data-demo')) return demoStep();
+  if (b.hasAttribute('data-demoreset')) return demoReset();
+  if (b.dataset.try) return board.preview(b.dataset.try);
+  if (b.hasAttribute('data-sound')) { await board.update({ soundOn: !board.v.soundOn }); return drawLook(); }
+  const k = b.dataset.k || b.closest('[data-k]')?.dataset.k, val = b.dataset.v; if (!k || val === undefined || String(board.v[k]) === val) return;
+  b.classList.add('busy');
+  try { await board.update({ [k]: val }); } catch (err) { toast('3D could not start in this browser. Staying in 2D.', 'warn'); }
   drawLook(); trace();
 });
-function openLook() {
-  closeAppear(); drawLook(); look.classList.add('on'); $('#lookBtn').classList.add('on');
-  const bb = $('.bbox').getBoundingClientRect();   // beside the board on wide screens, so every change shows while you pick
-  if (innerWidth > 1060 && bb.right + look.offsetWidth + 26 < innerWidth) { look.style.left = `${bb.right + 16}px`; look.style.top = `${Math.max(10, Math.min(bb.top, innerHeight - look.offsetHeight - 10))}px`; }
-  else placePop(look, $('#lookBtn'));
-}
-function closeLook() { look.classList.remove('on'); $('#lookBtn').classList.remove('on'); }
-$('#lookBtn').addEventListener('click', (e) => { e.stopPropagation(); look.classList.contains('on') ? closeLook() : openLook(); });
-document.addEventListener('mousedown', (e) => { if (look.classList.contains('on') && !look.contains(e.target) && !e.target.closest('#lookBtn')) closeLook(); });
+$('#s-look').addEventListener('input', (e) => { if (e.target.hasAttribute('data-vol')) { board.update({ volume: +e.target.value }); const t = e.target.closest('.p-sl').querySelector('b'); t.textContent = e.target.value + '%'; } });
+$('#s-look').addEventListener('change', (e) => { if (e.target.hasAttribute('data-vol')) board.preview('move'); });
+fetch('assets/models/sets.json').then((r) => r.json()).then((j) => { mySet = !!j.mine; }).catch(() => { mySet = false; });
 applyAp(false);
 const tip = $('#tip');
 $$('.p-rail-btn[data-tip]').forEach((b) => { b.addEventListener('mouseenter', () => { if (innerWidth <= 640) return; const r = b.getBoundingClientRect(); tip.textContent = b.dataset.tip; tip.style.left = `${r.right + 10}px`; tip.style.top = `${r.top + r.height / 2 - 14}px`; tip.classList.add('on'); }); b.addEventListener('mouseleave', () => tip.classList.remove('on')); });

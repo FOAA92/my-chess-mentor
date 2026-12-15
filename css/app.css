@@ -209,26 +209,27 @@ textarea.ta:focus-visible { outline: none; border-color: var(--ui-accent-line); 
 [hidden] { display: none !important; }
 .caption:empty { display: none; }
 
-/* 3D board and the Board look panel */
+/* 3D board and the Look and feel section */
 .bbox canvas.board3d { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--ui-r-sm); user-select: none; -webkit-user-select: none; }
-.p-pop.look { width: 330px; max-height: calc(100vh - 20px); overflow-y: auto; }
-.look .bl { margin-top: 12px; display: grid; gap: 6px; }
-.look .bl.off { opacity: .4; pointer-events: none; }
-.look .row { display: flex; gap: 8px; align-items: center; }
-.look .seg { display: flex; border: 1px solid var(--ui-line-2); border-radius: var(--ui-r-sm); overflow: hidden; }
-.look .seg button { flex: 1; padding: 7px 6px; font: 500 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t2); background: transparent; border: 0; border-right: 1px solid var(--ui-line-2); min-height: 32px; }
-.look .seg button:last-child { border-right: 0; }
-.look .seg button[aria-pressed="true"] { background: var(--ui-accent-soft); color: var(--ui-t1); box-shadow: inset 0 -2px 0 var(--ui-accent); }
-.look .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.look .swatches button { display: grid; justify-items: center; gap: 6px; padding: 8px 4px; border-radius: var(--ui-r-sm); border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t2); font: 500 var(--ui-fs-sm) var(--ui-sans); }
-.look .swatches button[aria-pressed="true"] { border-color: var(--ui-accent); color: var(--ui-t1); box-shadow: var(--ui-glow-soft); }
-.look .sw { display: flex; gap: 6px; height: 26px; align-items: center; }
-.look .sw i { width: 20px; height: 20px; border-radius: 50%; display: block; }
-.look .sw.chk { display: grid; grid-template-columns: 13px 13px; gap: 0; padding: 3px; background: var(--f); border-radius: 4px; height: auto; }
-.look .sw.chk i { width: 13px; height: 13px; border-radius: 0; background: var(--l); }
-.look .sw.chk i:nth-child(2), .look .sw.chk i:nth-child(3) { background: var(--d); }
-.look .small { font-size: var(--ui-fs-sm); color: var(--ui-t3); }
-
+.look2 .ltabs { flex-wrap: wrap; margin-bottom: 12px; }
+.look2 .lbody.off, .look2 .off { opacity: .4; pointer-events: none; }
+.look2 .row { display: flex; gap: 8px; align-items: center; }
+.look2 .seg { display: flex; flex-wrap: wrap; border: 1px solid var(--ui-line-2); border-radius: var(--ui-r-sm); overflow: hidden; margin-top: 6px; }
+.look2 .seg button { flex: 1; padding: 8px 8px; font: 500 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t2); background: transparent; border: 0; border-right: 1px solid var(--ui-line-2); min-height: 36px; cursor: pointer; }
+.look2 .seg button:last-child { border-right: 0; }
+.look2 .seg button[aria-pressed="true"] { background: var(--ui-accent-soft); color: var(--ui-t1); box-shadow: inset 0 -2px 0 var(--ui-accent); }
+.look2 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
+.look2 .tile { display: grid; gap: 4px; padding: 6px; text-align: left; border-radius: var(--ui-r-md, 10px); border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t2); cursor: pointer; font: inherit; transition: border-color .15s, box-shadow .15s; }
+.look2 .tile:hover { border-color: var(--ui-line-3, var(--ui-accent-soft)); }
+.look2 .tile.on { border-color: var(--ui-accent); color: var(--ui-t1); box-shadow: var(--ui-glow-soft); }
+.look2 .tile.busy { opacity: .6; }
+.look2 .tile .pic { position: relative; display: block; aspect-ratio: 16 / 10; border-radius: 6px; overflow: hidden; background: #0a0812; }
+.look2 .tile .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.look2 .tile .nm { font: 600 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t1); }
+.look2 .tile .nt { font-size: 12px; color: var(--ui-t3); line-height: 1.3; }
+.look2 .sw2 { position: absolute; inset: 0; background: linear-gradient(90deg, var(--w) 50%, var(--b) 50%); }
+.look2 .chk2 { position: absolute; inset: 0; background: conic-gradient(var(--l) 25%, var(--d) 0 50%, var(--l) 0 75%, var(--d) 0) 0 0 / 40% 50%; border: 6px solid var(--f); }
+.look2 .small { font-size: var(--ui-fs-sm); color: var(--ui-t3); margin-top: 6px; }
 .bbox { position: relative; }
 .bbox.loading3d::after { content: 'Loading the 3D board'; position: absolute; right: 12px; bottom: 12px; padding: 4px 10px; border-radius: 999px;
   font: 500 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t2); background: var(--ui-s2); border: 1px solid var(--ui-line-2); animation: pulse3d 1.2s ease-in-out infinite; }

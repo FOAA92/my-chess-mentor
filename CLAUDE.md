@@ -30,7 +30,12 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   pads; neon board reflects (Reflector). Post: MSAA, GTAO (High), bloom, vignette, Neutral tone mapping.
   Tiers: High (desktop), Medium (phones: no GTAO, 512 reflections), Low (no post, no reflections).
   Asset pipeline: gltf-transform (dedup, prune, 1k WebP) and OpenCV for HDR and textures; keep files small.
-  Next 3D steps: sounds, environment themes, piece styles beyond Staunton.
+  Look and feel v3 (2026-12-15): js/board_styles.js is the catalog (styles, finishes, boards, scenes, motion,
+  sounds, themes, defaults, migrate). Styles load lazily (assets/models: Staunton CC0, Modern CC BY 4.0 with credit
+  in the app, Geometric in code, My set from my_set.glb when assets/models/sets.json says mine: true; kit in
+  FLOW My-Chess-Mentor/My-Set_Kit.md). Scenes in assets/scenes (light HDR + background JPG, table under board).
+  Sound: js/sound.js, Web Audio synthesis per material; BoardView classifies each move. Picture tiles in
+  assets/thumbs, rebuilt with tools/make_thumbs.py whenever the catalog or the look changes.
 - Then: P2 Train (puzzles, mistakes deck, openings with spaced repetition), P3 Coach (candidates, pros and cons),
   P4 Academy, P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
 

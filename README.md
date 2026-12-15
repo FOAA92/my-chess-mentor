@@ -6,9 +6,12 @@ Operations/Live/Claude/My-Chess-Mentor.
 
 ## What it does
 
-- **3D board:** the board is 3D by default, with three piece sets (Neon, Classic, Crystal) on a real Staunton model, three boards
-  (Neon grid with glass reflections, Walnut inlay, Marble), animated moves and captures, a player or overhead camera, and a 2D switch. All under Board look
-  (the cube button). Quality Auto picks Medium on phones and High on computers; Low turns off the glow.
+- **Look and feel** (the cube button): pick by picture. Themes set everything at once (Neon night, Grandmaster
+  study, Fireside, Marble hall, Crystal, Emerald, Royal, Neon studio); change one thing and it becomes Custom.
+  Pieces: shape (Staunton, Modern, Geometric, and My set once added) times finish (Original, Neon, Crystal,
+  Gold and silver). Boards: Neon grid, Walnut, Marble, Green marble. Scenes: Dark, Studio, Lounge, Fireside,
+  Ballroom, Castle, Neon studio (rooms add a table). Motion: speed, Arc, Slide or Hop, capture effect, last-move
+  highlight. Sound: synthesized to match the board, volume, on or off. View: 3D or 2D, camera, quality.
 - **Play:** play the engine at level 1 to 20 with tap-to-move and legal-move dots; take back, flip, resign,
   optional engine number (off by default: better practice).
 - **Review, in three steps plus a report:**

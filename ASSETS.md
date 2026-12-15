@@ -9,8 +9,16 @@ Every asset shipped in this public repo, its source and its licence.
 | App look (tokens, components, icons) | css/tokens.css, css/components.css, js/icons.js | Remy's own design system, made with Claude | Original work, GPL-3.0 with the app |
 | Logo mark | img/logo.svg | Remy's own design system, made with Claude | Original work, GPL-3.0 with the app |
 | Chess pieces | inline SVG symbols in index.html | Drawn for this app with Claude | Original work, GPL-3.0 with the app |
-| three.js r187 (3D board) | vendor/three/ (three.module.min.js bundled from the npm package, plus addon files: controls, loaders, post-processing, Reflector, RoundedBoxGeometry) | three.js authors, npm package three 0.187.0 | MIT (vendor/three/LICENSE) |
+| three.js r187 (3D board) | vendor/three/ (three.module.min.js bundled from the npm package, plus addon files: controls, loaders, post-processing, Reflector, RoundedBoxGeometry, meshopt decoder) | three.js authors, npm package three 0.187.0 | MIT (vendor/three/LICENSE) |
 | Chess set: pieces and marble board (3D model) | assets/models/chess_set_1k.glb (one of each piece plus the board, textures cut to 1k WebP) | Poly Haven, "Chess Set" by Riley Queen, https://polyhaven.com/a/chess_set | CC0 |
+| Modern chess set (3D model, pieces and green marble board) | assets/models/modern_set_1k.glb (one of each piece plus the board, simplified, 1k WebP) | "A Beautiful Game" by Moeen Sayed and Mujtaba Sayed, released by the Academy Software Foundation; glTF by Ed Mackey; Khronos glTF Sample Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ABeautifulGame | CC BY 4.0 (credit shown in the app under Look and feel, Pieces) |
+| Scene: Lounge | assets/scenes/lounge_* | Poly Haven, "Lythwood Lounge", https://polyhaven.com/a/lythwood_lounge | CC0 |
+| Scene: Fireside | assets/scenes/fireside_* | Poly Haven, "Fireplace" by Greg Zaal, https://polyhaven.com/a/fireplace (colour balance adjusted) | CC0 |
+| Scene: Ballroom | assets/scenes/ballroom_* | Poly Haven, "Ballroom" by Sergej Majboroda, https://polyhaven.com/a/ballroom | CC0 |
+| Scene: Castle | assets/scenes/castle_* | Poly Haven, "Monkstown Castle", https://polyhaven.com/a/monkstown_castle | CC0 |
+| Scene: Neon studio | assets/scenes/neon-studio_* | Poly Haven, "Neon Photostudio" by Sergej Majboroda, https://polyhaven.com/a/neon_photostudio | CC0 |
+| Picture tiles | assets/thumbs/*.webp | Rendered from this app (tools/make_thumbs.py) | Original work, GPL-3.0 with the app |
+| Sounds | js/sound.js (synthesized live, no files) | Made for this app with Claude | Original work, GPL-3.0 with the app |
 | Studio light map (HDRI) | assets/env/studio_512.hdr (cut to 512 x 256) | Poly Haven, "Studio Small 09", https://polyhaven.com/a/studio_small_09 | CC0 |
 | Oak veneer texture | assets/textures/oak_*.webp | Poly Haven, "Oak Veneer 01", https://polyhaven.com/a/oak_veneer_01 | CC0 |
 | Walnut veneer texture | assets/textures/walnut_*.webp | Poly Haven, "American Walnut Veneer", https://polyhaven.com/a/american_walnut_veneer | CC0 |

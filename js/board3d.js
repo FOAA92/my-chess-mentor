@@ -11,7 +11,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { GLYPH } from './board.js';
-import { loadAssets, pieceMaterials, fallbackGeometries, buildBoard, labels, radial, canvas, tex, F } from './board3d_assets.js';
+import { loadBase, loadStyle, loadScene, pieceMaterials, fallbackStyle, buildBoard, buildTable, labels, radial, canvas, tex, F } from './board3d_assets.js';
+import { SCENES, DEFAULTS, migrate } from './board_styles.js';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 const sqPos = (s) => new THREE.Vector3(F.indexOf(s[0]) - 3.5, 0, 4.5 - +s[1]);
@@ -19,13 +20,11 @@ const css = (n, fb) => getComputedStyle(document.documentElement).getPropertyVal
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function softSquare() { const c = canvas(256), g = c.getContext('2d'); for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(255,255,255,${(0.75 * (1 - i / 26)) ** 1.6})`; g.lineWidth = 2; g.strokeRect(8 + i * 2, 8 + i * 2, 240 - i * 4, 240 - i * 4); } g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(8, 8, 240, 240); return tex(c); }
 function outline(dashed) { const c = canvas(256), g = c.getContext('2d'); g.strokeStyle = '#fff'; g.lineWidth = 14; if (dashed) g.setLineDash([34, 18]); g.strokeRect(14, 14, 228, 228); return tex(c); }
-const BOARD_IDS = ['neon', 'walnut', 'marble'];
 
 export class Board3D {
   constructor(host, onTap, opt = {}) {
     this.host = host; this.onTap = onTap; this.o = { fen: 'start', flip: false };
-    this.opt = Object.assign({ set: 'neon', board: 'neon', cam: 'player', anim: 'normal', quality: 'auto' }, opt);
-    if (!BOARD_IDS.includes(this.opt.board)) this.opt.board = this.opt.board === 'slate' ? 'marble' : 'neon';
+    this.opt = migrate(Object.assign({}, DEFAULTS, opt));
     this.tier = this.pickTier(); this.meshes = {}; this.map = {}; this.fen = null; this.flip = false; this.tweens = []; this.fx = [];
     const R = (this.renderer = new THREE.WebGLRenderer({ antialias: this.tier === 'low', powerPreference: 'high-performance' }));
     R.setPixelRatio(Math.min(devicePixelRatio || 1, { high: 2, medium: 1.5, low: 1 }[this.tier]));
@@ -42,7 +41,7 @@ export class Board3D {
     this.rim = new THREE.DirectionalLight(0x9a5cff, 1.2); this.rim.position.set(7, 5, -8); S.add(this.rim);
     this.boardGroup = new THREE.Group(); this.pieces = new THREE.Group(); this.ov = new THREE.Group(); S.add(this.boardGroup, this.pieces, this.ov);
     const ground = new THREE.Mesh(new THREE.CircleGeometry(18, 64), new THREE.MeshStandardMaterial({ color: 0x060509, roughness: 0.95, transparent: true, alphaMap: radial([[0, '#fff'], [0.5, '#999'], [1, '#000']]) }));
-    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.34; ground.receiveShadow = true; S.add(ground);
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.34; ground.receiveShadow = true; S.add(ground); this.ground0 = ground;
     this.camera = new THREE.PerspectiveCamera(27, 1, 0.5, 120);
     this.target = new THREE.Vector3(0, 0, 0.3);
     this.controls = new OrbitControls(this.camera, this.canvas);
@@ -61,16 +60,25 @@ export class Board3D {
     this.loaded = this.init();
   }
   async init() {
-    const A = (this.A = await loadAssets(this.renderer, this.tier));
-    if (!A.geo.p) fallbackGeometries(A);
-    if (A.env) { this.scene.environment = A.env; }
-    else { const pm = new THREE.PMREMGenerator(this.renderer); this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
+    this.A = await loadBase(this.renderer);
+    if (!this.A.env) { const pm = new THREE.PMREMGenerator(this.renderer); this.A.env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); }
     this.shadowTex = radial([[0, 'rgba(0,0,0,0.9)'], [0.38, 'rgba(0,0,0,0.6)'], [0.7, 'rgba(0,0,0,0.18)'], [1, 'rgba(0,0,0,0)']], 128);
     this.padTex = radial([[0, 'rgba(255,255,255,0)'], [0.62, 'rgba(255,255,255,0)'], [0.74, 'rgba(255,255,255,1)'], [0.8, 'rgba(255,255,255,0.35)'], [1, 'rgba(255,255,255,0)']], 256);
-    this.mats(); this.buildBoard(); this.post(); this.lights();
+    this.post(); await this.applyLook();
     document.fonts && document.fonts.ready.then(() => { this.relabel(); this.req(); });
     this.ready = true; this.resize(); this.place(false);
     const o = this.o; this.o = { fen: null, flip: o.flip }; this.set(o);
+  }
+  // Load whatever the current choices need (style, its board, the room), then rebuild the scene.
+  async applyLook() {
+    const o = this.opt, A = this.A, get = async (id) => { try { return (A.styles[id] = await loadStyle(id)); } catch (e) { console.warn('style not loaded', id, e); return null; } };
+    this.st = (await get(o.style)) || this.fb || (this.fb = fallbackStyle());
+    if (o.board === 'marble' && !A.styles.staunton) await get('staunton');
+    this.modern = o.board === 'modern' ? await get('modern') : null;
+    const sc = SCENES[o.scene]; this.room = null;
+    if (sc && sc.file) { try { this.room = await loadScene(o.scene, sc.file, this.renderer); } catch (e) { console.warn('scene not loaded', e); } }
+    this.mats(); this.buildBoard(); this.lights(); this.finishTweens(); if (this.fen) this.rebuild(this.map);
+    if (this.ready) { this.place(false); this.overlays(); this.req(); }
   }
   pickTier() {
     const q = this.opt.quality; if (q !== 'auto') return q;
@@ -96,22 +104,23 @@ export class Board3D {
     C.addPass(new OutputPass());
   }
   backdrop() {
-    const neonB = this.opt.board === 'neon';
-    if (!neonB && this.A && this.A.env) { this.scene.background = this.A.env; this.scene.backgroundBlurriness = 0.6; this.scene.backgroundIntensity = 0.045; }
-    else { this.scene.background = this.bg; this.scene.backgroundIntensity = 1; }
+    const sc = this.opt.scene, S = this.scene;
+    if (this.room) { S.environment = this.room.env; S.background = this.room.back; S.backgroundBlurriness = 0.07; S.backgroundIntensity = 0.75; }
+    else if (sc === 'studio') { S.environment = this.A.env; S.background = this.A.env; S.backgroundBlurriness = 0.6; S.backgroundIntensity = 0.045; }
+    else { S.environment = this.A.env; S.background = this.bg; S.backgroundBlurriness = 0; S.backgroundIntensity = 1; }
   }
-  lights() {   // violet light and strong glow belong to the neon look; warm, softer light for wood and marble
-    const neonB = this.opt.board === 'neon', set = this.opt.set;
-    this.rim.color.set(neonB ? 0x9a5cff : 0xffe2c4); this.rim.intensity = neonB ? 1.4 : 0.6;
-    this.hemi.color.set(neonB ? 0xcfc6ff : 0xfff3e6);
-    this.scene.environmentIntensity = neonB ? 0.4 : 0.55;
-    this.key.intensity = neonB ? 2.4 : 3.2;
+  lights() {   // violet light and strong glow belong to the neon look; warm, softer light for wood, marble and rooms
+    const neonB = this.opt.board === 'neon', set = this.opt.set, room = !!this.room;
+    this.rim.color.set(neonB ? 0x9a5cff : 0xffe2c4); this.rim.intensity = room ? 0.35 : neonB ? 1.4 : 0.6;
+    this.hemi.color.set(neonB ? 0xcfc6ff : 0xfff3e6); this.hemi.intensity = room ? 0.1 : 0.25;
+    this.scene.environmentIntensity = room ? 0.9 : neonB ? 0.4 : 0.55;
+    this.key.intensity = room ? 2.2 : neonB ? 2.4 : 3.2;
     this.backdrop();
-    if (this.bloom) this.bloom.strength = set === 'neon' || neonB ? 0.34 : set === 'crystal' ? 0.18 : 0.06;
+    if (this.bloom) this.bloom.strength = set === 'neon' || neonB ? 0.34 : set === 'crystal' ? 0.18 : set === 'metal' ? 0.14 : 0.06;
   }
   mats() {
-    const m = pieceMaterials(this.opt.set, this.A, this.tier, css);
-    if (this.m) ['w', 'b'].forEach((k) => this.m[k] && this.m[k] !== m[k] && this.m[k].dispose());
+    const m = pieceMaterials(this.opt.set, this.st, this.opt.style, this.A, this.tier, css);
+    if (this.m) ['w', 'b'].forEach((k) => this.m[k] && this.m[k].dispose && this.m[k].dispose());
     this.m = m;
   }
   overlayMats() {
@@ -119,6 +128,7 @@ export class Board3D {
     const base = { transparent: true, depthWrite: false, toneMapped: false };
     this.om = {
       last: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-accent-hi', '#b266ff')).multiplyScalar(1.15), map: softSquare(), opacity: 0.95 }),
+      lastFill: new THREE.MeshBasicMaterial({ ...base, color: accent, opacity: 0.38 }),
       pick: new THREE.MeshBasicMaterial({ ...base, color: accent.clone().multiplyScalar(2), map: outline(false) }),
       hint: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-warn', '#ffc224')).multiplyScalar(1.4), map: outline(true) }),
       check: new THREE.MeshBasicMaterial({ ...base, map: radial([[0, 'rgba(255,46,85,1)'], [0.45, 'rgba(255,46,85,0.55)'], [1, 'rgba(255,46,85,0)']]), color: new THREE.Color(1.6, 1.6, 1.6) }),
@@ -133,7 +143,10 @@ export class Board3D {
   buildBoard() {
     if (!this.A) return;
     this.boardGroup.clear(); if (this.mirror) { this.scene.remove(this.mirror); this.mirror.dispose(); this.mirror = null; }
-    const b = buildBoard(this.opt.board, this.A, this.flip, this.tier);
+    const b = buildBoard(this.opt.board, this.A, this.flip, this.tier, this.modern);
+    const tableKind = this.room && SCENES[this.opt.scene].table;
+    if (tableKind) b.grp.add(buildTable(tableKind, this.A, b.bottom));
+    this.ground0.visible = !tableKind;
     this.boardGroup.add(b.grp); this.half = b.half; this.boardFlip = this.flip; this.binfo = b;
     if (b.reflect) {   // dark glass: the pieces reflect in the neon board
       const k = this.tier === 'high' ? 1024 : 512;
@@ -145,20 +158,21 @@ export class Board3D {
   }
   // ---------- pieces ----------
   makePiece(ch) {
-    const w = ch === ch.toUpperCase(), t = ch.toLowerCase(), g = new THREE.Group(), A = this.A;
-    const body = new THREE.Mesh(A.geo[t], w ? this.m.w : this.m.b); body.castShadow = true; body.receiveShadow = true; g.add(body);
-    const r = A.radius[t] || 0.35;
+    const w = ch === ch.toUpperCase(), t = ch.toLowerCase(), g = new THREE.Group(), st = this.st, m = this.m;
+    const body = new THREE.Group(); g.add(body);
+    (st.parts[w ? 'w' : 'b'][t] || []).forEach((p) => { const x = new THREE.Mesh(p.geo, m.own ? p.mat : w ? m.w : m.b); x.castShadow = true; x.receiveShadow = true; body.add(x); });
+    const r = st.radius[t] || 0.35;
     const sh = new THREE.Mesh(this.sq, new THREE.MeshBasicMaterial({ map: this.shadowTex, transparent: true, depthWrite: false, opacity: 0.85 }));
     sh.scale.setScalar(r * 2.4); sh.position.y = 0.003; sh.renderOrder = 1; sh.userData.contact = true; g.add(sh);
-    if (this.m.pad) {
-      const pad = new THREE.Mesh(this.sq, new THREE.MeshBasicMaterial({ map: this.padTex, color: (w ? this.m.pad.w : this.m.pad.b).clone().multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
+    if (m.pad) {
+      const pad = new THREE.Mesh(this.sq, new THREE.MeshBasicMaterial({ map: this.padTex, color: (w ? m.pad.w : m.pad.b).clone().multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
       pad.scale.setScalar(r * 2.9); pad.position.y = 0.0035; pad.renderOrder = 1; pad.userData.contact = true; g.add(pad);
     }
     g.userData.ch = ch; return g;
   }
   face(g, sq) {   // a knight looks toward the opponent, turned toward the centre, so its head shows in three-quarter view
     const ch = g.userData.ch; if (ch.toLowerCase() !== 'n') return;
-    const dx = F.indexOf(sq[0]) < 4 ? 0.55 : -0.55, dz = ch === 'N' ? -1 : 1; g.rotation.y = Math.atan2(dx, dz);
+    const dx = F.indexOf(sq[0]) < 4 ? 0.55 : -0.55, dz = ch === 'N' ? -1 : 1; g.rotation.y = Math.atan2(dx, dz) + (this.st.knightYaw || 0);
   }
   setPiece(sq, ch) { const g = this.makePiece(ch); this.face(g, sq); g.position.copy(sqPos(sq)); g.userData.sq = sq; this.pieces.add(g); this.meshes[sq] = g; return g; }
   rebuild(map) { this.pieces.clear(); this.meshes = {}; for (const s in map) this.setPiece(s, map[s]); }
@@ -183,17 +197,19 @@ export class Board3D {
     moves.forEach(([a, b]) => {
       const m = this.meshes[a]; meshes[b] = m; m.userData.sq = b;
       const knight = old[a].toLowerCase() === 'n', dist = sqPos(a).distanceTo(sqPos(b));
-      this.tweens.push({ m, a: sqPos(a), b: sqPos(b), t0, dur: dur * (0.8 + Math.min(dist, 6) * 0.07), lift: knight ? 0.85 : 0.32 + dist * 0.035,
-        done: () => { if (old[a] !== nw[b]) { this.pieces.remove(m); const n = this.makePiece(nw[b]); this.face(n, b); n.position.copy(sqPos(b)); n.userData.sq = b; this.pieces.add(n); this.meshes[b] = n; this.burst(b, nw[b] === nw[b].toUpperCase(), 1.4); } } });
+      this.tweens.push({ m, a: sqPos(a), b: sqPos(b), t0, dur: dur * (0.8 + Math.min(dist, 6) * 0.07), lift: this.liftFor(knight, dist), motion: this.opt.motion,
+        done: () => { if (old[a] !== nw[b]) { this.pieces.remove(m); const n = this.makePiece(nw[b]); this.face(n, b); n.position.copy(sqPos(b)); n.userData.sq = b; this.pieces.add(n); this.meshes[b] = n; if (this.opt.capture !== 'none') this.burst(b, nw[b] === nw[b].toUpperCase(), 1.4); } } });
     });
-    gone.filter((s) => !used.has(s)).forEach((s) => { const m = this.meshes[s]; if (!m) return; const w = old[s] === old[s].toUpperCase(); this.fx.push({ kind: 'out', m, t0: t0 + dur * 0.62, dur: dur * 0.9 }); this.burstLater(s, !w ? false : true, t0 + dur * 0.62); });
+    gone.filter((s) => !used.has(s)).forEach((s) => { const m = this.meshes[s]; if (!m) return; const w = old[s] === old[s].toUpperCase(), cap = this.opt.capture;
+      if (cap === 'none') { this.fx.push({ kind: 'out', m, t0: t0 + dur * 0.7, dur: 1 }); return; }
+      this.fx.push({ kind: 'out', m, t0: t0 + dur * 0.62, dur: dur * 0.9 }); if (cap === 'sparks') this.burstLater(s, w, t0 + dur * 0.62); });
     came.filter((c) => !moves.some((x) => x[1] === c)).forEach((c) => { const m = this.makePiece(nw[c]); this.face(m, c); m.position.copy(sqPos(c)); m.userData.sq = c; m.scale.setScalar(0.001); this.pieces.add(m); meshes[c] = m; this.fx.push({ kind: 'in', m, t0, dur }); });
     this.meshes = meshes; this.req();
   }
-  dur() { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0; return { normal: 340, fast: 170, off: 0 }[this.opt.anim] ?? 340; }
+  dur() { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0; return { slow: 620, normal: 340, fast: 170, off: 0 }[this.opt.anim] ?? 340; }
   finishTweens() {
     this.tweens.forEach((t) => { t.m.position.copy(t.b); this.ground(t.m); this.lean(t, 0); t.done && t.done(); }); this.tweens = [];
-    this.fx.forEach((f) => { if (f.kind === 'out') this.pieces.remove(f.m); if (f.kind === 'in') f.m.scale.setScalar(1); if (f.kind === 'burst') this.scene.remove(f.pts); }); this.fx = [];
+    this.fx.forEach((f) => { if (f.kind === 'out') this.pieces.remove(f.m); if (f.kind === 'in') f.m.scale.setScalar(1); if (f.kind === 'burst') this.scene.remove(f.pts); if (f.kind === 'squash') f.m.scale.set(1, 1, 1); }); this.fx = [];
   }
   burstLater(sq, white, at) { this.fx.push({ kind: 'wait', at, go: () => this.burst(sq, white, 1) }); }
   burst(sq, white, k) {
@@ -209,7 +225,7 @@ export class Board3D {
     const o = this.o, ov = this.ov;
     ov.children.forEach((c) => { if (c.userData.own) c.geometry.dispose(); }); ov.clear();
     const plane = (s, mat, y, sc = 1) => { const m = new THREE.Mesh(this.sq, mat); m.position.copy(sqPos(s)); m.position.y = y; m.scale.setScalar(sc); m.renderOrder = 2; ov.add(m); };
-    if (o.last) { plane(o.last.slice(0, 2), this.om.last, 0.004, 0.97); plane(o.last.slice(2, 4), this.om.last, 0.004, 0.97); }
+    const hl = this.opt.highlight; if (o.last && hl !== 'off') { const mat = hl === 'fill' ? this.om.lastFill : this.om.last; plane(o.last.slice(0, 2), mat, 0.004, 0.97); plane(o.last.slice(2, 4), mat, 0.004, 0.97); }
     if (o.check) plane(o.check, this.om.check, 0.006, 1.25);
     (o.hl || []).forEach((s) => plane(s, this.om.hint, 0.008, 0.94));
     if (o.pick) plane(o.pick, this.om.pick, 0.009, 0.96);
@@ -231,10 +247,10 @@ export class Board3D {
       this.badges[id] = new THREE.SpriteMaterial({ map: tex(c), depthTest: false, transparent: true, toneMapped: false });
     }
     const sp = new THREE.Sprite(this.badges[id]), p = sqPos(sq), ch = this.map[sq];
-    sp.position.set(p.x + 0.2, (ch ? this.A.height[ch.toLowerCase()] : 0.3) + 0.14, p.z + 0.15); sp.scale.setScalar(0.6); sp.renderOrder = 11; return sp;
+    sp.position.set(p.x + 0.2, (ch ? this.st.height[ch.toLowerCase()] : 0.3) + 0.14, p.z + 0.15); sp.scale.setScalar(0.6); sp.renderOrder = 11; return sp;
   }
   // ---------- camera ----------
-  polar() { return this.opt.cam === 'top' ? 0.03 : 0.8; }
+  polar() { return this.opt.cam === 'top' ? 0.03 : this.opt.cam === 'low' ? 1.02 : 0.8; }
   // Smallest distance that keeps the board and the tallest pieces in view, then centre the picture (view offset).
   fit(polar, az) {
     const cam = this.camera, pts = [], v = new THREE.Vector3();
@@ -274,14 +290,14 @@ export class Board3D {
     if (fen !== this.fen) this.syncPieces(fen);
     this.overlays(); this.req();
   }
-  style(opt) {
+  async style(opt) {
     const old = this.opt; this.opt = Object.assign({}, this.opt, opt);
     if (opt.quality && opt.quality !== old.quality) return 'reload';
     if (!this.ready) return;
-    if (opt.set && opt.set !== old.set) { this.mats(); this.finishTweens(); this.rebuild(this.map); }
-    if (opt.board && opt.board !== old.board) this.buildBoard();
-    if (opt.cam && opt.cam !== old.cam) this.place(true);
-    if (opt.anim && opt.anim !== old.anim) this.finishTweens();
+    const changed = (k) => k in opt && opt[k] !== old[k];
+    if (['style', 'set', 'board', 'scene'].some(changed)) await this.applyLook();
+    if (changed('cam')) this.place(true);
+    if (changed('anim') || changed('motion') || changed('capture')) this.finishTweens();
     this.lights(); this.overlays(); this.req();
   }
   pickSquare(cx, cy) {
@@ -302,8 +318,9 @@ export class Board3D {
   }
   req() { if (!this.raf && !this.hidden && this.ready) this.raf = requestAnimationFrame((t) => this.loop(t)); }
   show(on) { this.hidden = !on; this.canvas.hidden = !on; if (on) { this.resize(); this.req(); } }
+  liftFor(knight, dist) { const mo = this.opt.motion; return mo === 'slide' ? (knight ? 0.3 : 0.02) : mo === 'hop' ? 0.55 + dist * 0.05 : knight ? 0.85 : 0.32 + dist * 0.035; }
   lean(t, amt) {   // the piece tips slightly toward where it is going, like a hand carrying it
-    const body = t.m.children[0], d = new THREE.Vector3().subVectors(t.b, t.a); if (!body || d.lengthSq() < 1e-6) return;
+    const body = t.m.children[0], d = new THREE.Vector3().subVectors(t.b, t.a); if (!body || d.lengthSq() < 1e-6) return; if (t.motion === 'slide') amt *= 0.35;
     d.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), -t.m.rotation.y); body.rotation.set(d.z * 0.16 * amt, 0, -d.x * 0.16 * amt);
   }
   ground(m) { const y = m.position.y; m.children.forEach((c) => { if (c.userData.contact) { c.position.y = 0.003 - y; c.material.opacity = Math.max(0.15, 0.85 - y * 0.9); } }); }
@@ -318,12 +335,13 @@ export class Board3D {
     this.tweens = this.tweens.filter((t) => {
       const k = Math.max(0, Math.min(1, (now - t.t0) / t.dur)), e = ease(k);
       t.m.position.lerpVectors(t.a, t.b, e); t.m.position.y = Math.sin(Math.PI * e) * t.lift; this.ground(t.m); this.lean(t, Math.sin(Math.PI * e));
-      if (k >= 1) { t.m.position.copy(t.b); this.ground(t.m); this.lean(t, 0); t.done && t.done(); return false; } busy = true; return true;
+      if (k >= 1) { t.m.position.copy(t.b); this.ground(t.m); this.lean(t, 0); if (t.motion === 'hop') this.fx.push({ kind: 'squash', m: t.m.children[0], t0: now, dur: 180 }); t.done && t.done(); return false; } busy = true; return true;
     });
     this.fx = this.fx.filter((f) => {
       if (f.kind === 'wait') { if (now >= f.at) { f.go(); return false; } busy = true; return true; }
       const k = Math.max(0, Math.min(1, (now - f.t0) / f.dur));
       if (f.kind === 'out') { const s = 1 - ease(k); f.m.scale.set(s, s, s); f.m.position.y = -0.25 * ease(k); if (k >= 1) { this.pieces.remove(f.m); return false; } }
+      if (f.kind === 'squash') { const q = Math.sin(Math.PI * k) * 0.12; f.m.scale.set(1 + q * 0.5, 1 - q, 1 + q * 0.5); if (k >= 1) { f.m.scale.set(1, 1, 1); return false; } }
       if (f.kind === 'in') { f.m.scale.setScalar(Math.max(0.001, ease(k))); if (k >= 1) return false; }
       if (f.kind === 'burst') {
         const a = f.pts.geometry.attributes.position, dt = 1 / 60;

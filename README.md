@@ -42,6 +42,13 @@ Operations/Live/Claude/My-Chess-Mentor.
   board: play an ending against perfect play (Lichess tablebase; a move that throws the result away is caught and
   can be taken back), puzzles from the built-in set, quick questions and opening lines. Finished lessons come back
   for review at 1, 3, 7, 14, 30 and 60 days; Train Today shows what is due.
+- **My patterns:** downloads all your public chess.com games once (one month at a time) and keeps them in this
+  browser. One filter bar drives every panel: last 100 or 500 games, date presets or custom dates, compare with the
+  period before, time control, rated, colour, opponent strength. Panels: score cards (with the 95% likely range and
+  the score your rating gap predicted), What to work on (leaks with evidence, the games behind them and a fix in the
+  Academy or Train), score broken down by 15 dimensions (time of day, game in a session, after a loss, lowest clock,
+  game length, opening and more), rating by date or game number, openings by name or first moves, clock and
+  accuracy, an engine scan that sorts your big mistakes by type, and the game list (tap to review).
 - **My games:** load your latest chess.com games (public data) or paste any PGN; games are saved on this device.
 
 Every square, piece and line the coach names comes from the engine or from code that checks the board. No

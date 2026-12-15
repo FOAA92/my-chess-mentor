@@ -10,6 +10,7 @@ import { moveNo, lineText, SIDE } from './chessutil.js';
 import * as Drills from './drills.js';
 import { createTrain } from './train.js';
 import { createAcademy } from './academy.js';
+import { createPatterns } from './patterns.js';
 import { createPlayCoach } from './playcoach.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -42,7 +43,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; } };   // for browser tests
+window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; } };   // for browser tests
 let sec = 'play';
 
 // ---------- shared UI ----------
@@ -57,10 +58,10 @@ function show(s) {
   sec = s; stopSay();
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s));
-  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', games: 'My games', look: 'Look and feel' }[s];
+  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', patterns: 'My patterns', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
-  if (s === 'play') drawPlay(); if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
+  if (s === 'play') drawPlay(); if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'patterns') patterns.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
 function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); }
@@ -473,6 +474,7 @@ $('#say').addEventListener('click', () => {
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
 const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
+const patterns = createPatterns({ board, $, esc, icon, caption, toast, evalBar, engine, getUser: () => store.user, setUser: (u) => { store.user = u; save(); }, openReview: (pgn, col) => openReview(pgn, col), openLesson: (id) => { show('academy'); academy.open(id); }, openTrain: (tab) => { show('train'); trainer.open(tab); } });
 function updateBadge() { trainer.badge(); }
 function drawTrain() { trainer.draw(); }
 function trainTap(s) { trainer.tap(s); }

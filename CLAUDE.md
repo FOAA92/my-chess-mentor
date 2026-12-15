@@ -47,7 +47,14 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   perfect play (Lichess tablebase; engine fallback offline, slips then unchecked), bundled Lichess puzzles by theme,
   questions (tablebase-checked answers where marked), opening lines. Lesson text is written for the app, never copied
   from FLOW. Review gaps 1, 3, 7, 14, 30, 60 days; progress in localStorage mcm.academy.v1. Rebuild after any edit.
-- Then: P5 Sparring (Maia-3), P6 My patterns, P7 optional Claude coach chat. Details in Feature-Map.md.
+- P6 My patterns: LIVE (2026-12-15). js/patterns_data.js (all public chess.com games, one monthly archive at a time,
+  never in parallel; finished months fetched once; stored in IndexedDB mcm-patterns, not localStorage),
+  js/patterns_stats.js (pure, testable in node: filters, breakdown by 15 dimensions, openings by name and by first
+  moves, Wilson 95% ranges, score vs Elo expected, leak rules with minimum samples), js/patterns.js (filter bar with
+  game-count and date ranges, custom dates, compare with the period before; drill-down chips; engine scan depth 9;
+  fixes open Academy lessons or Train). Research: FLOW Operations/Live/Claude/Intel/My-Patterns/Dossier.md.
+- Then: P5 Sparring (Maia-3), P7 optional Claude coach chat. Details in Feature-Map.md.
+- Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 
 ## Architecture rules
 

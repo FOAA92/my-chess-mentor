@@ -14,7 +14,9 @@ import { createPatterns } from './patterns.js';
 import { importText as importOpeningText, sets as openingSets } from './openings.js';
 import { Maia } from './maia.js';
 import * as Personas from './personas.js';
-import { createDataPanel, meta as profileMeta } from './data_panel.js';
+import { createDataPanel, meta as profileMeta, switchTo as switchProfile } from './data_panel.js';
+import * as Progress from './progress.js';
+import { createProgressUI } from './progress_ui.js';
 import { createPlayCoach } from './playcoach.js';
 import { openingName } from './patterns_stats.js';
 import { createPlaybookUI } from './playbook_ui.js';
@@ -52,7 +54,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, playTap: (s) => playTap(s) };   // for browser tests
+window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, playTap: (s) => playTap(s) };   // for browser tests
 let sec = 'play';
 
 // ---------- player bars: names, captured pieces, material lead; a capture is shown on the board for a moment ----------
@@ -101,15 +103,15 @@ function show(s) {
   sec = s; stopSay(); setBars('', ''); lastTaken = null;
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s));
-  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', playbook: 'Playbooks', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
+  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', playbook: 'Playbooks', progress: 'Progress', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
-  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'playbook') playbookUI.draw(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
+  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'playbook') playbookUI.draw(); if (s === 'progress') progressUI.draw(); else progressUI.stop(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
-function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); else if (sec === 'playbook') playbookUI.tap(s); }
+function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); else if (sec === 'playbook') playbookUI.tap(s); else if (sec === 'progress') progressUI.tap(s); }
 // Keyboard shortcuts (press ? for the list). Arrows never fire while you type in a box.
-const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 7', 'Play, Review, Train, Academy, Playbooks, My patterns, My games'], ['F', 'Flip the board'], ['Esc', 'Close a panel; in Review, back to My games']]],
+const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 8', 'Play, Review, Train, Academy, Playbooks, Progress, My patterns, My games'], ['F', 'Flip the board'], ['Esc', 'Close a panel; in Review, back to My games']]],
   ['Play', [['U', 'Take back'], ['N', 'New game'], ['C', 'Show candidates'], ['H', 'Hint']]],
   ['Review', [['Left / Right', 'Previous / next move'], ['Home / End', 'Start / end of the game'], ['Up / Down', 'Previous / next of your moves (in Key moments: previous / next moment)'], ['E', 'Next error of yours'], ['B', 'Show the best move'], ['R', 'Reveal or hide the coach'], ['S', 'Share']]]];
 function showKeys() {
@@ -121,7 +123,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key, K = k.length === 1 ? k.toLowerCase() : k, click = (sel) => { const b = $(sel); if (b && !b.disabled) { b.click(); e.preventDefault(); } };
   if (k === 'Escape') { closeAppear(); if ($('#keyspop').classList.contains('on')) return $('#keyspop').classList.remove('on'); if (sec === 'review' && rev.game) return show('games'); return; }
   if (k === '?') return showKeys();
-  if (/^[1-7]$/.test(k)) return show(['play', 'review', 'train', 'academy', 'playbook', 'patterns', 'games'][+k - 1]);
+  if (/^[1-8]$/.test(k)) return show(['play', 'review', 'train', 'academy', 'playbook', 'progress', 'patterns', 'games'][+k - 1]);
   if (sec === 'play') { if (K === 'f') click('#pflip'); if (K === 'u') click('#undo'); if (K === 'n') click('#newgame'); if (K === 'c') click('[data-c="cands"]'); if (K === 'h') click('[data-c="hint"]'); return; }
   if (sec === 'playbook') { if (playbookUI.key(k)) e.preventDefault(); return; }
   if (sec === 'academy') { if (k === 'ArrowRight') click('[data-a="pg"][data-v="1"]'); if (k === 'ArrowLeft') click('[data-a="pg"][data-v="-1"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
@@ -230,12 +232,19 @@ function drawPlay() {
 }
 const kingOf = (g) => { const b = g.board(); for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const p = b[r][f]; if (p && p.type === 'k' && p.color === g.turn()) return 'abcdefgh'[f] + (8 - r); } return null; };
 function status(t, cls) { play.msg = t; play.cls = cls || ''; const m = $('#pmsg'); if (m) { m.textContent = t; m.className = 'status ' + (cls || ''); } }
+// Points and records for a finished game: score 1, 0.5 or 0 for you.
+function gameXp(score) {
+  const P = oppPersona(), great = opp.kind === 'great' && P;
+  if (play.game.history().length >= 10) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'game', extra: { beatGreat: great && score === 1 ? 1 : 0 } } }));
+  if (score === 1) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'win' } }));
+  window.dispatchEvent(new CustomEvent('mcm:gameover', { detail: { score, opp: oppName(), kind: opp.kind, elo: P ? (P.kind === 'great' ? +opp.gelo : P.elo) : opp.kind === 'human' ? opp.elo : null, level: play.level, moves: play.game.history().length, book: !!play.book } }));
+}
 function endCheck() {
   const g = play.game; let t = null;
   if (g.in_checkmate()) t = g.turn() === play.me ? `Checkmate. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} wins.` : 'Checkmate. You win.';
   else if (g.in_stalemate()) t = 'Stalemate. Draw.'; else if (g.in_threefold_repetition()) t = 'Draw by repetition.';
   else if (g.insufficient_material()) t = 'Draw: not enough material to mate.'; else if (g.in_draw()) t = 'Draw (50-move rule).';
-  if (t) { play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); keepGame(pgnOf(g), 'play'); }
+  if (t) { gameXp(g.in_checkmate() && g.turn() !== play.me ? 1 : g.in_checkmate() ? 0 : 0.5); play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); keepGame(pgnOf(g), 'play'); }
   return !!t;
 }
 // Practise a playbook chapter: the computer answers with your book's lines while the game is in them, then plays normally.
@@ -306,7 +315,7 @@ $('#s-play').addEventListener('click', async (e) => {
   if (t.id === 'pflip') { play.userFlip = !play.userFlip; drawPlay(); }
   if (t.id === 'variety' || t.id === 'htime') { opp[t.id] = !opp[t.id]; saveOpp(); drawPlay(); return; }
   if (t.id === 'delpersona') { Personas.remove(opp.persona); opp.persona = 'steady'; saveOpp(); drawPlay(); return; }
-  if (t.id === 'resign' && !play.over && play.game.history().length) { play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
+  if (t.id === 'resign' && !play.over && play.game.history().length) { gameXp(0); play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
   if (t.id === 'showeval') { play.showEval = !play.showEval; drawPlay(); if (play.showEval) evalNow(); }
   if (t.id === 'toreview') openReview(pgnOf(play.game), play.me);
   if (t.dataset.ct) { coach[t.dataset.ct] = !coach[t.dataset.ct]; saveCoach(); if (t.dataset.ct === 'on' && !coach.on) { cst.verdict = null; } drawPlay(); return; }
@@ -425,6 +434,7 @@ $('#s-review').addEventListener('change', (e) => { if (e.target.id === 'mycolor'
 async function runReview() {
   rev.busy = true; drawSetup(); const t0 = Date.now(), depth = +$('#depth').value;
   rev.rv = await review(engine, rev.game, rev.pgn, depth, (d, n) => { const b = $('#progbar'); if (b) { b.style.width = (d / n * 100).toFixed(2) + '%'; $('#progtxt').textContent = `Checked ${d} of ${n} positions · ${((Date.now() - t0) / 1000).toFixed(1)} s`; } });
+  if (rev.rv) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'review' } }));
   rev.busy = false; rev.flagged = new Set(); rev.revealed = false; rev.solved = {}; rev.phase = {}; rev.step = 'take';
   prepNotes(); persist(); toast(`Review ready in ${((Date.now() - t0) / 1000).toFixed(2)} s.`, 'check'); drawReview(); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -726,6 +736,18 @@ $('#say').addEventListener('click', () => {
 });
 
 // ================= TRAIN (js/train.js) =================
+// Progress: points, daily goal, streak, badges, mini-games, family (js/progress.js, js/progress_ui.js)
+const applyKids = () => document.body.classList.toggle('kids', !!Progress.state().kids);
+const progressUI = createProgressUI({ board, $, esc, icon, toast, caption, boardIntoView: () => boardIntoView(), profiles: () => profileMeta(), switchProfile: (id) => switchProfile(id), applyKids });
+applyKids();
+function streakBadge() { const b = $('#prBadge'); if (!b) return; const n = Progress.streak(); b.hidden = !n; b.textContent = n; }
+window.addEventListener('mcm:xp', (e) => {
+  const d = e.detail || {}, r = Progress.add(d.kind, d.n || 1, d.extra || {});
+  if (r.goalMet) toast(`Daily goal met. Streak: ${r.streak} day${r.streak === 1 ? '' : 's'}${r.freeze ? '. You earned a streak freeze' : ''}.`, 'check');
+  r.badges.forEach((b, i) => setTimeout(() => toast(`New badge: ${b.name}. ${b.why}`, 'check'), 1200 * (i + (r.goalMet ? 1 : 0))));
+  streakBadge(); if (sec === 'progress' && !progressUI.state().G) progressUI.draw();
+});
+streakBadge();
 // Playbooks: your own opening books (js/playbook_ui.js, js/playbooks.js)
 const playbookUI = createPlaybookUI({ board, $, esc, icon, toast, caption, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(),
   openTrain: (setId) => { show('train'); trainer.openSet(setId); }, practice: (lines, color, name) => practiceBook(lines, color, name),

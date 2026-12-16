@@ -407,3 +407,15 @@ kbd { font: 600 12px var(--ui-mono); padding: 2px 6px; border-radius: 5px; borde
 .pbline { display: flex; align-items: center; gap: 6px; } .pbline .pbl { flex: 1; display: flex; justify-content: space-between; gap: 8px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 6px 4px; }
 .pbline.on { border-color: var(--ui-accent-line); box-shadow: var(--ui-glow-soft); }
 .p-btn.arm, .p-icon-btn.arm { border-color: var(--ui-bad); color: var(--ui-bad); }
+.stars { color: var(--ui-warn); letter-spacing: 1px; }
+/* Progress */
+.wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 140px; align-items: end; margin-top: 10px; }
+.wkd { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; font-size: var(--ui-fs-sm); color: var(--ui-t2); }
+.wkd i { display: block; width: 70%; min-height: 3px; border-radius: 6px 6px 2px 2px; background: var(--ui-line-3); }
+.wkd.met i { background: var(--ui-accent); box-shadow: var(--ui-glow-soft); } .wkd.fz i { background: var(--ui-info, #3ad7ff); }
+.wkd b { color: var(--ui-t1); font: 600 12px var(--ui-mono); }
+.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; margin-top: 10px; }
+.bdg { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: var(--ui-r-md); border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t3); font-size: var(--ui-fs-sm); opacity: .7; }
+.bdg b { color: var(--ui-t2); } .bdg.on { opacity: 1; border-color: var(--ui-accent-line); box-shadow: var(--ui-glow-soft); } .bdg.on b { color: var(--ui-t1); } .bdg.on svg { color: var(--ui-ok); }
+.mg-ask { font-size: 32px; } .mg-ask b { color: var(--ui-accent); }
+body.kids .p-rail-btn[data-sec="patterns"], body.kids .p-rail-btn[data-sec="playbook"] { display: none; }

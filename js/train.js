@@ -60,6 +60,7 @@ export function createTrain(x) {
   }
   function finishPuzzle(won) {
     const M = T.mode; won = won && !M.hint;
+    if (won) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'puzzle' } }));
     if (M.rush) { if (won) M.rush.solved++; else M.rush.strikes++; M.done = true; show(); return later(700, nextRush); }
     if (M.rated) { M.delta = P.rate(M.p, won); }
     if (!won) {   // a missed puzzle goes to your Mistakes deck
@@ -107,6 +108,7 @@ export function createTrain(x) {
   }
   function endLine() {
     const M = T.mode; M.done = true;
+    if (M.kind !== 'watch' && M.clean !== false) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'line' } }));
     if (M.kind === 'watch') M.msg = 'Read only: this line shows a move to avoid, so it is never drilled.';
     else if (M.kind === 'learn') { O.learned(M.line.id); M.msg = 'Line learned. It comes back tomorrow for its first drill.'; }
     else if (O.isDue(O.lineState(M.line.id))) { const st = O.grade(M.line.id, M.clean); M.msg = (M.clean ? 'Clean run. ' : 'Finished with a miss, so it comes back tomorrow. ') + `Next review ${O.gapText(st)}.` + (O.isMastered(st) ? ' Mastered.' : ''); }

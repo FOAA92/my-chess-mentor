@@ -781,14 +781,23 @@ function trainTap(s) { trainer.tap(s); }
 let cgames = [], cmsg = 'Reads your public games. Nothing is sent anywhere else.';
 const RESULT = { win: 'won', checkmated: 'lost (checkmated)', resigned: 'lost (resigned)', timeout: 'lost on time', abandoned: 'lost (left the game)', lose: 'lost', agreed: 'draw (agreed)', repetition: 'draw (repetition)', stalemate: 'draw (stalemate)', insufficient: 'draw (not enough material)', '50move': 'draw (50-move rule)', timevsinsufficient: 'draw (time vs not enough material)' };
 // Classic games library (data/classics.json, built by tools/build_classics.py): famous games, opened in Review.
-let CLASSICS = null, gamesTab = 'mine', clQ = '';
-async function loadClassics() { if (!CLASSICS) { try { CLASSICS = await (await fetch('data/classics.json')).json(); } catch (e) { CLASSICS = []; } } return CLASSICS; }
+let CLASSICS = null, CLGROUPS = [], gamesTab = 'mine', clQ = '', clG = 'all';
+async function loadClassics() {
+  if (!CLASSICS) { try { const d = await (await fetch('data/classics.json')).json(); CLASSICS = Array.isArray(d) ? d : d.games; CLGROUPS = d.groups || []; } catch (e) { CLASSICS = []; } }
+  return CLASSICS;
+}
 function classicsHtml() {
   if (!CLASSICS) { loadClassics().then(() => { if (sec === 'games') drawGames(); }); return '<p class="small">Loading.</p>'; }
-  const q = clQ.toLowerCase(), L = CLASSICS.filter((c) => !q || [c.title, c.white, c.black, c.event, c.year, c.note].join(' ').toLowerCase().includes(q));
-  return `<div class="card"><span class="p-micro">${CLASSICS.length} famous games · ${L.length} shown</span><label class="p-input" style="margin-top:8px">${icon('search')}<input id="clq" aria-label="Search the classic games" placeholder="Search a player, a year, an idea" value="${esc(clQ)}" autocomplete="off"></label>
+  const q = clQ.toLowerCase();
+  const L = CLASSICS.filter((c) => (clG === 'all' || c.group === clG) && (!q || [c.title, c.white, c.black, c.event, c.year, c.note].join(' ').toLowerCase().includes(q)));
+  const row = (c) => `<button class="grow clg" data-cl="${esc(c.id)}"><span><b>${esc(c.title)}</b><span class="small ac-sub">${esc(c.white)} vs ${esc(c.black)} · ${esc(c.event)} ${esc(c.year)} · ${esc(c.result)}</span><span class="small ac-sub">${esc(c.note)}</span></span><span class="s">${Math.ceil(c.plies / 2)} moves</span></button>`;
+  const chips = `<div class="chips cl-groups" role="group" aria-label="Groups"><button class="pt-chip" data-clg="all" aria-pressed="${clG === 'all'}">All ${CLASSICS.length}</button>${CLGROUPS.map((g) => `<button class="pt-chip" data-clg="${g.id}" aria-pressed="${clG === g.id}">${esc(g.name)} ${CLASSICS.filter((c) => c.group === g.id).length}</button>`).join('')}</div>`;
+  const groups = CLGROUPS.length ? CLGROUPS : [{ id: undefined, name: '' }];
+  const body = groups.map((g) => { const G = L.filter((c) => g.id === undefined || c.group === g.id); return G.length ? `${g.name ? `<h3 class="cl-h">${esc(g.name)}</h3>` : ''}<div class="glist">${G.map(row).join('')}</div>` : ''; }).join('');
+  return `<div class="card"><span class="p-micro">${CLASSICS.length} famous games in ${CLGROUPS.length || 1} groups · ${L.length} shown</span><label class="p-input" style="margin-top:8px">${icon('search')}<input id="clq" aria-label="Search the classic games" placeholder="Search a player, a year, an idea" value="${esc(clQ)}" autocomplete="off"></label>
+    ${chips}
     <p class="small">Tap a game to open it in Review: run the coach on it and step through every move with the move panel. The board is shown from the winner's side.</p>
-    <div class="glist" style="margin-top:8px">${L.map((c) => `<button class="grow clg" data-cl="${esc(c.id)}"><span><b>${esc(c.title)}</b><span class="small ac-sub">${esc(c.white)} vs ${esc(c.black)} · ${esc(c.event)} ${esc(c.year)} · ${esc(c.result)}</span><span class="small ac-sub">${esc(c.note)}</span></span><span class="s">${Math.ceil(c.plies / 2)} moves</span></button>`).join('') || '<p class="small">No game matches.</p>'}</div></div>`;
+    <div style="margin-top:8px">${body || '<p class="small">No game matches.</p>'}</div></div>`;
 }
 function drawGames() {
   const u = (store.user || '').toLowerCase();
@@ -806,6 +815,7 @@ $('#s-games').addEventListener('input', (e) => { if (e.target.id === 'clq') { cl
 $('#s-games').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.gtab) { gamesTab = t.dataset.gtab; return drawGames(); }
+  if (t.dataset.clg) { clG = t.dataset.clg; return drawGames(); }
   if (t.dataset.cl) { const c = CLASSICS.find((x) => x.id === t.dataset.cl); return c && openReview(c.pgn, c.result === '0-1' ? 'b' : 'w'); }
   if (t.dataset.ci !== undefined) { const x = cgames[+t.dataset.ci]; return openReview(x.pgn, x.white.username.toLowerCase() === store.user ? 'w' : 'b'); }
   if (t.dataset.id) { const g = store.games.find((x) => x.id === t.dataset.id); return g && openReview(g.pgn, g.my, g.id); }

@@ -22,7 +22,8 @@ import { createPlayCoach } from './playcoach.js';
 import { openingName } from './patterns_stats.js';
 import { createPlaybookUI } from './playbook_ui.js';
 import * as PD from './patterns_data.js';
-import { battle, saveBattle, battleMove, skillFor, MODES as BMODES } from './battle.js';
+import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, EXTRAS as BEXTRAS } from './battle.js';
+import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arcade.js';
 import { CLASSES as BCLASSES } from './battle_rules.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -211,8 +212,10 @@ function drawPlay() {
         : opp.kind === 'great' ? `<label class="field"><span class="p-micro">Their strength</span><select class="sel" id="gelo">${GSTR.map(([v, t]) => `<option value="${v}" ${+opp.gelo === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`
         : opp.kind === 'persona' ? `<label class="field"><span class="p-micro">Personality</span><select class="sel" id="persona">${Personas.all().filter((x) => x.kind !== 'great').map((x) => `<option value="${esc(x.id)}" ${opp.persona === x.id ? 'selected' : ''}>${esc(x.name)} (${x.elo})</option>`).join('')}</select></label>`
         : `<label class="field"><span class="p-micro">Its rating (600 to 2600)</span><input class="sel" id="elo" type="number" min="600" max="2600" step="10" value="${opp.elo}"></label>`}
-      <label class="field"><span class="p-micro">Battle mode</span><select class="sel" id="bmode">${BMODES.map(([v, t]) => `<option value="${v}" ${battle.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      ${battle.mode === 'fight' ? `<label class="field"><span class="p-micro">Battle graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}
+      <label class="field"><span class="p-micro">Game type</span><select class="sel" id="bmode">${BMODES.map(([v, t]) => `<option value="${v}" ${battle.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${battle.mode !== 'off' ? `<label class="field"><span class="p-micro">Fights</span><select class="sel" id="bresolve">${BRESOLVE.map(([v, t]) => `<option value="${v}" ${battle.resolve === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="field"><span class="p-micro">Your team</span><select class="sel" id="bteam">${BTEAMS.map(([v, t]) => `<option value="${v}" ${battle.team === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${battle.resolve !== 'quick' ? `<label class="field"><span class="p-micro">Fight graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}` : ''}
       <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option><optgroup label="Practise against an opening">${Personas.GYM.map(([n], i) => `<option value="gym:${i}" ${opp.start === 'gym:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Your lines in Train">${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select></label>
     </div>
     ${opp.kind === 'great' ? greatsHtml() + `<div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
@@ -221,11 +224,12 @@ function drawPlay() {
     <div class="togrow"><button class="p-toggle" role="switch" id="variety" aria-checked="${opp.variety}" aria-label="Opening variety"></button><span>Vary the opening (its first 6 moves are drawn from what players of that rating play, so games differ)</span></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>
     ${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
-    ${battle.mode !== 'off' ? `<p class="small">Battle mode: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, and a piece fighting on a square of its own colour gets +10%. Damage carries over to the next fight.${play.btlOn ? '' : ' Starts with your next New game.'}</p>` : ''}
+    ${battle.mode !== 'off' ? `<p class="small">Battle chess: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, a piece fighting on a square of its own colour gets +10%, and damage carries over to the next fight.${play.btlOn && play.btl.mode === battle.mode ? '' : ' Your choices here start with your next New game.'}</p>` : ''}
+    ${battle.mode === 'arcade' ? `<div class="bx-list">${BEXTRAS.map(([k, n, tip]) => `<div class="togrow"><button class="p-toggle" role="switch" data-bx="${k}" aria-checked="${!!battle.extras[k]}" aria-label="${n}"></button><span><b>${n}.</b> ${tip}</span></div>`).join('')}</div>` : ''}
     <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn danger" id="resign">Resign</button></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
     <div class="card"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>${play.note ? `<p class="small">${esc(play.note)} vs ${esc(oppName())}</p>` : `<p class="small">vs ${esc(oppName())}</p>`}
-    ${play.btlOn ? `<p class="small">Battle game. ${Object.keys(play.btl.hp).length ? 'Wounded: ' + Object.entries(play.btl.hp).map(([sq, f]) => { const pc = g.get(sq); return pc ? `${pc.color === play.me ? 'your' : 'his'} ${BCLASSES[pc.type].name} on ${sq} ${(f * 100).toFixed(2)}%` : ''; }).filter(Boolean).join(', ') + '.' : 'No wounded pieces.'}</p>${play.btl.log.length ? `<ul class="cnotes">${play.btl.log.slice(-4).map((t) => `<li>${icon('target')}<span>${esc(t)}</span></li>`).join('')}</ul>` : ''}` : ''}
+    ${play.btlOn ? battlePanel(g) : ''}
     <div class="pmoves">${Array.from({ length: Math.ceil(h.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(h[2 * i])}</span><span>${esc(h[2 * i + 1] || '')}</span>`).join('')}</div>
     <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 ? 'disabled' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;
   $('#color').value = play.me;
@@ -233,10 +237,11 @@ function drawPlay() {
   const v = g.history({ verbose: true }), lm = v[v.length - 1];
   const vd = cst.verdict && cst.verdict.level === 'danger' ? cst.verdict : null;
   board.set({ fen: g.fen(), flip: play.me === 'b' ? !play.userFlip : play.userFlip, last: lm ? lm.from + lm.to : null, pick: play.pick, dots: play.pick ? legalTo(g.fen(), play.pick) : [], check: g.in_check() ? kingOf(g) : null,
-    arrows: vd && vd.replyUci ? [vd.replyUci] : cst.arrow ? [cst.arrow] : [], hl: vd ? (vd.hl || []) : coach.on && cst.last ? cst.last.hl.slice(1) : [] });
+    arrows: vd && vd.replyUci ? [vd.replyUci] : cst.arrow ? [cst.arrow] : [], hl: vd ? (vd.hl || []) : coach.on && cst.last ? cst.last.hl.slice(1) : [], marks: arcadeMarks(), wrong: play.btlOn && play.btl.arc ? Object.keys(play.btl.arc.chains) : [] });
   caption(play.over ? '' : cst.checking ? 'Coach is checking your move.' : vd ? `<span class="k">Careful</span>The cyan arrow is his best answer.` : play.thinking ? (opp.kind !== 'engine' ? 'Your opponent is thinking.' : 'Engine is thinking.') : g.turn() === play.me ? 'Your move: tap a piece, then its square.' : '', !!vd);
   if (!play.showEval) evalBar(null);
 }
+const arcadeMarks = () => { const A = play.btlOn && play.btl.arc; if (!A) return []; return [...(A.cfg.power ? POWER.map((sq) => ({ sq, kind: 'power' })) : []), ...(A.cfg.traps ? A.traps[play.me].map((sq) => ({ sq, kind: 'trap' })) : []), ...Object.keys(A.shield).map((sq) => ({ sq, kind: 'shield' }))]; };
 const kingOf = (g) => { const b = g.board(); for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) { const p = b[r][f]; if (p && p.type === 'k' && p.color === g.turn()) return 'abcdefgh'[f] + (8 - r); } return null; };
 function status(t, cls) { play.msg = t; play.cls = cls || ''; const m = $('#pmsg'); if (m) { m.textContent = t; m.className = 'status ' + (cls || ''); } }
 // Points and records for a finished game: score 1, 0.5 or 0 for you.
@@ -257,27 +262,75 @@ function endCheck() {
 // Practise a playbook chapter: the computer answers with your book's lines while the game is in them, then plays normally.
 function bookNext(hist) { return [...new Set((play.book || []).filter((m) => m.length > hist.length && m.slice(0, hist.length).join(' ') === hist.join(' ')).map((m) => m[hist.length]))]; }
 function practiceBook(lines, color, name) {
-  show('play'); play.btlOn = battle.mode !== 'off'; play.btl = { hp: {}, log: [] }; play.game = new Chess(); play.me = color; play.over = false; play.result = null; play.pick = null; play.userFlip = false;
+  show('play'); play.cast = null; play.game = new Chess(); play.me = color; play.btl = newBattleState(color); play.btlOn = play.btl.on; play.over = false; play.result = null; play.pick = null; play.userFlip = false;
   resetCoachTurn(); cst.last = null; cst.verdict = null; play.book = lines; play.bookOut = false; play.bookName = name;
   play.note = `Practising your playbook: ${name}. The computer answers with your book lines while you stay in them.`; engine.newGame(); drawPlay();
   status(color === 'w' ? 'Your move.' : 'The computer starts.'); if (color === 'b') engineMove();
 }
-// Battle mode: play a move through battle.js. Returns { stop: true } when the game object was replaced or ended.
-async function applyBattle(g, from, to, promo) {
-  const r = await battleMove(Chess, g, from, to, promo, play.me, skillFor(opp, play.level, oppPersona()), play.btl.hp);
-  if (!r || play.game !== g) return { stop: true };
-  play.btl.hp = r.hp; if (r.note) { play.btl.log.push(r.note); toast(r.note, r.kind === 'won' ? (r.move.color === play.me ? 'check' : 'warn') : r.move.color === play.me ? 'warn' : 'check'); }
-  if (r.kind === 'won' || r.kind === 'normal') { sound.play(r.move.captured ? 'capture' : 'move'); return r; }
-  if (r.kind === 'kingfell') { const youLose = r.move.color === play.me; play.over = true; gameXp(youLose ? 0 : 1); sound.play('end'); status(youLose ? 'Your king fell in battle. You lose.' : 'His king fell in battle. You win.', youLose ? '' : 'ok'); drawPlay(); return { stop: true }; }
-  play.game = new Chess(r.fen); drawPlay();
+// Battle chess: play a move through battle.js. Returns { stop: true } when the game object was replaced or ended.
+function battleNote(t, mine) { play.btl.log.push(t); toast(t, mine ? 'check' : 'warn'); }
+function battleOver(youLose, why) { play.over = true; gameXp(youLose ? 0 : 1); sound.play('end'); status(why + (youLose ? ' You lose.' : ' You win.'), youLose ? '' : 'ok'); drawPlay(); }
+function battleContinue() {
   const over = endCheck();
   if (!over) { if (play.game.turn() === play.me) status('Your move.' + (play.game.in_check() ? ' You are in check.' : '')); else engineMove(); }
-  drawPlay(); return { stop: true };
+  drawPlay();
+}
+async function applyBattle(g, from, to, promo) {
+  const B = play.btl, r = await battleMove(Chess, g, from, to, promo, play.me, skillFor(opp, play.level, oppPersona()), B);
+  if (!r || play.game !== g) return { stop: true };
+  const mine = r.move.color === play.me;
+  r.notes.forEach((t) => battleNote(t, r.kind === 'won' || r.kind === 'normal' ? mine : !mine));
+  if (r.kind === 'kingfell') { battleOver(mine, mine ? 'Your king fell in battle.' : 'His king fell in battle.'); return { stop: true }; }
+  if (r.kind === 'lost' || r.kind === 'trap') { play.game = new Chess(r.fen); battleContinue(); return { stop: true }; }
+  sound.play(r.move.captured ? 'capture' : 'move');
+  if (B.arc && B.arc.cfg.laststand && g.in_checkmate()) {
+    const L = await lastStand(Chess, g.fen(), play.me, skillFor(opp, play.level, oppPersona()), B);
+    if (play.game !== g) return { stop: true };
+    L.notes.forEach((t) => battleNote(t, mine));
+    if (L.kingFell) { battleOver(g.turn() === play.me, g.turn() === play.me ? 'Checkmate, and your king lost the last stand.' : 'Checkmate, and his king lost the last stand.'); return { stop: true }; }
+    play.game = new Chess(L.fen); battleContinue(); return { stop: true };
+  }
+  return r;
+}
+// Arcade spells: your spellbook, and the computer's choice before it moves.
+function battlePanel(g) {
+  const B = play.btl, A = B.arc, nm = (sq) => { const pc = g.get(sq); return pc ? `${pc.color === play.me ? 'your' : 'his'} ${BCLASSES[pc.type].name} on ${sq}` : ''; };
+  let h = `<p class="small">${B.mode === 'arcade' ? 'Arcade battle.' : 'Battle chess.'} ${Object.keys(B.hp).length ? 'Wounded: ' + Object.entries(B.hp).map(([sq, f]) => nm(sq) && `${nm(sq)} ${(f * 100).toFixed(2)}%`).filter(Boolean).join(', ') + '.' : 'No wounded pieces.'}</p>`;
+  if (A) {
+    const bits = [];
+    if (A.cfg.power) bits.push(`Power squares ${POWER.join(' and ')} (cyan circles).`);
+    if (A.cfg.traps) bits.push(`Your hidden traps: ${A.traps[play.me].join(', ') || 'all used'} (red spikes, only you see them). His: ${A.traps[play.me === 'w' ? 'b' : 'w'].length} left, hidden.`);
+    const sh = Object.keys(A.shield).map(nm).filter(Boolean), ch = Object.keys(A.chains).map(nm).filter(Boolean);
+    if (sh.length) bits.push('Shielded (cyan frame): ' + sh.join(', ') + '.'); if (ch.length) bits.push('In chains (red square): ' + ch.join(', ') + '.');
+    h += `<p class="small">${bits.join(' ')}</p>`;
+    if (A.cfg.spells) {
+      const can = !play.over && !play.thinking && g.turn() === play.me && canCast(Chess, A, g.fen(), play.me);
+      h += `<div class="spellbook">${Object.entries(SPELLS).map(([k, S]) => `<button class="pt-chip" data-spell="${k}" aria-pressed="${play.cast === k}" ${A.spells[play.me][k] && can ? '' : 'disabled'} title="${esc(S.tip)}">${esc(S.name)}${A.spells[play.me][k] ? '' : ' (used)'}</button>`).join('')}</div>
+        <p class="small">${play.cast ? `${esc(SPELLS[play.cast].name)}: ${esc(SPELLS[play.cast].tip)} ${SPELLS[play.cast].target === 'none' ? '' : 'Tap the target piece on the board. Tap the spell again to cancel.'}` : 'Spells: each one once per game, instead of a move, while you still have a bishop and are not in check.'}</p>`;
+    }
+  }
+  if (B.log.length) h += `<ul class="cnotes">${B.log.slice(-4).map((t) => `<li>${icon('target')}<span>${esc(t)}</span></li>`).join('')}</ul>`;
+  return h;
+}
+function doCast(spell, sq) {
+  const B = play.btl, g = play.game, r = castSpell(Chess, B.arc, g.fen(), play.me, spell, sq, B.hp);
+  if (!r.ok) { toast(r.why, 'warn'); return; }
+  play.cast = null; B.arc = r.st; B.hp = r.hp; battleNote(r.note, true); sound.play('heal');
+  play.game = new Chess(r.fen); battleContinue();
+}
+async function computerSpell(g) {
+  const B = play.btl; if (!B || !B.arc) return false;
+  const side = g.turn(), pick = aiSpell(Chess, B.arc, g.fen(), side, B.hp); if (!pick) return false;
+  const r = castSpell(Chess, B.arc, g.fen(), side, pick[0], pick[1], B.hp); if (!r.ok) return false;
+  await new Promise((res) => setTimeout(res, 600)); if (play.game !== g) return true;
+  B.arc = r.st; B.hp = r.hp; battleNote('His spell. ' + r.note, false); sound.play('heal');
+  play.thinking = false; play.game = new Chess(r.fen); battleContinue(); return true;
 }
 async function engineMove() {
   const g = play.game; if (play.over || g.turn() === play.me) return;
   play.thinking = true; drawPlay(); status(opp.kind !== 'engine' ? 'Your opponent is thinking.' : 'Engine is thinking.');
   const fenB = g.fen(); let u;
+  if (play.btlOn && play.btl.arc && await computerSpell(g)) return;
   if (play.book && !play.bookOut) {
     const hist = g.history(), mine = hist[hist.length - 1], exp = hist.length ? bookNext(hist.slice(0, -1)) : [];
     if (mine && exp.length && !exp.includes(mine)) { play.bookOut = true; toast(`You left your playbook. Here it plays ${exp.join(' or ')}.`, 'warn'); }
@@ -285,6 +338,11 @@ async function engineMove() {
   }
   if (!u) { if (opp.kind !== 'engine') u = await humanMove(g); else u = (await engine.analyse(fenB, { skill: play.level - 1, movetime: 250 + play.level * 40 })).bestmove; }
   if (!u || play.game !== g || play.over) { play.thinking = false; return; }
+  if (play.btlOn && play.btl.arc && !moveAllowed(Chess, play.btl, fenB, u.slice(0, 2), u.slice(2, 4))) {
+    const ok = allowedMoves(Chess, play.btl, fenB), V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+    const best = ok.filter((m) => m.captured).sort((a, b) => V[b.captured] - V[a.captured])[0] || ok[Math.floor(Math.random() * ok.length)];
+    if (best) u = best.from + best.to + (best.promotion || '');
+  }
   if (play.btlOn) { const r = await applyBattle(g, u.slice(0, 2), u.slice(2, 4), u[4]); play.thinking = false; if (!r || r.stop) return; }
   else g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   play.thinking = false; resetCoachTurn(); cst.verdict = null; cst.last = null;
@@ -319,9 +377,10 @@ async function checkThenReply(fenB, m) {   // blunder check: hold your move unti
 }
 function playTap(s) {
   const g = play.game; if (play.over || play.thinking || cst.verdict && cst.verdict.level === 'danger' || g.turn() !== play.me) return;
+  if (play.cast) { doCast(play.cast, s); return; }
   if (play.pick && s !== play.pick) {
     const fenB = g.fen();
-    if (play.btlOn) { const from = play.pick; play.pick = null; if (!new Chess(fenB).move({ from, to: s, promotion: 'q' })) { play.pick = ownPiece(g.fen(), s) ? s : null; drawPlay(); return; } play.thinking = true; applyBattle(g, from, s, 'q').then((r) => { play.thinking = false; if (!r || r.stop) return; cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) engineMove(); }); return; }
+    if (play.btlOn) { const from = play.pick; play.pick = null; if (new Chess(fenB).move({ from, to: s, promotion: 'q' }) && !moveAllowed(Chess, play.btl, fenB, from, s)) { toast(play.btl.arc.shield[s] ? 'That piece is shielded by a spell.' : 'That piece is in chains and cannot move.', 'warn'); drawPlay(); return; } if (!new Chess(fenB).move({ from, to: s, promotion: 'q' })) { play.pick = ownPiece(g.fen(), s) ? s : null; drawPlay(); return; } play.thinking = true; applyBattle(g, from, s, 'q').then((r) => { play.thinking = false; if (!r || r.stop) return; cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) engineMove(); }); return; }
     const m = g.move({ from: play.pick, to: s, promotion: 'q' });
     play.pick = null;
     if (m) { cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) checkThenReply(fenB, m); else if (play.showEval) evalNow(); return; }
@@ -331,7 +390,7 @@ function playTap(s) {
 $('#s-play').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.great) { opp.great = t.dataset.great; saveOpp(); drawPlay(); return; }
-  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); endRanked(); play.book = null; play.btlOn = battle.mode !== 'off'; play.btl = { hp: {}, log: [] }; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
+  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); endRanked(); play.book = null; play.cast = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.btl = newBattleState(play.me); play.btlOn = play.btl.on; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
     status((line ? `Started from: ${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
   if (t.id === 'undo' && play.ranked && !play.over) { toast('Ranked game: no take-backs.', 'warn'); return; }
   if (t.id === 'undo' && play.btlOn && !play.over) { toast('Battle game: fights cannot be taken back.', 'warn'); return; }
@@ -342,6 +401,8 @@ $('#s-play').addEventListener('click', async (e) => {
   if (t.id === 'resign' && !play.over && play.game.history().length) { gameXp(0); play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
   if (t.id === 'showeval') { play.showEval = !play.showEval; drawPlay(); if (play.showEval) evalNow(); }
   if (t.id === 'toreview') openReview(pgnOf(play.game), play.me);
+  if (t.dataset.bx) { battle.extras[t.dataset.bx] = !battle.extras[t.dataset.bx]; saveBattle(); if (play.over || !play.game.history().length) { play.btl = newBattleState(play.me); play.btlOn = play.btl.on; } drawPlay(); return; }
+  if (t.dataset.spell) { const k = t.dataset.spell; if (play.cast === k) play.cast = null; else if (SPELLS[k].target === 'none') { doCast(k, null); return; } else play.cast = k; play.pick = null; drawPlay(); return; }
   if (t.dataset.ct && play.ranked && !play.over) { toast('Ranked game: the coach stays off until the game ends.', 'warn'); return; }
   if (t.dataset.ct) { coach[t.dataset.ct] = !coach[t.dataset.ct]; saveCoach(); if (t.dataset.ct === 'on' && !coach.on) { cst.verdict = null; } drawPlay(); return; }
   if (t.dataset.c === 'cands' || t.dataset.c === 'hint') {
@@ -360,7 +421,9 @@ $('#s-play').addEventListener('change', (e) => {
   if (e.target.id === 'startfrom') { opp.start = e.target.value; saveOpp(); }
   if (e.target.id === 'persona') { opp.persona = e.target.value; saveOpp(); drawPlay(); }
   if (e.target.id === 'gelo') { opp.gelo = +e.target.value; saveOpp(); }
-  if (e.target.id === 'bmode') { battle.mode = e.target.value; saveBattle(); if (play.over || !play.game.history().length) play.btlOn = battle.mode !== 'off'; drawPlay(); return; }
+  if (e.target.id === 'bmode') { battle.mode = e.target.value; saveBattle(); if (play.over || !play.game.history().length) { play.btl = newBattleState(play.me); play.btlOn = play.btl.on; } drawPlay(); return; }
+  if (e.target.id === 'bresolve') { battle.resolve = e.target.value; saveBattle(); drawPlay(); return; }
+  if (e.target.id === 'bteam') { battle.team = e.target.value; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } return; }
   if (e.target.id === 'bgfx') { battle.gfx = e.target.value; saveBattle(); return; }
   if (e.target.id === 'oppkind') { opp.kind = e.target.value; saveOpp(); if (opp.kind === 'human') suggestElo(); drawPlay(); }
 });

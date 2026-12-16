@@ -27,7 +27,7 @@ export async function runDuel(opts) {
   const full = gfx === 'full';
   const el = document.createElement('div'); el.id = 'battle'; el.className = 'battle' + (full ? ' full' : '');
   const youIdx = you === 'att' ? 0 : you === 'def' ? 1 : -1;
-  const nm = (f) => `${f.color === 'w' ? 'White' : 'Black'} ${CLASSES[f.type].name}`;
+  const nm = (f) => `${f.color === 'w' ? 'White' : 'Black'} ${f.shiftFrom ? 'Knight as ' : ''}${CLASSES[f.type].name}`;
   el.innerHTML = `<div class="bt-hud"><div class="bt-side l"><span class="bt-name">${nm(duel.att)}${youIdx === 0 ? ' (you)' : ''}</span><div class="bt-bar"><i id="bt-hp0"></i></div><span class="bt-num" id="bt-n0"></span></div>
     <div class="bt-time" id="bt-time">${TIME}</div>
     <div class="bt-side r"><span class="bt-name">${nm(duel.def)}${youIdx === 1 ? ' (you)' : ''}</span><div class="bt-bar"><i id="bt-hp1"></i></div><span class="bt-num" id="bt-n1"></span></div></div>
@@ -35,7 +35,7 @@ export async function runDuel(opts) {
     <div class="bt-banner" id="bt-banner"></div>
     <div class="bt-pad" ${youIdx < 0 ? 'hidden' : ''}><div class="bt-move"><button data-b="left" aria-label="Move left">&#9664;</button><button data-b="right" aria-label="Move right">&#9654;</button></div>
       <div class="bt-acts"><button data-b="block">Block</button><button data-b="dodge">Dodge</button><button data-b="special" id="bt-sp">${SPECIAL_NAME[CLASSES[youIdx === 1 ? duel.def.type : duel.att.type].special.kind]}</button><button data-b="attack" class="big">Attack</button></div></div>
-    <p class="bt-keys">Keys: A and D or arrows move, J or Space attack, K block (hold), L dodge, I special.</p>`;
+    <p class="bt-turn">Turn your phone sideways for a bigger fight.</p><p class="bt-keys">Keys: A and D or arrows move, J or Space attack, K block (hold), L dodge, I special.</p>`;
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s);
 
@@ -74,12 +74,12 @@ export async function runDuel(opts) {
 
   // ----- fighters -----
   $('#bt-banner').textContent = 'Loading the fighters';
-  const [animG, g0, g1] = await Promise.all([load('anims'), load(duel.att.color + '_' + FILE[duel.att.type]), load(duel.def.color + '_' + FILE[duel.def.type])]);
+  const [animG, g0, g1] = await Promise.all([load('anims'), load((duel.att.pack || duel.att.color) + '_' + FILE[duel.att.type]), load((duel.def.pack || duel.def.color) + '_' + FILE[duel.def.type])]);
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
   const F = [g0, g1].map((g, i) => {
     const f = i === 0 ? duel.att : duel.def;
     const root = g.scene.clone ? g.scene : g.scene; const obj = new THREE.Group(); obj.add(root);
-    const big = f.type === 'r' && f.color === 'b' ? 1.18 : f.type === 'k' ? 1.1 : f.type === 'p' ? 0.94 : 1;
+    const big = f.type === 'r' && (f.pack || f.color) === 'b' ? 1.18 : f.type === 'k' ? 1.1 : f.type === 'p' ? 0.94 : 1;
     obj.scale.setScalar(big);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; if (f.type === 'k' && o.material) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(f.color === 'w' ? 0x3a2a00 : 0x200a3a); } } });
     scene.add(obj);
@@ -160,11 +160,13 @@ export async function runDuel(opts) {
   const ro = new ResizeObserver(fit); ro.observe(el); fit();
   function placeCam(dt) {
     const a = S.f[0].x, b = S.f[1].x, mid = (a + b) / 2, spread = Math.abs(a - b);
-    const portrait = cam.aspect < 1, need = (spread + 3.2) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
-    const dist = Math.max(portrait ? 10 : 8.5, need);
-    cam.position.lerp(new THREE.Vector3(mid * 0.85, 1.9 + dist * 0.14, dist), Math.min(1, dt * 4)); cam.lookAt(mid * 0.85, portrait ? 1.4 : 0.95, 0);
+    const portrait = cam.aspect < 1, fov = portrait ? 58 : 38;
+    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const half = spread / 2 + (portrait ? 1.3 : 1.8), need = half / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cam.aspect);
+    const dist = Math.min(portrait ? 16 : 22, Math.max(portrait ? 7 : 8.5, need));
+    cam.position.lerp(new THREE.Vector3(mid, 1.7 + dist * 0.12, dist), Math.min(1, dt * 4)); cam.lookAt(mid, portrait ? 1.25 : 0.95, 0);
+    if (scene.fog) { scene.fog.near = dist + 4; scene.fog.far = dist + 24; }
   }
-
   // ----- the fight -----
   const banner = (t, cls = '') => { const b = $('#bt-banner'); b.textContent = t; b.className = 'bt-banner ' + cls; };
   const bon = (f) => (f.bonuses.length ? f.bonuses.join(', ') : 'no bonus');

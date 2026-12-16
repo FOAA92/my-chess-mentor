@@ -147,6 +147,9 @@ export class Board3D {
       hint: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-warn', '#ffc224')).multiplyScalar(1.4), map: outline(true) }),
       check: new THREE.MeshBasicMaterial({ ...base, map: radial([[0, 'rgba(255,46,85,1)'], [0.45, 'rgba(255,46,85,0.55)'], [1, 'rgba(255,46,85,0)']]), color: new THREE.Color(1.6, 1.6, 1.6) }),
       wrong: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-bad', '#ff2e55')), opacity: 0.45 }),
+      power: new THREE.MeshBasicMaterial({ ...base, map: radial([[0, 'rgba(0,240,255,0.9)'], [0.5, 'rgba(0,240,255,0.35)'], [1, 'rgba(0,240,255,0)']]), color: new THREE.Color(1.3, 1.3, 1.3) }),
+      trap: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-bad', '#ff2e55')).multiplyScalar(1.3), map: outline(true) }),
+      shield: new THREE.MeshBasicMaterial({ ...base, color: info.clone().multiplyScalar(1.5), map: outline(false) }),
       dot: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-accent-hi', '#b266ff')).multiplyScalar(1.3), opacity: 0.9 }),
       arrow: new THREE.MeshBasicMaterial({ ...base, color: info.clone().multiplyScalar(1.25), opacity: 0.82, depthTest: false }),
     };
@@ -244,6 +247,7 @@ export class Board3D {
     if (o.check) plane(o.check, this.om.check, 0.006, 1.25);
     (o.wrong || []).forEach((s) => plane(s, this.om.wrong, 0.007, 0.9));
     (o.hl || []).forEach((s) => plane(s, this.om.hint, 0.008, 0.94));
+    (o.marks || []).forEach((m) => { if (this.om[m.kind]) plane(m.sq, this.om[m.kind], 0.0075, m.kind === 'power' ? 1.1 : 0.9); });
     if (o.pick) plane(o.pick, this.om.pick, 0.009, 0.96);
     (o.dots || []).forEach((s) => { const m = new THREE.Mesh(this.map[s] ? this.ringG : this.dotG, this.om.dot); m.position.copy(sqPos(s)); m.position.y = 0.012; m.renderOrder = 3; ov.add(m); });
     (o.arrows || []).forEach((u) => { if (u && u.length >= 4) ov.add(this.arrow(u)); });

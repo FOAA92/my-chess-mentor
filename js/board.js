@@ -28,6 +28,10 @@ export class Board {
     }
     (o.wrong || []).forEach((s) => { const [x, y] = this.xy(s); h += `<rect class="wrong" x="${x}" y="${y}" width="40" height="40"/>`; });
     (o.hl || []).forEach((s) => { const [x, y] = this.xy(s); h += `<rect class="hint" x="${x + 2}" y="${y + 2}" width="36" height="36" rx="3"/>`; });
+    (o.marks || []).forEach((m) => { const [x, y] = this.xy(m.sq);
+      if (m.kind === 'power') h += `<circle class="mk-power" cx="${x + 20}" cy="${y + 20}" r="15"/>`;
+      else if (m.kind === 'trap') h += `<g class="mk-trap"><path d="M${x + 4} ${y + 36} l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7 l4 -7 l4 7"/></g>`;
+      else if (m.kind === 'shield') h += `<rect class="mk-shield" x="${x + 3}" y="${y + 3}" width="34" height="34" rx="8"/>`; });
     if (o.pick) { const [x, y] = this.xy(o.pick); h += `<rect class="pick" x="${x + 1.5}" y="${y + 1.5}" width="37" height="37" rx="3"/>`; }
     for (let i = 0; i < 8; i++) {
       const fl = o.flip ? F[7 - i] : F[i], rk = o.flip ? i + 1 : 8 - i;

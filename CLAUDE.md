@@ -93,6 +93,17 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   games with Elo K 40 then 20 in mcm.ranked.v1, no coach and no take-backs while ranked; round-robin tournaments between
   computer players in mcm.tourney.v1, paused when leaving the page). Classic games library (data/classics.json from
   tools/build_classics.py, My games > Classic games, opens in Review).
+- Classic games v2 (2026-12-16): data/classics.json is { groups, games }: 100 games in 10 groups (top 10, eras, title matches,
+  humans and machines with Deep Blue 1996/1997, Deep Fritz, Deep Junior, Hydra, AlphaZero, modern, masterclass, prodigies),
+  built by tools/build_classics.py from PGN Mentor player files plus the public Lichess AlphaZero study. Group chips in My games.
+- Battle mode (2026-12-16): Play > Battle mode = Off, Fight every capture, Quick resolve (mcm.battle.v1). Normal chess on the
+  board; a capture becomes a side-view duel: win and the capture happens, lose and the attacker is removed and the turn passes
+  (king left in check, or a king losing a fight = that side loses). Attacker +10% health, own square colour +10%, damage carries
+  over (play.btl.hp). js/battle_rules.js (classes, health, FEN after a lost attack), js/battle_sim.js (60 Hz duel, AI, autoDuel),
+  js/battle_view.js (three.js arena; graphics 'phone' or 'full', Automatic picks by device), js/battle.js (Play glue).
+  Fighters: KayKit Adventurers (white) and Skeletons (black), CC0, built by tools/build_battle_assets.mjs into assets/battle
+  (one shared anims.glb, meshopt). Tests: node tools/test_battle.mjs (rules plus balance table). Battle games are not saved
+  to My games and take-backs are off. Research: FLOW Operations/Live/Claude/Intel/Battle-Chess/Dossier.md.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

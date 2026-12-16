@@ -46,6 +46,14 @@ export const sound = {
     else if (kind === 'castle') { knock(pack, t, 0.9); knock(pack, t + 0.11, 0.9); }
     else if (kind === 'check') { knock(pack, t); const f = pack === 'synth' ? 660 : pack === 'glass' ? 1320 : 990; tone(t + 0.06, f, 0.35, 0.18, 'triangle'); tone(t + 0.16, f * 1.335, 0.45, 0.16, 'triangle'); }
     else if (kind === 'end') { [523.25, 659.25, 783.99].forEach((f, i) => tone(t + i * 0.09, f, 0.9, 0.12, 'triangle')); }
+    // Battle mode
+    else if (kind === 'swing') noise(t, 1400 + Math.random() * 600, 0.9, 0.16, 0.22);
+    else if (kind === 'hit') { noise(t, 260, 0.8, 0.12, 0.6); tone(t, 110, 0.12, 0.35, 'sine', 0.5); }
+    else if (kind === 'block') { noise(t, 3800, 4, 0.09, 0.35); tone(t, 1760, 0.18, 0.08, 'triangle'); tone(t, 2350, 0.14, 0.05, 'triangle'); }
+    else if (kind === 'shoot') tone(t, 900, 0.22, 0.12, 'sawtooth', 0.25);
+    else if (kind === 'heal') [523.25, 783.99, 1046.5].forEach((f, i) => tone(t + i * 0.07, f, 0.5, 0.08, 'sine'));
+    else if (kind === 'ko') { tone(t, 220, 0.7, 0.3, 'sawtooth', 0.3); noise(t, 180, 0.6, 0.4, 0.5); }
+    else if (kind === 'fight') { tone(t, 392, 0.18, 0.14, 'square'); tone(t + 0.12, 587.33, 0.35, 0.14, 'square'); }
     else if (kind === 'promote') { knock(pack, t); [784, 1046.5].forEach((f, i) => tone(t + 0.05 + i * 0.08, f, 0.4, 0.14, 'triangle')); }
   },
 };

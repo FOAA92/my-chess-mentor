@@ -38,3 +38,9 @@ allow redistribution in a public repo.
 | Classic games in the Academy | Morphy vs Duke of Brunswick and Count Isouard (Paris 1858), Anderssen vs Kieseritzky (London 1851), Byrne vs Fischer (New York 1956) | Historical game scores | Moves: facts (the 1851 and 1858 games are also public domain). Notes: original work, GPL-3.0 with the app |
 | Classic games library | data/classics.json (19 famous games) | Built by tools/build_classics.py from the PGN Mentor player collections; the 1851 and 1852 games typed in from the historical record | Moves: facts (19th-century games are public domain). Titles and notes: original work, GPL-3.0 with the app |
 | Playbook templates | data/playbook_templates.json | Written for the app; lines are the masters' most played moves from data/openings_builtin.json | Original work, GPL-3.0 with the app |
+
+## Battle mode fighters (assets/battle)
+- KayKit Character Pack: Adventurers 1.0 and Skeletons 1.0 by Kay Lousberg (kaylousberg.com), CC0 1.0. Source: github.com/KayKit-Game-Assets. Trimmed to the props each fighter uses, animations shared in anims.glb, compressed with meshopt (tools/build_battle_assets.mjs).
+
+## Classic games
+- Game scores from PGN Mentor player collections (pgnmentor.com) and the public Lichess study qRjZ04pa (AlphaZero against Stockfish, 2017). Game scores are facts; titles and notes are our own words.

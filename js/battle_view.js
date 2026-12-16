@@ -1,0 +1,217 @@
+// Battle mode arena: a side-view 3D duel drawn with three.js over the whole screen.
+// Two graphics levels: 'phone' (no shadows, no post effects, lighter resolution) and 'full' (shadows, scene backdrop,
+// bloom). The rules live in battle_rules.js and the fight itself in battle_sim.js; this file only draws and reads input.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { CLASSES, isLight } from './battle_rules.js';
+import { createDuel, step, aiInput, DT, ARENA, TIME } from './battle_sim.js';
+import { sound } from './sound.js';
+
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const cache = {};
+const load = (f) => (cache[f] ||= loader.loadAsync('assets/battle/' + f + '.glb'));
+const ATTACK = { p: 'Dualwield_Melee_Attack_Stab', n: '1H_Melee_Attack_Slice_Diagonal', b: '1H_Melee_Attack_Stab', r: '2H_Melee_Attack_Chop', q: '1H_Melee_Attack_Stab', k: '2H_Melee_Attack_Chop' };
+const ATTACK2 = { p: '1H_Melee_Attack_Stab', n: '1H_Melee_Attack_Chop', b: '1H_Melee_Attack_Chop', r: '2H_Melee_Attack_Chop', q: '1H_Melee_Attack_Slice_Diagonal', k: '1H_Melee_Attack_Slice_Diagonal' };
+const SPECIAL = { lunge: '1H_Melee_Attack_Jump_Chop', bash: '1H_Melee_Attack_Chop', bolt: 'Spellcast_Shoot', spin: '2H_Melee_Attack_Spin', shot: '1H_Ranged_Shoot', rally: 'Spellcast_Summon' };
+const SPECIAL_T = { lunge: 0.5, bash: 0.45, bolt: 0.5, spin: 0.7, shot: 0.42, rally: 0.8 };
+const FILE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
+const SPECIAL_NAME = { lunge: 'Lunge', bash: 'Shield bash', bolt: 'Magic bolt', spin: 'Spin', shot: 'Crossbow', rally: 'Rally' };
+const ONCE = new Set(['attack', 'special', 'hit', 'stun', 'blockhit', 'dodge', 'dead', 'win']);
+export const preloadBattle = () => load('anims');
+
+// opts: { duel (from setupDuel), you: 'att' | 'def' | null, skill (computer 0 to 1), gfx: 'phone' | 'full', names: { att, def } }
+// Resolves to { winner: 'att' | 'def', left: winner health as a fraction of full health }.
+export async function runDuel(opts) {
+  const { duel, you, skill = 0.5, gfx = 'phone' } = opts;
+  const full = gfx === 'full';
+  const el = document.createElement('div'); el.id = 'battle'; el.className = 'battle' + (full ? ' full' : '');
+  const youIdx = you === 'att' ? 0 : you === 'def' ? 1 : -1;
+  const nm = (f) => `${f.color === 'w' ? 'White' : 'Black'} ${CLASSES[f.type].name}`;
+  el.innerHTML = `<div class="bt-hud"><div class="bt-side l"><span class="bt-name">${nm(duel.att)}${youIdx === 0 ? ' (you)' : ''}</span><div class="bt-bar"><i id="bt-hp0"></i></div><span class="bt-num" id="bt-n0"></span></div>
+    <div class="bt-time" id="bt-time">${TIME}</div>
+    <div class="bt-side r"><span class="bt-name">${nm(duel.def)}${youIdx === 1 ? ' (you)' : ''}</span><div class="bt-bar"><i id="bt-hp1"></i></div><span class="bt-num" id="bt-n1"></span></div></div>
+    <div class="bt-top"><button class="p-btn ghost" id="bt-auto">${youIdx >= 0 ? 'Computer fights for me' : 'Watching'}</button><button class="p-btn ghost" id="bt-skip">Skip to the result</button></div>
+    <div class="bt-banner" id="bt-banner"></div>
+    <div class="bt-pad" ${youIdx < 0 ? 'hidden' : ''}><div class="bt-move"><button data-b="left" aria-label="Move left">&#9664;</button><button data-b="right" aria-label="Move right">&#9654;</button></div>
+      <div class="bt-acts"><button data-b="block">Block</button><button data-b="dodge">Dodge</button><button data-b="special" id="bt-sp">${SPECIAL_NAME[CLASSES[youIdx === 1 ? duel.def.type : duel.att.type].special.kind]}</button><button data-b="attack" class="big">Attack</button></div></div>
+    <p class="bt-keys">Keys: A and D or arrows move, J or Space attack, K block (hold), L dodge, I special.</p>`;
+  document.body.appendChild(el);
+  const $ = (s) => el.querySelector(s);
+
+  // ----- three.js scene -----
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: full, powerPreference: full ? 'high-performance' : 'default' }); }
+  catch (e) { el.remove(); throw e; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, full ? 2 : 1.5));
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = full ? 0.8 : 1.0;
+  if (full) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  el.prepend(renderer.domElement); renderer.domElement.className = 'bt-canvas';
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07070c); scene.fog = new THREE.Fog(0x07070c, 14, 30);
+  const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x231a2e, full ? 0.7 : 1.4));
+  const sun = new THREE.DirectionalLight(0xffffff, full ? 2.2 : 1.8); sun.position.set(-4, 9, 6); scene.add(sun);
+  const rim = new THREE.DirectionalLight(0x8a6cff, 1.2); rim.position.set(5, 4, -6); scene.add(rim);
+  if (full) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -2 }); }
+  // Floor: the square they fight on, as a big tile, inside a ring of board squares
+  const light = isLight(duel.square);
+  const tile = new THREE.Mesh(new THREE.BoxGeometry(ARENA * 2 + 2.4, 0.3, 5.5), new THREE.MeshStandardMaterial({ color: light ? 0xb3a892 : 0x3a2f2a, roughness: 0.7, metalness: 0.0 }));
+  tile.position.y = -0.15; tile.receiveShadow = true; scene.add(tile);
+  const ring = new THREE.Group();
+  for (let i = -6; i <= 6; i++) for (const z of [-4.2, 4.2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.25, 2.6), new THREE.MeshStandardMaterial({ color: (i + (z > 0 ? 1 : 0)) % 2 ? 0xb3a892 : 0x3a2f2a, roughness: 0.6 })); m.position.set(i * 2, -0.2, z); m.receiveShadow = true; ring.add(m); }
+  scene.add(ring);
+  const glow = new THREE.Mesh(new THREE.RingGeometry(ARENA + 1.1, ARENA + 1.25, 64), new THREE.MeshBasicMaterial({ color: 0x9b6bff, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+  glow.rotation.x = -Math.PI / 2; glow.scale.set(1, 0.42, 1); glow.position.y = 0.01; scene.add(glow);
+  let composer = null;
+  if (full) {
+    try {
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { HDRLoader }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('three/addons/loaders/HDRLoader.js')]);
+      const hdr = await new HDRLoader().loadAsync('assets/scenes/castle_light.hdr'); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.3;
+      const back = await new THREE.TextureLoader().loadAsync('assets/scenes/castle_back.jpg'); back.colorSpace = THREE.SRGBColorSpace; back.mapping = THREE.EquirectangularReflectionMapping; scene.background = back; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.55; scene.fog = null;
+      composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.4, 0.92)); composer.addPass(new OutputPass());
+    } catch (e) { composer = null; }
+  }
+
+  // ----- fighters -----
+  $('#bt-banner').textContent = 'Loading the fighters';
+  const [animG, g0, g1] = await Promise.all([load('anims'), load(duel.att.color + '_' + FILE[duel.att.type]), load(duel.def.color + '_' + FILE[duel.def.type])]);
+  const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
+  const F = [g0, g1].map((g, i) => {
+    const f = i === 0 ? duel.att : duel.def;
+    const root = g.scene.clone ? g.scene : g.scene; const obj = new THREE.Group(); obj.add(root);
+    const big = f.type === 'r' && f.color === 'b' ? 1.18 : f.type === 'k' ? 1.1 : f.type === 'p' ? 0.94 : 1;
+    obj.scale.setScalar(big);
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; if (f.type === 'k' && o.material) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(f.color === 'w' ? 0x3a2a00 : 0x200a3a); } } });
+    scene.add(obj);
+    const mixer = new THREE.AnimationMixer(root), acts = {};
+    const get = (n) => { if (!acts[n] && clips[n]) acts[n] = mixer.clipAction(clips[n]); return acts[n]; };
+    return { obj, root, mixer, get, cur: null, curKey: '', type: f.type };
+  });
+  scene.add(new THREE.Object3D());
+  const shotMeshes = [];
+  const sparks = [];
+  const sparkGeo = new THREE.SphereGeometry(0.05, 6, 4);
+  function burst(x, y, color, n = 10) {
+    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color, transparent: true })); m.position.set(x, y, 0.2); const v = new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 4, (Math.random() - 0.5) * 2); scene.add(m); sparks.push({ m, v, life: 0.45 }); }
+  }
+
+  // ----- state and input -----
+  const S = createDuel(duel.att, duel.def, (Math.random() * 1e9) | 0);
+  const brains = [{ skill }, { skill }];
+  let auto = youIdx < 0, skip = false;
+  const keys = new Set(), edge = new Set();
+  const onKey = (e, down) => {
+    const k = e.key.toLowerCase(); const map = { a: 'left', arrowleft: 'left', d: 'right', arrowright: 'right', j: 'attack', ' ': 'attack', k: 'block', l: 'dodge', shift: 'dodge', i: 'special' };
+    const b = map[k]; if (!b) return; e.preventDefault();
+    if (down) { if (!keys.has(b)) edge.add(b); keys.add(b); } else keys.delete(b);
+  };
+  const kd = (e) => onKey(e, true), ku = (e) => onKey(e, false);
+  addEventListener('keydown', kd); addEventListener('keyup', ku);
+  el.querySelectorAll('[data-b]').forEach((b) => {
+    const n = b.dataset.b;
+    const down = (e) => { e.preventDefault(); if (!keys.has(n)) edge.add(n); keys.add(n); b.classList.add('on'); };
+    const up = (e) => { e.preventDefault(); keys.delete(n); b.classList.remove('on'); };
+    b.addEventListener('pointerdown', down); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up);
+  });
+  $('#bt-auto').onclick = () => { auto = true; $('#bt-auto').textContent = 'Computer is fighting'; $('#bt-auto').disabled = true; el.querySelector('.bt-pad').hidden = true; };
+  $('#bt-skip').onclick = () => { skip = true; };
+  const humanInput = () => {
+    const I = { move: (keys.has('right') ? 1 : 0) - (keys.has('left') ? 1 : 0), block: keys.has('block'), attack: edge.has('attack'), dodge: edge.has('dodge'), special: edge.has('special') };
+    edge.clear(); return I;
+  };
+
+  // ----- animation choice -----
+  function animate(i, dt) {
+    const V = F[i], st = S.f[i], C = st.C;
+    let key = st.act, clip, dur = 0;
+    if (S.over && st.act !== 'dead') key = 'win';
+    if (key === 'idle') clip = (V.type === 'r' || V.type === 'k') ? '2H_Melee_Idle' : 'Idle';
+    else if (key === 'walk') clip = 'Walking_A'; else if (key === 'back') clip = 'Walking_Backwards';
+    else if (key === 'block') clip = 'Blocking'; else if (key === 'blockhit') { clip = 'Block_Hit'; dur = 0.3; }
+    else if (key === 'attack') { clip = st.combo === 2 ? ATTACK2[V.type] : ATTACK[V.type]; dur = C.wind + C.act + C.rec; key += st.combo; }
+    else if (key === 'special') { clip = SPECIAL[C.special.kind]; dur = SPECIAL_T[C.special.kind]; }
+    else if (key === 'hit') { clip = 'Hit_A'; dur = Math.max(0.25, st.stunT); } else if (key === 'stun') { clip = 'Hit_B'; dur = st.stunT; }
+    else if (key === 'dodge') { clip = 'Dodge_Backward'; dur = 0.42; } else if (key === 'dead') clip = 'Death_A'; else if (key === 'win') clip = 'Cheer';
+    const restart = key !== V.curKey || (ONCE.has(st.act) && st.t < dt * 1.5 && V.cur && V.cur.time > 0.05);
+    if (restart) {
+      const a = V.get(clip) || V.get('Idle'); if (!a) return;
+      a.reset(); a.enabled = true;
+      if (ONCE.has(st.act) || key === 'win') { a.setLoop(key === 'win' ? THREE.LoopRepeat : THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = dur ? a.getClip().duration / dur : 1; }
+      else { a.setLoop(THREE.LoopRepeat, Infinity); a.timeScale = key === 'walk' || key === 'back' ? 1.15 : 1; }
+      if (V.cur && V.cur !== a) a.crossFadeFrom(V.cur, key === 'dead' ? 0.12 : 0.08, false);
+      a.play(); V.cur = a; V.curKey = key;
+    }
+    V.obj.position.x = st.x; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    V.root.traverse((o) => { if (o.isMesh && o.material && o.material.emissive && V.type !== 'k') o.material.emissiveIntensity = st.flash > 0 ? 1 : 0; });
+    V.mixer.update(dt);
+  }
+  // red flash on hit needs own materials
+  F.forEach((V) => V.root.traverse((o) => { if (o.isMesh && V.type !== 'k') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xff2a2a); o.material.emissiveIntensity = 0; } }));
+
+  function hud() {
+    S.f.forEach((st, i) => { const p = Math.max(0, st.hp / st.max); $('#bt-hp' + i).style.width = (p * 100).toFixed(2) + '%'; $('#bt-n' + i).textContent = `${st.hp.toFixed(2)} / ${st.max.toFixed(2)}`; });
+    $('#bt-time').textContent = Math.max(0, TIME - S.t).toFixed(0);
+    if (youIdx >= 0) { const st = S.f[youIdx], sp = $('#bt-sp'); sp.disabled = st.cool > 0; sp.style.setProperty('--cd', st.cool > 0 ? (st.cool / st.C.special.cool).toFixed(3) : 0); }
+  }
+  function fit() {
+    const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+    if (composer) composer.setSize(w, h);
+  }
+  const ro = new ResizeObserver(fit); ro.observe(el); fit();
+  function placeCam(dt) {
+    const a = S.f[0].x, b = S.f[1].x, mid = (a + b) / 2, spread = Math.abs(a - b);
+    const portrait = cam.aspect < 1, need = (spread + 3.2) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect);
+    const dist = Math.max(portrait ? 10 : 8.5, need);
+    cam.position.lerp(new THREE.Vector3(mid * 0.85, 1.9 + dist * 0.14, dist), Math.min(1, dt * 4)); cam.lookAt(mid * 0.85, portrait ? 1.4 : 0.95, 0);
+  }
+
+  // ----- the fight -----
+  const banner = (t, cls = '') => { const b = $('#bt-banner'); b.textContent = t; b.className = 'bt-banner ' + cls; };
+  const bon = (f) => (f.bonuses.length ? f.bonuses.join(', ') : 'no bonus');
+  banner(`${nm(duel.att)} attacks on ${duel.square}. Attacker: ${bon(duel.att)}. Defender: ${bon(duel.def)}.`, 'show');
+  hud(); placeCam(1);
+  let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), result = null;
+  return await new Promise((resolve) => {
+    function finish() {
+      ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
+      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); renderer.dispose(); el.remove();
+      const W = S.f[S.winner === 'att' ? 0 : 1];
+      resolve({ winner: S.winner, left: Math.min(1, W.hp / W.C.hp) });
+    }
+    renderer.setAnimationLoop(() => {
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; phaseT += dt;
+      if (phase === 'intro') {
+        if (phaseT > 2.2) { phase = 'count'; phaseT = 0; }
+      } else if (phase === 'count') {
+        const n = 3 - Math.floor(phaseT / 0.5); banner(n > 0 ? String(n) : 'Fight!', 'show big');
+        if (phaseT > 1.9) { phase = 'fight'; banner(''); sound.play('fight'); }
+      } else if (phase === 'fight') {
+        if (skip) { while (!S.over) step(S, [aiInput(S, 0, brains[0]), aiInput(S, 1, brains[1])]); }
+        acc += dt;
+        while (acc >= DT && !S.over) {
+          acc -= DT;
+          const inp = [0, 1].map((i) => (i === youIdx && !auto ? humanInput() : aiInput(S, i, brains[i])));
+          step(S, inp);
+          for (const ev of S.events) {
+            const st = S.f[ev.id];
+            if (ev.k === 'hit') { sound.play('hit'); burst(st.x, 1.1, 0xff4a4a, 12); }
+            else if (ev.k === 'block') { sound.play('block'); burst(st.x + st.dir * 0.4, 1.1, 0xbfd4ff, 8); }
+            else if (ev.k === 'swing' || ev.k === 'dodge') sound.play('swing');
+            else if (ev.k === 'shoot') sound.play('shoot');
+            else if (ev.k === 'heal') { sound.play('heal'); burst(st.x, 1.4, 0x6bffb0, 16); }
+            else if (ev.k === 'ko') sound.play('ko');
+          }
+        }
+        if (S.over) { phase = 'end'; phaseT = 0; const w = S.winner === 'att' ? duel.att : duel.def; banner(`${nm(w)} wins${S.events.some((e) => e.k === 'time') ? ' on time' : ''}`, 'show big'); }
+      } else if (phase === 'end' && phaseT > 2.2) { phase = 'done'; return finish(); }
+      // shots
+      while (shotMeshes.length < S.shots.length) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: 0xb48cff })); scene.add(m); shotMeshes.push(m); }
+      shotMeshes.forEach((m, i) => { const s = S.shots[i]; m.visible = !!s; if (s) { m.position.set(s.x, 1.25, 0); m.material.color.set(s.kind === 'bolt' ? 0xb48cff : 0xffc46b); m.scale.set(s.kind === 'shot' ? 2.2 : 1, s.kind === 'shot' ? 0.4 : 1, s.kind === 'shot' ? 0.4 : 1); } });
+      for (const sp of sparks) { sp.life -= dt; sp.v.y -= 9 * dt; sp.m.position.addScaledVector(sp.v, dt); sp.m.material.opacity = Math.max(0, sp.life / 0.45); }
+      for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) { scene.remove(sparks[i].m); sparks.splice(i, 1); }
+      animate(0, dt); animate(1, dt); hud(); placeCam(dt);
+      glow.material.opacity = 0.25 + 0.12 * Math.sin(now / 400);
+      if (composer) composer.render(); else renderer.render(scene, cam);
+    });
+  });
+}

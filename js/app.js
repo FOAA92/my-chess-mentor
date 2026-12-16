@@ -22,6 +22,8 @@ import { createPlayCoach } from './playcoach.js';
 import { openingName } from './patterns_stats.js';
 import { createPlaybookUI } from './playbook_ui.js';
 import * as PD from './patterns_data.js';
+import { battle, saveBattle, battleMove, skillFor, MODES as BMODES } from './battle.js';
+import { CLASSES as BCLASSES } from './battle_rules.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,7 +57,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, get arena() { return arena; }, playTap: (s) => playTap(s) };   // for browser tests
+window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, get arena() { return arena; }, playTap: (s) => playTap(s), get play() { return play; } };   // for browser tests
 let sec = 'play';
 
 // ---------- player bars: names, captured pieces, material lead; a capture is shown on the board for a moment ----------
@@ -147,11 +149,11 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ================= PLAY =================
-const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '' };
+const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '', btlOn: false, btl: { hp: {}, log: [] } };
 // The game in progress survives a reload (phones reload tabs that use a lot of memory): saved after every move.
 const PLAY_KEY = 'mcm.play_current.v1';
-function savePlay() { try { if (play.over || !play.game.history().length) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), me: play.me, level: play.level, userFlip: play.userFlip })); } catch (e) { /* not saved */ } }
-(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; const g = new Chess(); if (!g.load_pgn(d.pgn)) return; Object.assign(play, { game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, msg: 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
+function savePlay() { try { if (play.over || (!play.game.history().length && !play.btlOn)) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), fen: play.game.fen(), me: play.me, level: play.level, userFlip: play.userFlip, btlOn: !!play.btlOn, btl: play.btl })); } catch (e) { /* not saved */ } }
+(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; let g = new Chess(); if (!g.load_pgn(d.pgn)) { g = new Chess(); if (!d.fen || !g.load(d.fen)) return; } Object.assign(play, { btlOn: !!d.btlOn, btl: d.btl || { hp: {}, log: [] }, game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, msg: 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
 // Opponent settings: Stockfish levels, or the human-like opponent (Maia-3) at a rating. Kept on this device.
 const opp = Object.assign({ kind: 'engine', elo: 1200, variety: true, htime: true, start: 'std', persona: 'steady', great: 'great-capablanca', gelo: 2600 }, (() => { try { return JSON.parse(localStorage.getItem('mcm.opponent_play.v1') || '{}'); } catch (e) { return {}; } })());
 const saveOpp = () => { try { localStorage.setItem('mcm.opponent_play.v1', JSON.stringify(opp)); } catch (e) { /* ignore */ } };
@@ -209,6 +211,8 @@ function drawPlay() {
         : opp.kind === 'great' ? `<label class="field"><span class="p-micro">Their strength</span><select class="sel" id="gelo">${GSTR.map(([v, t]) => `<option value="${v}" ${+opp.gelo === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`
         : opp.kind === 'persona' ? `<label class="field"><span class="p-micro">Personality</span><select class="sel" id="persona">${Personas.all().filter((x) => x.kind !== 'great').map((x) => `<option value="${esc(x.id)}" ${opp.persona === x.id ? 'selected' : ''}>${esc(x.name)} (${x.elo})</option>`).join('')}</select></label>`
         : `<label class="field"><span class="p-micro">Its rating (600 to 2600)</span><input class="sel" id="elo" type="number" min="600" max="2600" step="10" value="${opp.elo}"></label>`}
+      <label class="field"><span class="p-micro">Battle mode</span><select class="sel" id="bmode">${BMODES.map(([v, t]) => `<option value="${v}" ${battle.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${battle.mode === 'fight' ? `<label class="field"><span class="p-micro">Battle graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}
       <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option><optgroup label="Practise against an opening">${Personas.GYM.map(([n], i) => `<option value="gym:${i}" ${opp.start === 'gym:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Your lines in Train">${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select></label>
     </div>
     ${opp.kind === 'great' ? greatsHtml() + `<div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
@@ -217,9 +221,11 @@ function drawPlay() {
     <div class="togrow"><button class="p-toggle" role="switch" id="variety" aria-checked="${opp.variety}" aria-label="Opening variety"></button><span>Vary the opening (its first 6 moves are drawn from what players of that rating play, so games differ)</span></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>
     ${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
+    ${battle.mode !== 'off' ? `<p class="small">Battle mode: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, and a piece fighting on a square of its own colour gets +10%. Damage carries over to the next fight.${play.btlOn ? '' : ' Starts with your next New game.'}</p>` : ''}
     <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn danger" id="resign">Resign</button></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
     <div class="card"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>${play.note ? `<p class="small">${esc(play.note)} vs ${esc(oppName())}</p>` : `<p class="small">vs ${esc(oppName())}</p>`}
+    ${play.btlOn ? `<p class="small">Battle game. ${Object.keys(play.btl.hp).length ? 'Wounded: ' + Object.entries(play.btl.hp).map(([sq, f]) => { const pc = g.get(sq); return pc ? `${pc.color === play.me ? 'your' : 'his'} ${BCLASSES[pc.type].name} on ${sq} ${(f * 100).toFixed(2)}%` : ''; }).filter(Boolean).join(', ') + '.' : 'No wounded pieces.'}</p>${play.btl.log.length ? `<ul class="cnotes">${play.btl.log.slice(-4).map((t) => `<li>${icon('target')}<span>${esc(t)}</span></li>`).join('')}</ul>` : ''}` : ''}
     <div class="pmoves">${Array.from({ length: Math.ceil(h.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(h[2 * i])}</span><span>${esc(h[2 * i + 1] || '')}</span>`).join('')}</div>
     <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 ? 'disabled' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;
   $('#color').value = play.me;
@@ -245,16 +251,28 @@ function endCheck() {
   if (g.in_checkmate()) t = g.turn() === play.me ? `Checkmate. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} wins.` : 'Checkmate. You win.';
   else if (g.in_stalemate()) t = 'Stalemate. Draw.'; else if (g.in_threefold_repetition()) t = 'Draw by repetition.';
   else if (g.insufficient_material()) t = 'Draw: not enough material to mate.'; else if (g.in_draw()) t = 'Draw (50-move rule).';
-  if (t) { gameXp(g.in_checkmate() && g.turn() !== play.me ? 1 : g.in_checkmate() ? 0 : 0.5); play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); keepGame(pgnOf(g), 'play'); }
+  if (t) { gameXp(g.in_checkmate() && g.turn() !== play.me ? 1 : g.in_checkmate() ? 0 : 0.5); play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); if (!play.btlOn) keepGame(pgnOf(g), 'play'); }
   return !!t;
 }
 // Practise a playbook chapter: the computer answers with your book's lines while the game is in them, then plays normally.
 function bookNext(hist) { return [...new Set((play.book || []).filter((m) => m.length > hist.length && m.slice(0, hist.length).join(' ') === hist.join(' ')).map((m) => m[hist.length]))]; }
 function practiceBook(lines, color, name) {
-  show('play'); play.game = new Chess(); play.me = color; play.over = false; play.result = null; play.pick = null; play.userFlip = false;
+  show('play'); play.btlOn = battle.mode !== 'off'; play.btl = { hp: {}, log: [] }; play.game = new Chess(); play.me = color; play.over = false; play.result = null; play.pick = null; play.userFlip = false;
   resetCoachTurn(); cst.last = null; cst.verdict = null; play.book = lines; play.bookOut = false; play.bookName = name;
   play.note = `Practising your playbook: ${name}. The computer answers with your book lines while you stay in them.`; engine.newGame(); drawPlay();
   status(color === 'w' ? 'Your move.' : 'The computer starts.'); if (color === 'b') engineMove();
+}
+// Battle mode: play a move through battle.js. Returns { stop: true } when the game object was replaced or ended.
+async function applyBattle(g, from, to, promo) {
+  const r = await battleMove(Chess, g, from, to, promo, play.me, skillFor(opp, play.level, oppPersona()), play.btl.hp);
+  if (!r || play.game !== g) return { stop: true };
+  play.btl.hp = r.hp; if (r.note) { play.btl.log.push(r.note); toast(r.note, r.kind === 'won' ? (r.move.color === play.me ? 'check' : 'warn') : r.move.color === play.me ? 'warn' : 'check'); }
+  if (r.kind === 'won' || r.kind === 'normal') { sound.play(r.move.captured ? 'capture' : 'move'); return r; }
+  if (r.kind === 'kingfell') { const youLose = r.move.color === play.me; play.over = true; gameXp(youLose ? 0 : 1); sound.play('end'); status(youLose ? 'Your king fell in battle. You lose.' : 'His king fell in battle. You win.', youLose ? '' : 'ok'); drawPlay(); return { stop: true }; }
+  play.game = new Chess(r.fen); drawPlay();
+  const over = endCheck();
+  if (!over) { if (play.game.turn() === play.me) status('Your move.' + (play.game.in_check() ? ' You are in check.' : '')); else engineMove(); }
+  drawPlay(); return { stop: true };
 }
 async function engineMove() {
   const g = play.game; if (play.over || g.turn() === play.me) return;
@@ -267,7 +285,8 @@ async function engineMove() {
   }
   if (!u) { if (opp.kind !== 'engine') u = await humanMove(g); else u = (await engine.analyse(fenB, { skill: play.level - 1, movetime: 250 + play.level * 40 })).bestmove; }
   if (!u || play.game !== g || play.over) { play.thinking = false; return; }
-  g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  if (play.btlOn) { const r = await applyBattle(g, u.slice(0, 2), u.slice(2, 4), u[4]); play.thinking = false; if (!r || r.stop) return; }
+  else g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   play.thinking = false; resetCoachTurn(); cst.verdict = null; cst.last = null;
   const over = endCheck(); if (!over) status('Your move.' + (g.in_check() ? ' You are in check.' : ''));
   drawPlay(); if (play.showEval) evalNow();
@@ -301,7 +320,9 @@ async function checkThenReply(fenB, m) {   // blunder check: hold your move unti
 function playTap(s) {
   const g = play.game; if (play.over || play.thinking || cst.verdict && cst.verdict.level === 'danger' || g.turn() !== play.me) return;
   if (play.pick && s !== play.pick) {
-    const fenB = g.fen(), m = g.move({ from: play.pick, to: s, promotion: 'q' });
+    const fenB = g.fen();
+    if (play.btlOn) { const from = play.pick; play.pick = null; if (!new Chess(fenB).move({ from, to: s, promotion: 'q' })) { play.pick = ownPiece(g.fen(), s) ? s : null; drawPlay(); return; } play.thinking = true; applyBattle(g, from, s, 'q').then((r) => { play.thinking = false; if (!r || r.stop) return; cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) engineMove(); }); return; }
+    const m = g.move({ from: play.pick, to: s, promotion: 'q' });
     play.pick = null;
     if (m) { cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) checkThenReply(fenB, m); else if (play.showEval) evalNow(); return; }
   }
@@ -310,9 +331,10 @@ function playTap(s) {
 $('#s-play').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.great) { opp.great = t.dataset.great; saveOpp(); drawPlay(); return; }
-  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); endRanked(); play.book = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
+  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); endRanked(); play.book = null; play.btlOn = battle.mode !== 'off'; play.btl = { hp: {}, log: [] }; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
     status((line ? `Started from: ${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
   if (t.id === 'undo' && play.ranked && !play.over) { toast('Ranked game: no take-backs.', 'warn'); return; }
+  if (t.id === 'undo' && play.btlOn && !play.over) { toast('Battle game: fights cannot be taken back.', 'warn'); return; }
   if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); if (g.turn() !== play.me && g.history().length) g.undo(); play.over = false; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
   if (t.id === 'pflip') { play.userFlip = !play.userFlip; drawPlay(); }
   if (t.id === 'variety' || t.id === 'htime') { opp[t.id] = !opp[t.id]; saveOpp(); drawPlay(); return; }
@@ -338,6 +360,8 @@ $('#s-play').addEventListener('change', (e) => {
   if (e.target.id === 'startfrom') { opp.start = e.target.value; saveOpp(); }
   if (e.target.id === 'persona') { opp.persona = e.target.value; saveOpp(); drawPlay(); }
   if (e.target.id === 'gelo') { opp.gelo = +e.target.value; saveOpp(); }
+  if (e.target.id === 'bmode') { battle.mode = e.target.value; saveBattle(); if (play.over || !play.game.history().length) play.btlOn = battle.mode !== 'off'; drawPlay(); return; }
+  if (e.target.id === 'bgfx') { battle.gfx = e.target.value; saveBattle(); return; }
   if (e.target.id === 'oppkind') { opp.kind = e.target.value; saveOpp(); if (opp.kind === 'human') suggestElo(); drawPlay(); }
 });
 function startLine() {
@@ -742,7 +766,7 @@ $('#say').addEventListener('click', () => {
 // Arena: ranked games (no coach, no take-backs, rating in this app) and tournaments between computer players.
 const arena = createArena({ $, esc, icon, toast, caption, board, engine, maia, Maia, boardIntoView: () => boardIntoView(), ratingHint: () => null,
   startRanked: (elo) => { show('play'); endRanked(); opp.kind = 'human'; opp.elo = elo; opp.start = 'std'; play.ranked = { elo, coach: coach.on }; coach.on = false;
-    play.book = null; play.game = new Chess(); play.me = Math.random() < 0.5 ? 'w' : 'b'; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null;
+    play.book = null; play.btlOn = false; play.btl = { hp: {}, log: [] }; play.game = new Chess(); play.me = Math.random() < 0.5 ? 'w' : 'b'; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null;
     play.note = `Ranked game against a human-like ${elo}. No coach, no take-backs.`; engine.newGame(); drawPlay(); status(play.me === 'w' ? 'Ranked game. You are White. Your move.' : 'Ranked game. You are Black.'); if (play.me === 'b') engineMove(); } });
 arena.setSec(() => sec);
 function endRanked() { if (play.ranked) { coach.on = play.ranked.coach; play.ranked = null; } }

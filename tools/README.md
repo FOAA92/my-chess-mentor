@@ -16,3 +16,6 @@ Scripts used to build the files in assets/. They run on a developer machine, not
 - build_eco.py: builds data/eco.json (opening names by position) from the Lichess chess-openings TSV files (CC0). Key: placement, side to move and castling (en passant left out).
 - build_academy.py also builds the 2026-12-15 units (pieces, opening principles, strategy, attack, the mind, classic games) with three new task types: show (pages on a teaching board; replay = a game move by move with notes), tapset (tap every square that ...; answers computed with python-chess) and reach (move one piece to a square in the fewest moves; par found by a search).
 - build_classics.py: builds data/classics.json (Classic games tab) from the same PGN Mentor folder as build_greats.py: `python3 tools/build_classics.py FOLDER`.
+
+- build_battle_assets.mjs: builds assets/battle from the KayKit Adventurers and Skeletons packs (needs @gltf-transform and meshoptimizer installed where you run it).
+- test_battle.mjs: node test for Battle mode rules, plus the attacker win rate table for every piece pairing.

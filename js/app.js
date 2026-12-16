@@ -17,6 +17,7 @@ import * as Personas from './personas.js';
 import { createDataPanel, meta as profileMeta, switchTo as switchProfile } from './data_panel.js';
 import * as Progress from './progress.js';
 import { createProgressUI } from './progress_ui.js';
+import { createArena, recordRanked } from './arena.js';
 import { createPlayCoach } from './playcoach.js';
 import { openingName } from './patterns_stats.js';
 import { createPlaybookUI } from './playbook_ui.js';
@@ -54,7 +55,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, playTap: (s) => playTap(s) };   // for browser tests
+window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, get arena() { return arena; }, playTap: (s) => playTap(s) };   // for browser tests
 let sec = 'play';
 
 // ---------- player bars: names, captured pieces, material lead; a capture is shown on the board for a moment ----------
@@ -103,15 +104,15 @@ function show(s) {
   sec = s; stopSay(); setBars('', ''); lastTaken = null;
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s));
-  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', playbook: 'Playbooks', progress: 'Progress', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
+  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', playbook: 'Playbooks', progress: 'Progress', arena: 'Arena', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
-  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'playbook') playbookUI.draw(); if (s === 'progress') progressUI.draw(); else progressUI.stop(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
+  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'playbook') playbookUI.draw(); if (s === 'progress') progressUI.draw(); else progressUI.stop(); if (s === 'arena') arena.draw(); else arena.pause(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
 function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); else if (sec === 'playbook') playbookUI.tap(s); else if (sec === 'progress') progressUI.tap(s); }
 // Keyboard shortcuts (press ? for the list). Arrows never fire while you type in a box.
-const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 8', 'Play, Review, Train, Academy, Playbooks, Progress, My patterns, My games'], ['F', 'Flip the board'], ['Esc', 'Close a panel; in Review, back to My games']]],
+const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 9', 'Play, Review, Train, Academy, Playbooks, Progress, Arena, My patterns, My games'], ['F', 'Flip the board'], ['Esc', 'Close a panel; in Review, back to My games']]],
   ['Play', [['U', 'Take back'], ['N', 'New game'], ['C', 'Show candidates'], ['H', 'Hint']]],
   ['Review', [['Left / Right', 'Previous / next move'], ['Home / End', 'Start / end of the game'], ['Up / Down', 'Previous / next of your moves (in Key moments: previous / next moment)'], ['E', 'Next error of yours'], ['B', 'Show the best move'], ['R', 'Reveal or hide the coach'], ['S', 'Share']]]];
 function showKeys() {
@@ -123,7 +124,7 @@ document.addEventListener('keydown', (e) => {
   const k = e.key, K = k.length === 1 ? k.toLowerCase() : k, click = (sel) => { const b = $(sel); if (b && !b.disabled) { b.click(); e.preventDefault(); } };
   if (k === 'Escape') { closeAppear(); if ($('#keyspop').classList.contains('on')) return $('#keyspop').classList.remove('on'); if (sec === 'review' && rev.game) return show('games'); return; }
   if (k === '?') return showKeys();
-  if (/^[1-8]$/.test(k)) return show(['play', 'review', 'train', 'academy', 'playbook', 'progress', 'patterns', 'games'][+k - 1]);
+  if (/^[1-9]$/.test(k)) return show(['play', 'review', 'train', 'academy', 'playbook', 'progress', 'arena', 'patterns', 'games'][+k - 1]);
   if (sec === 'play') { if (K === 'f') click('#pflip'); if (K === 'u') click('#undo'); if (K === 'n') click('#newgame'); if (K === 'c') click('[data-c="cands"]'); if (K === 'h') click('[data-c="hint"]'); return; }
   if (sec === 'playbook') { if (playbookUI.key(k)) e.preventDefault(); return; }
   if (sec === 'academy') { if (k === 'ArrowRight') click('[data-a="pg"][data-v="1"]'); if (k === 'ArrowLeft') click('[data-a="pg"][data-v="-1"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
@@ -309,8 +310,9 @@ function playTap(s) {
 $('#s-play').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.great) { opp.great = t.dataset.great; saveOpp(); drawPlay(); return; }
-  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); play.book = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
+  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); endRanked(); play.book = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
     status((line ? `Started from: ${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
+  if (t.id === 'undo' && play.ranked && !play.over) { toast('Ranked game: no take-backs.', 'warn'); return; }
   if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); if (g.turn() !== play.me && g.history().length) g.undo(); play.over = false; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
   if (t.id === 'pflip') { play.userFlip = !play.userFlip; drawPlay(); }
   if (t.id === 'variety' || t.id === 'htime') { opp[t.id] = !opp[t.id]; saveOpp(); drawPlay(); return; }
@@ -318,6 +320,7 @@ $('#s-play').addEventListener('click', async (e) => {
   if (t.id === 'resign' && !play.over && play.game.history().length) { gameXp(0); play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
   if (t.id === 'showeval') { play.showEval = !play.showEval; drawPlay(); if (play.showEval) evalNow(); }
   if (t.id === 'toreview') openReview(pgnOf(play.game), play.me);
+  if (t.dataset.ct && play.ranked && !play.over) { toast('Ranked game: the coach stays off until the game ends.', 'warn'); return; }
   if (t.dataset.ct) { coach[t.dataset.ct] = !coach[t.dataset.ct]; saveCoach(); if (t.dataset.ct === 'on' && !coach.on) { cst.verdict = null; } drawPlay(); return; }
   if (t.dataset.c === 'cands' || t.dataset.c === 'hint') {
     const g = play.game, game = g, fen = g.fen(); cst.busy = true; drawPlay();
@@ -736,6 +739,18 @@ $('#say').addEventListener('click', () => {
 });
 
 // ================= TRAIN (js/train.js) =================
+// Arena: ranked games (no coach, no take-backs, rating in this app) and tournaments between computer players.
+const arena = createArena({ $, esc, icon, toast, caption, board, engine, maia, Maia, boardIntoView: () => boardIntoView(), ratingHint: () => null,
+  startRanked: (elo) => { show('play'); endRanked(); opp.kind = 'human'; opp.elo = elo; opp.start = 'std'; play.ranked = { elo, coach: coach.on }; coach.on = false;
+    play.book = null; play.game = new Chess(); play.me = Math.random() < 0.5 ? 'w' : 'b'; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null;
+    play.note = `Ranked game against a human-like ${elo}. No coach, no take-backs.`; engine.newGame(); drawPlay(); status(play.me === 'w' ? 'Ranked game. You are White. Your move.' : 'Ranked game. You are Black.'); if (play.me === 'b') engineMove(); } });
+arena.setSec(() => sec);
+function endRanked() { if (play.ranked) { coach.on = play.ranked.coach; play.ranked = null; } }
+window.addEventListener('mcm:gameover', (e) => {
+  if (!play.ranked) return; const d = e.detail, r = recordRanked(d.score, play.ranked.elo, `Human-like ${play.ranked.elo}`);
+  window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'mini', n: 0, extra: { ranked: 1 } } }));
+  toast(`Ranked: ${d.score === 1 ? 'win' : d.score === 0.5 ? 'draw' : 'loss'}, ${r.delta >= 0 ? '+' : ''}${r.delta.toFixed(2)}. Your rating: ${r.rating.toFixed(2)}.`, 'check'); endRanked();
+});
 // Progress: points, daily goal, streak, badges, mini-games, family (js/progress.js, js/progress_ui.js)
 const applyKids = () => document.body.classList.toggle('kids', !!Progress.state().kids);
 const progressUI = createProgressUI({ board, $, esc, icon, toast, caption, boardIntoView: () => boardIntoView(), profiles: () => profileMeta(), switchProfile: (id) => switchProfile(id), applyKids });

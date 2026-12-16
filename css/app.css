@@ -419,3 +419,5 @@ kbd { font: 600 12px var(--ui-mono); padding: 2px 6px; border-radius: 5px; borde
 .bdg b { color: var(--ui-t2); } .bdg.on { opacity: 1; border-color: var(--ui-accent-line); box-shadow: var(--ui-glow-soft); } .bdg.on b { color: var(--ui-t1); } .bdg.on svg { color: var(--ui-ok); }
 .mg-ask { font-size: 32px; } .mg-ask b { color: var(--ui-accent); }
 body.kids .p-rail-btn[data-sec="patterns"], body.kids .p-rail-btn[data-sec="playbook"] { display: none; }
+.rtab { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: var(--ui-fs-sm); } .rtab th, .rtab td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--ui-line-1, #222); } .rtab th { color: var(--ui-t3); font-weight: 500; } .rtab td:nth-child(n+3) { font-family: var(--ui-mono); }
+.p-chart.rk { width: 100%; height: 84px; margin: 6px 0; }

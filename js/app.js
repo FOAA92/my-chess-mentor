@@ -780,9 +780,21 @@ function trainTap(s) { trainer.tap(s); }
 // ================= MY GAMES =================
 let cgames = [], cmsg = 'Reads your public games. Nothing is sent anywhere else.';
 const RESULT = { win: 'won', checkmated: 'lost (checkmated)', resigned: 'lost (resigned)', timeout: 'lost on time', abandoned: 'lost (left the game)', lose: 'lost', agreed: 'draw (agreed)', repetition: 'draw (repetition)', stalemate: 'draw (stalemate)', insufficient: 'draw (not enough material)', '50move': 'draw (50-move rule)', timevsinsufficient: 'draw (time vs not enough material)' };
+// Classic games library (data/classics.json, built by tools/build_classics.py): famous games, opened in Review.
+let CLASSICS = null, gamesTab = 'mine', clQ = '';
+async function loadClassics() { if (!CLASSICS) { try { CLASSICS = await (await fetch('data/classics.json')).json(); } catch (e) { CLASSICS = []; } } return CLASSICS; }
+function classicsHtml() {
+  if (!CLASSICS) { loadClassics().then(() => { if (sec === 'games') drawGames(); }); return '<p class="small">Loading.</p>'; }
+  const q = clQ.toLowerCase(), L = CLASSICS.filter((c) => !q || [c.title, c.white, c.black, c.event, c.year, c.note].join(' ').toLowerCase().includes(q));
+  return `<div class="card"><span class="p-micro">${CLASSICS.length} famous games · ${L.length} shown</span><label class="p-input" style="margin-top:8px">${icon('search')}<input id="clq" aria-label="Search the classic games" placeholder="Search a player, a year, an idea" value="${esc(clQ)}" autocomplete="off"></label>
+    <p class="small">Tap a game to open it in Review: run the coach on it and step through every move with the move panel. The board is shown from the winner's side.</p>
+    <div class="glist" style="margin-top:8px">${L.map((c) => `<button class="grow clg" data-cl="${esc(c.id)}"><span><b>${esc(c.title)}</b><span class="small ac-sub">${esc(c.white)} vs ${esc(c.black)} · ${esc(c.event)} ${esc(c.year)} · ${esc(c.result)}</span><span class="small ac-sub">${esc(c.note)}</span></span><span class="s">${Math.ceil(c.plies / 2)} moves</span></button>`).join('') || '<p class="small">No game matches.</p>'}</div></div>`;
+}
 function drawGames() {
   const u = (store.user || '').toLowerCase();
-  $('#s-games').innerHTML = `<div class="card"><span class="p-micro">From chess.com</span>
+  const tabs = `<div class="p-tabs" role="tablist"><button role="tab" data-gtab="mine" aria-selected="${gamesTab === 'mine'}">My games</button><button role="tab" data-gtab="classics" aria-selected="${gamesTab === 'classics'}">Classic games</button></div>`;
+  if (gamesTab === 'classics') { $('#s-games').innerHTML = tabs + classicsHtml(); board.set({ fen: 'start', flip: false }); caption(''); evalBar(null); return; }
+  $('#s-games').innerHTML = tabs + `<div class="card"><span class="p-micro">From chess.com</span>
     <div class="fields" style="margin-top:8px"><label class="p-input">${icon('user')}<input id="user" aria-label="chess.com username" value="${esc(store.user || '')}" autocomplete="off"></label><button class="p-btn primary" id="fetch">${icon('download')}Load my latest games</button></div>
     <p class="small" style="margin-top:8px">${esc(cmsg)}</p>
     <div class="glist" style="margin-top:8px">${cgames.map((x, i) => { const meW = x.white.username.toLowerCase() === u, me = meW ? x.white : x.black, op = meW ? x.black : x.white; const d = new Date(x.end_time * 1000); return `<button class="grow" data-ci="${i}"><span>${meW ? 'White' : 'Black'} vs ${esc(op.username)} (${op.rating})</span><span class="res" style="color:${me.result === 'win' ? 'var(--ui-ok)' : /agreed|repetition|stalemate|insufficient|50move/.test(me.result) ? 'var(--ui-t2)' : 'var(--ui-bad)'}">${esc(RESULT[me.result] || me.result)}</span><span class="s">${d.toLocaleDateString('en-CA')} · ${esc(x.time_class)}</span></button>`; }).join('')}</div></div>
@@ -790,8 +802,11 @@ function drawGames() {
     <div class="card"><span class="p-micro">Saved on this device</span><div class="glist" style="margin-top:8px">${store.games.length ? store.games.map((g) => `<button class="grow" data-id="${g.id}"><span>${esc(g.title)}</span><span class="s">${g.rv && g.rv.v === VERSION ? 'reviewed' : ''}</span></button>`).join('') : '<p class="empty">Nothing yet.</p>'}</div></div>`;
   board.set({ fen: 'start', flip: false }); caption(''); evalBar(null);
 }
+$('#s-games').addEventListener('input', (e) => { if (e.target.id === 'clq') { clQ = e.target.value; const pos = e.target.selectionStart; drawGames(); const i = $('#clq'); i.focus(); i.setSelectionRange(pos, pos); } });
 $('#s-games').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.gtab) { gamesTab = t.dataset.gtab; return drawGames(); }
+  if (t.dataset.cl) { const c = CLASSICS.find((x) => x.id === t.dataset.cl); return c && openReview(c.pgn, c.result === '0-1' ? 'b' : 'w'); }
   if (t.dataset.ci !== undefined) { const x = cgames[+t.dataset.ci]; return openReview(x.pgn, x.white.username.toLowerCase() === store.user ? 'w' : 'b'); }
   if (t.dataset.id) { const g = store.games.find((x) => x.id === t.dataset.id); return g && openReview(g.pgn, g.my, g.id); }
   if (t.id === 'loadpgn') { const v = $('#pgn').value.trim(); if (v) openReview(v); }

@@ -83,6 +83,16 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   person picks a mode on that device (boardview.js isPhone, v.modeChosen), the game in progress is saved
   in mcm.play_current.v1 and resumes after a reload, webglcontextlost switches to 2D (boardview.js lost3d). Test phones with
   taps on piece bodies, not square centres.
+- Remy's four next features (2026-12-16): Playbooks (js/playbooks.js data, js/playbook_ui.js section; any number of user
+  playbooks, chapters = opening sets in mcm.openings.user.v1 with plan and traps; templates in data/playbook_templates.json;
+  practise vs the computer answers from the book (app.js practiceBook, bookNext); check games vs My patterns records;
+  export/import JSON. Remy's own playbook is NOT in the repo: it is a file in FLOW (My-Chess-Mentor/Playbook_Remy_v1.json)
+  imported on his devices). Progress (js/progress.js, js/progress_ui.js: points only for real practice via the
+  window event mcm:xp, daily goal, streak with freezes, 18 badges, lesson stars in mcm.academy.v1 st.stars, mini-games
+  Coordinates, Knight route, Find the fork, Family tab with profile switch and kids mode). Arena (js/arena.js: ranked
+  games with Elo K 40 then 20 in mcm.ranked.v1, no coach and no take-backs while ranked; round-robin tournaments between
+  computer players in mcm.tourney.v1, paused when leaving the page). Classic games library (data/classics.json from
+  tools/build_classics.py, My games > Classic games, opens in Review).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

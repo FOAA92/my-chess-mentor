@@ -7,13 +7,14 @@ import { isPhone } from './boardview.js';
 import { newArcade, allowed, track, tick, springTrap, arcadeDuel, checkers, editFen, removeSquare, EXTRAS } from './battle_arcade.js';
 
 const KEY = 'mcm.battle.v1';
-export const battle = Object.assign({ mode: 'off', resolve: 'fight', gfx: 'auto', team: 'heroes', extras: { spells: true, traps: true, power: true, shifters: true, laststand: true } },
+export const battle = Object.assign({ mode: 'off', resolve: 'fight', gfx: 'auto', team: 'heroes', foe: 'match', extras: { spells: true, traps: true, power: true, shifters: true, laststand: true } },
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 if (battle.mode === 'fight' || battle.mode === 'quick') { battle.resolve = battle.mode; battle.mode = 'battle'; }   // older setting
 export const saveBattle = () => { try { localStorage.setItem(KEY, JSON.stringify(battle)); } catch (e) { /* ignore */ } };
 export const gfxLevel = () => (battle.gfx === 'auto' ? (isPhone() ? 'phone' : 'full') : battle.gfx);
 export const MODES = [['off', 'Normal chess'], ['battle', 'Battle chess: every capture is a fight'], ['arcade', 'Arcade battle: fights plus spells, traps and more']];
 export const RESOLVE = [['fight', 'I fight my own fights'], ['watch', 'The computer fights for me, I watch'], ['quick', 'Instant result, no fight on screen']];
+export const FOES = [['match', 'Matches his chess strength'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
 export const TEAMS = [['heroes', 'Heroes (knights, mages, rangers)'], ['undead', 'Undead (skeleton army)']];
 export { EXTRAS };
 
@@ -98,6 +99,7 @@ export async function lastStand(ChessCtor, fen, me, skill, B) {
 }
 
 export function skillFor(opp, level, persona) {
+  if (battle.foe && battle.foe !== 'match') return { easy: 0.2, normal: 0.5, hard: 0.85 }[battle.foe];
   const elo = opp.kind === 'engine' ? 600 + (level - 1) * 105 : opp.kind === 'great' ? +opp.gelo : persona ? persona.elo : opp.elo;
   return Math.max(0.15, Math.min(0.9, 0.15 + (elo - 600) / 2000 * 0.75));
 }

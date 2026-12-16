@@ -459,3 +459,4 @@ body.kids .p-rail-btn[data-sec="patterns"], body.kids .p-rail-btn[data-sec="play
 #board .mk-shield { fill: none; stroke: var(--ui-info, #00f0ff); stroke-width: 2.4; }
 .bt-turn { display: none; position: absolute; top: 112px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .7; margin: 0; }
 @media (orientation: portrait) and (pointer: coarse) { .bt-turn { display: block; } }
+.bt-help { margin: 6px 0; } .bt-help summary { cursor: pointer; color: var(--ui-t1); font-size: var(--ui-fs-sm); } .bt-help ul { margin: 6px 0 0 18px; padding: 0; }

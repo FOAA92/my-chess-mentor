@@ -22,7 +22,7 @@ import { createPlayCoach } from './playcoach.js';
 import { openingName } from './patterns_stats.js';
 import { createPlaybookUI } from './playbook_ui.js';
 import * as PD from './patterns_data.js';
-import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, EXTRAS as BEXTRAS } from './battle.js';
+import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS } from './battle.js';
 import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arcade.js';
 import { CLASSES as BCLASSES } from './battle_rules.js';
 
@@ -215,6 +215,7 @@ function drawPlay() {
       <label class="field"><span class="p-micro">Game type</span><select class="sel" id="bmode">${BMODES.map(([v, t]) => `<option value="${v}" ${battle.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${battle.mode !== 'off' ? `<label class="field"><span class="p-micro">Fights</span><select class="sel" id="bresolve">${BRESOLVE.map(([v, t]) => `<option value="${v}" ${battle.resolve === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="field"><span class="p-micro">Your team</span><select class="sel" id="bteam">${BTEAMS.map(([v, t]) => `<option value="${v}" ${battle.team === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="field"><span class="p-micro">His fighting skill</span><select class="sel" id="bfoe">${BFOES.map(([v, t]) => `<option value="${v}" ${battle.foe === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${battle.resolve !== 'quick' ? `<label class="field"><span class="p-micro">Fight graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}` : ''}
       <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option><optgroup label="Practise against an opening">${Personas.GYM.map(([n], i) => `<option value="gym:${i}" ${opp.start === 'gym:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Your lines in Train">${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select></label>
     </div>
@@ -225,6 +226,7 @@ function drawPlay() {
     <div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>
     ${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
     ${battle.mode !== 'off' ? `<p class="small">Battle chess: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, a piece fighting on a square of its own colour gets +10%, and damage carries over to the next fight.${play.btlOn && play.btl.mode === battle.mode ? '' : ' Your choices here start with your next New game.'}</p>` : ''}
+    ${battle.mode !== 'off' ? `<details class="bt-help"><summary>How fights work</summary><p class="small">Keys: A and D or the arrows move, J or Space attack, K block (hold), L dodge, I special. On a phone, the buttons on screen. Block when he swings, dodge his special, hit back while he recovers. You can always let the computer fight for you or skip to the result.</p><ul class="small">${['p', 'n', 'b', 'r', 'q', 'k'].map((t) => `<li><b>${BCLASSES[t].name}:</b> ${BCLASSES[t].hp} health. ${esc(BCLASSES[t].tip)}</li>`).join('')}</ul></details>` : ''}
     ${battle.mode === 'arcade' ? `<div class="bx-list">${BEXTRAS.map(([k, n, tip]) => `<div class="togrow"><button class="p-toggle" role="switch" data-bx="${k}" aria-checked="${!!battle.extras[k]}" aria-label="${n}"></button><span><b>${n}.</b> ${tip}</span></div>`).join('')}</div>` : ''}
     <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn danger" id="resign">Resign</button></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
@@ -423,6 +425,7 @@ $('#s-play').addEventListener('change', (e) => {
   if (e.target.id === 'persona') { opp.persona = e.target.value; saveOpp(); drawPlay(); }
   if (e.target.id === 'gelo') { opp.gelo = +e.target.value; saveOpp(); }
   if (e.target.id === 'bmode') { battle.mode = e.target.value; saveBattle(); if (play.over || !play.game.history().length) { play.btl = newBattleState(play.me); play.btlOn = play.btl.on; } drawPlay(); return; }
+  if (e.target.id === 'bfoe') { battle.foe = e.target.value; saveBattle(); return; }
   if (e.target.id === 'bresolve') { battle.resolve = e.target.value; saveBattle(); drawPlay(); return; }
   if (e.target.id === 'bteam') { battle.team = e.target.value; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } return; }
   if (e.target.id === 'bgfx') { battle.gfx = e.target.value; saveBattle(); return; }

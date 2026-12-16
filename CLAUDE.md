@@ -104,6 +104,14 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Fighters: KayKit Adventurers (white) and Skeletons (black), CC0, built by tools/build_battle_assets.mjs into assets/battle
   (one shared anims.glb, meshopt). Tests: node tools/test_battle.mjs (rules plus balance table). Battle games are not saved
   to My games and take-backs are off. Research: FLOW Operations/Live/Claude/Intel/Battle-Chess/Dossier.md.
+- Battle v2 (2026-12-16, three rounds): Play > Game type = Normal chess, Battle chess, Arcade battle; Fights = I fight, the
+  computer fights for me (watch), instant result; Your team = Heroes or Undead; His fighting skill = matches his chess
+  strength, Easy, Normal, Hard; Fight graphics. Arcade extras (js/battle_arcade.js, each switchable): spells (bishop alive,
+  once per game, cost the turn: Heal, Shield, Chains, Smite, Revive; the computer casts too), hidden traps (2 per side on
+  its own half), power squares d4 and e5, shifting knights, king's last stand (checkmate leads to a fight). Positions stay
+  legal chess, so chess.js and the engine keep working. Board markers via board.set({ marks: [{ sq, kind }] }) in 2D and 3D.
+  Fight feel: input buffer 0.15 s, hit stop, screen shake, vibration. Arena > Fight ladder (mcm.ladder.v1): six fights
+  in a row, pawn to king. Battle games keep their own move list (play.btl.moves) and cannot go to Review.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

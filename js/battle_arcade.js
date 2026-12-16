@@ -1,6 +1,6 @@
 // Arcade battle rules (pure, no DOM; tested by tools/test_battle.mjs). Optional extras on top of Battle chess,
 // each switched on or off before the game: spells, hidden traps, power squares, shifting knights, and the
-// king's last stand (checkmate leads to a final fight). Ideas from Chess Kombat (2004) and Archon (1983);
+// king's last stand (checkmate leads to a final fight). Ideas from the chess fights of 2000s console games and Archon (1983);
 // our own names, numbers and rules. All positions stay legal chess positions, so chess.js and the engine still work.
 
 export const EXTRAS = [

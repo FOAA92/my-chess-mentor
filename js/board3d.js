@@ -21,6 +21,18 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function softSquare() { const c = canvas(256), g = c.getContext('2d'); for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(255,255,255,${(0.75 * (1 - i / 26)) ** 1.6})`; g.lineWidth = 2; g.strokeRect(8 + i * 2, 8 + i * 2, 240 - i * 4, 240 - i * 4); } g.fillStyle = 'rgba(255,255,255,0.16)'; g.fillRect(8, 8, 240, 240); return tex(c); }
 function outline(dashed) { const c = canvas(256), g = c.getContext('2d'); g.strokeStyle = '#fff'; g.lineWidth = 14; if (dashed) g.setLineDash([34, 18]); g.strokeRect(14, 14, 228, 228); return tex(c); }
 
+// Which square a tap means, from the piece hit and the square under the finger (see pickSquare).
+export function choosePick(pieceSq, planeSq, o) {
+  if (!pieceSq || pieceSq === planeSq) return planeSq || pieceSq;
+  const dots = o.dots || [], turn = (o.fen || '').split(' ')[1] || 'w', m = {};
+  (o.fen || '').split(' ')[0].split('/').forEach((row, ri) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } m['abcdefgh'[f] + (8 - ri)] = ch; f++; } });
+  const mine = (sq) => sq && m[sq] && (m[sq] === m[sq].toUpperCase() ? 'w' : 'b') === turn;
+  if (planeSq && dots.includes(planeSq)) return planeSq;
+  if (dots.includes(pieceSq)) return pieceSq;
+  if (o.pick && planeSq && !mine(pieceSq)) return planeSq;
+  if (!mine(pieceSq) && mine(planeSq)) return planeSq;
+  return pieceSq;
+}
 export class Board3D {
   constructor(host, onTap, opt = {}) {
     this.host = host; this.onTap = onTap; this.o = { fen: 'start', flip: false };
@@ -32,6 +44,8 @@ export class Board3D {
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
     this.canvas = R.domElement; this.canvas.className = 'board3d'; this.canvas.setAttribute('role', 'img'); this.canvas.setAttribute('aria-label', 'Chess board, 3D');
     this.canvas.hidden = true; host.appendChild(this.canvas);
+    // Phones can drop the 3D context when memory runs low. Tell the board view so it falls back to 2D, game intact.
+    this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; if (this.onLost) this.onLost(); });
     const S = (this.scene = new THREE.Scene());
     this.bg = S.background = radial([[0, '#17122b'], [0.5, '#0a0813'], [1, '#040306']], 512);
     this.hemi = new THREE.HemisphereLight(0xcfc6ff, 0x0a0812, 0.25); S.add(this.hemi);
@@ -83,7 +97,7 @@ export class Board3D {
   pickTier() {
     const q = this.opt.quality; if (q !== 'auto') return q;
     const cores = navigator.hardwareConcurrency || 4, small = Math.min(screen.width, screen.height) <= 820, touch = matchMedia('(pointer: coarse)').matches;
-    return cores <= 2 ? 'low' : small || touch ? 'medium' : 'high';
+    return cores <= 2 || small ? 'low' : touch ? 'medium' : 'high';   // phones: low (no post effects, no reflections) so they do not run out of graphics memory
   }
   post() {
     if (this.tier === 'low') { this.composer = null; return; }
@@ -252,7 +266,9 @@ export class Board3D {
     sp.position.set(p.x + 0.2, (ch ? this.st.height[ch.toLowerCase()] : 0.3) + 0.14, p.z + 0.15); sp.scale.setScalar(0.6); sp.renderOrder = 11; return sp;
   }
   // ---------- camera ----------
-  polar() { return this.opt.cam === 'top' ? 0.03 : this.opt.cam === 'low' ? 1.02 : 0.8; }
+  // Player view on a phone looks down more steeply (0.5 instead of 0.8): on a small board the front pieces otherwise
+  // hide the pawns behind them, and taps land on the wrong piece.
+  polar() { const phone = Math.min(screen.width, screen.height) <= 820 && matchMedia('(pointer: coarse)').matches; return this.opt.cam === 'top' ? 0.03 : this.opt.cam === 'low' ? 1.02 : phone ? 0.5 : 0.8; }
   // Smallest distance that keeps the board and the tallest pieces in view, then centre the picture (view offset).
   fit(polar, az) {
     const cam = this.camera, pts = [], v = new THREE.Vector3();
@@ -302,14 +318,17 @@ export class Board3D {
     if (changed('anim') || changed('motion') || changed('capture')) this.finishTweens();
     this.lights(); this.overlays(); this.req();
   }
+  // A tap can land on a tall piece that stands in front of the square meant (worse on phones: small board, low
+  // camera). So we look at both: the piece the ray hits and the board square under the finger, and choose the one
+  // that makes sense now: a highlighted target first, then a piece of the side to move, then the piece, then the square.
   pickSquare(cx, cy) {
     const b = this.canvas.getBoundingClientRect(), ndc = new THREE.Vector2((cx - b.left) / b.width * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
     this.ray.setFromCamera(ndc, this.camera);
-    const hit = this.ray.intersectObjects(this.pieces.children, true)[0];
-    if (hit) { let g = hit.object; while (g && !g.userData.sq) g = g.parent; if (g) return g.userData.sq; }
-    const p = new THREE.Vector3(); if (!this.ray.ray.intersectPlane(this.plane, p)) return null;
-    const f = Math.floor(p.x + 4), r = Math.floor(4 - p.z) + 1;
-    return f >= 0 && f < 8 && r >= 1 && r <= 8 ? F[f] + r : null;
+    let pieceSq = null; const hit = this.ray.intersectObjects(this.pieces.children, true)[0];
+    if (hit) { let g = hit.object; while (g && !g.userData.sq) g = g.parent; if (g) pieceSq = g.userData.sq; }
+    let planeSq = null; const p = new THREE.Vector3();
+    if (this.ray.ray.intersectPlane(this.plane, p)) { const f = Math.floor(p.x + 4), r = Math.floor(4 - p.z) + 1; if (f >= 0 && f < 8 && r >= 1 && r <= 8) planeSq = F[f] + r; }
+    return choosePick(pieceSq, planeSq, this.o || {});
   }
   screenOf(sq, y = 0.02) { const v = sqPos(sq); v.y = y; v.project(this.camera); const b = this.canvas.getBoundingClientRect(); return { x: b.left + (v.x + 1) / 2 * b.width, y: b.top + (1 - v.y) / 2 * b.height }; }
   resize() {

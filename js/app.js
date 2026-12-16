@@ -142,6 +142,10 @@ document.addEventListener('keydown', (e) => {
 
 // ================= PLAY =================
 const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '' };
+// The game in progress survives a reload (phones reload tabs that use a lot of memory): saved after every move.
+const PLAY_KEY = 'mcm.play_current.v1';
+function savePlay() { try { if (play.over || !play.game.history().length) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), me: play.me, level: play.level, userFlip: play.userFlip })); } catch (e) { /* not saved */ } }
+(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; const g = new Chess(); if (!g.load_pgn(d.pgn)) return; Object.assign(play, { game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, msg: 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
 // Opponent settings: Stockfish levels, or the human-like opponent (Maia-3) at a rating. Kept on this device.
 const opp = Object.assign({ kind: 'engine', elo: 1200, variety: true, htime: true, start: 'std', persona: 'steady', great: 'great-capablanca', gelo: 2600 }, (() => { try { return JSON.parse(localStorage.getItem('mcm.opponent_play.v1') || '{}'); } catch (e) { return {}; } })());
 const saveOpp = () => { try { localStorage.setItem('mcm.opponent_play.v1', JSON.stringify(opp)); } catch (e) { /* ignore */ } };
@@ -188,6 +192,8 @@ function coachHtml() {
 }
 function resetCoachTurn() { cst.cands = null; cst.hint = null; cst.arrow = null; }
 function drawPlay() {
+  savePlay();
+  if (play.resume) { play.resume = false; if (play.game.turn() !== play.me) setTimeout(() => engineMove(), 400); }
   const g = play.game, h = g.history();
   $('#s-play').innerHTML = `<div class="card"><span class="p-micro">New game</span>
     <div class="fields" style="margin-top:8px">
@@ -783,6 +789,7 @@ function closeAppear() { pop.classList.remove('on'); $('#gear').classList.remove
 $('#gear').addEventListener('click', (e) => { e.stopPropagation(); pop.classList.contains('on') ? closeAppear() : openAppear(); });
 document.addEventListener('mousedown', (e) => { if (pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#gear')) closeAppear(); });
 window.addEventListener('resize', closeAppear);
+window.addEventListener('mcm:3dlost', () => toast('This device ran out of graphics memory, so the board switched to 2D. Your game is kept. You can turn 3D back on under Look and feel, View.', 'warn'));
 
 // ================= Look and feel (themes, pieces, board, scene, motion, sound, view) =================
 const LOOK_TABS = [['themes', 'Themes'], ['pieces', 'Pieces'], ['board', 'Board'], ['scene', 'Scene'], ['motion', 'Motion'], ['sound', 'Sound'], ['view', 'View']];

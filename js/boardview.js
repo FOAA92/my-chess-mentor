@@ -35,7 +35,7 @@ export class BoardView {
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch (e) { /* not saved */ } }
   async use3d() {
     try {
-      if (!this.b3) { this.host.classList.add('loading3d'); const m = await import('./board3d.js'); this.b3 = new m.Board3D(this.host, this.onTap, this.v); }
+      if (!this.b3) { this.host.classList.add('loading3d'); const m = await import('./board3d.js'); this.b3 = new m.Board3D(this.host, this.onTap, this.v); this.b3.onLost = () => this.lost3d(); }
       await this.b3.loaded; this.host.classList.remove('loading3d');
       if (this.v.mode !== '3d') return;
       this.svg.style.display = 'none'; this.b3.show(true); this.b3.set(this.o);
@@ -43,6 +43,8 @@ export class BoardView {
       this.host.classList.remove('loading3d'); console.warn('3D board not available, using 2D', e); this.failed = true; this.v.mode = '2d'; this.use2d(); throw e;
     }
   }
+  // The phone dropped the 3D picture: carry on in 2D with the same position. Saved, so the next visit starts in 2D.
+  lost3d() { this.failed = true; this.v.mode = '2d'; this.v.quality = 'low'; this.save(); this.use2d(); window.dispatchEvent(new CustomEvent('mcm:3dlost')); }
   use2d() { if (this.b3) this.b3.show(false); this.svg.style.display = ''; this.b2.set(this.o); }
   // Change settings. A theme fills in all its options; changing one of those options by hand makes the theme "Custom".
   async update(ch) {

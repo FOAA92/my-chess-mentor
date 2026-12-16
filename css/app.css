@@ -398,3 +398,12 @@ kbd { font: 600 12px var(--ui-mono); padding: 2px 6px; border-radius: 5px; borde
 #board .wrong { fill: var(--ui-bad); opacity: .32; }
 .ac-page { font-size: var(--ui-fs-lg); line-height: 1.55; color: var(--ui-t1); min-height: 3em; }
 @media (max-width: 1060px) { .pbar { padding-left: 4px; } .pbar.top { margin-bottom: calc(4px - var(--ui-sp-5)); } .pbar.bot { margin-top: calc(4px - var(--ui-sp-5)); } }
+/* Playbooks */
+.pb-new { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } .pb-new .inp { flex: 1 1 200px; } .pb-new .sel { flex: 1 1 200px; }
+.pbtop { margin-bottom: var(--ui-sp-3); } .pbtop svg.i { transform: scaleX(-1); }
+.h2inp { font-size: var(--ui-fs-xl, 22px); font-weight: 600; width: 100%; margin: 4px 0 8px; background: transparent; border: 1px solid transparent; color: var(--ui-t1); padding: 4px 6px; border-radius: var(--ui-r-sm); }
+.h2inp:hover, .h2inp:focus { border-color: var(--ui-line-2); }
+.pbta { min-height: 84px; margin: 6px 0 12px; }
+.pbline { display: flex; align-items: center; gap: 6px; } .pbline .pbl { flex: 1; display: flex; justify-content: space-between; gap: 8px; text-align: left; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; padding: 6px 4px; }
+.pbline.on { border-color: var(--ui-accent-line); box-shadow: var(--ui-glow-soft); }
+.p-btn.arm, .p-icon-btn.arm { border-color: var(--ui-bad); color: var(--ui-bad); }

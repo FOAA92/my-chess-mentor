@@ -270,6 +270,7 @@ export function createTrain(x) {
     },
     badge: () => { ensureSets().then(badge); },
     open(tab) { T.tab = tab; T.mode = null; T.pick = null; T.sets = null; show(); },
+    openSet(id) { T.tab = 'openings'; T.mode = null; T.pick = null; T.sets = null; T.listOpen = id; show(); setTimeout(() => { const b = document.querySelector(`[data-a="ln-list"][data-v="${id}"]`); if (b) b.closest('.card').scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 300); },
     state: () => T,   // for browser tests
   };
 }

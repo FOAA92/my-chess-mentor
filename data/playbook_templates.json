@@ -1,0 +1,24 @@
+[
+ {"id": "ponziani-caro", "name": "Ponziani and the Caro-Kann (White)", "note": "White with 1.e4: the Ponziani against 1...e5 and two tries against the Caro-Kann. Lines are the masters' most played moves.",
+  "chapters": [
+   {"name": "Ponziani", "color": "w", "set": "ponziani",
+    "plan": "3.c3 prepares d4 for a two-pawn centre (e4 and d4) and frees a4 for the queen. Against 3...Nf6 play 4.d4, and after 4...exd4 push 5.e5 rather than taking back. Against 3...d5 play 4.Qa4, pinning the c6 knight. Against slow replies (3...Bc5, 3...d6, 3...Be7) take the full centre with d4. Castle short and use the space.",
+    "traps": "After 3...Nf6 4.d4 exd4, 5.cxd4 lets Black take e4 for free: play 5.e5. Watch the Fraser Defence after 4...Nxe4 5.d5 Bc5: Black sacrifices on f2. Qa4 and Qb3 are the signature queen moves: they pin c6 or hit b7."},
+   {"name": "Caro-Kann: Advance", "color": "w", "set": "caro-adv",
+    "plan": "1.e4 c6 2.d4 d5 3.e5: take space at once. The calm set-up (Nf3, Be2, O-O, c3) keeps the centre and develops before any attack. Black's light bishop usually comes to f5 or g4; later c4 or a kingside space gain are the main ideas.",
+    "traps": "Do not overextend: if the e5 pawn becomes weak, Black's c5 and Nc6 hit d4. Keep d4 protected."},
+   {"name": "Caro-Kann: Two Knights", "color": "w", "set": "caro-2n",
+    "plan": "1.e4 c6 2.Nc3 d5 3.Nf3: fast development and no early commitments. After 3...Bg4, h3 asks the bishop: Bxf3 Qxf3 gives you the bishop pair. After 3...dxe4 4.Nxe4 develop normally and castle.",
+    "traps": "Black often wants ...e5 or ...Nf6 with an easy game: keep pieces active and the centre open."}
+  ]},
+ {"id": "white-e4", "name": "White with 1.e4: one c3 plan", "note": "The same c3 and d4 idea in three openings, plus the Scandinavian.",
+  "chapters": [
+   {"name": "Ponziani", "color": "w", "set": "ponziani", "plan": "c3 prepares d4 for a two-pawn centre and frees a4 for the queen.", "traps": ""},
+   {"name": "Sicilian: Alapin", "color": "w", "set": "alapin", "plan": "1.e4 c5 2.c3 prepares d4, the same c3 idea as the Ponziani, with little theory.", "traps": ""},
+   {"name": "Scandinavian: 3.Nc3", "color": "w", "set": "scandi", "plan": "1.e4 d5 2.exd5 Qxd5 3.Nc3 gains time on the queen. Develop and castle.", "traps": ""}
+  ]},
+ {"id": "black-slav", "name": "Solid Black: 1.d4 d5 Slav", "note": "A calm answer to 1.d4.",
+  "chapters": [
+   {"name": "1.d4 d5: Slav", "color": "b", "set": "qgd", "plan": "1.d4 d5 and ...c6 keeps the centre firm and the light bishop free to come out to f5 or g4 before ...e6.", "traps": ""}
+  ]}
+]

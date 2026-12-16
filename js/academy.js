@@ -64,6 +64,29 @@ export function createAcademy(x) {
     else if (task.type === 'puzzle') { A.M = { type: 'puzzle', task, g: new Chess(task.fen), me: task.fen.split(' ')[1] === 'w' ? 'b' : 'w', step: 0, done: false, failed: false, msg: '', last: null, hint: false }; show(); later(550, oppPuzzle); }
     else if (task.type === 'quiz') { A.M = { type: 'quiz', task, chosen: null }; show(); }
     else if (task.type === 'line') { A.M = { type: 'line', task, g: new Chess(), i: 0, done: false, msg: '', arrow: false, last: null }; show(); later(400, advLine); }
+    else if (task.type === 'show') { A.M = { type: 'show', task, i: 0, done: task.pages.length < 2 }; show(); }
+    else if (task.type === 'tapset') { A.M = { type: 'tapset', task, marks: new Set(), checked: false, done: false, msg: '' }; show(); }
+    else if (task.type === 'reach') { A.M = { type: 'reach', task, fen: task.fen, sq: task.from, n: 0, done: false, msg: '', last: null }; show(); }
+  }
+  // ---------------- teaching boards: pages, tap the squares, reach a square ----------------
+  const FILES = 'abcdefgh';
+  const pmap = (fen) => { const m = {}; fen.split(' ')[0].split('/').forEach((row, ri) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } m[FILES[f] + (8 - ri)] = ch; f++; } }); return m; };
+  function pieceSteps(fen, sq, avoid) {   // where one piece can go on this board: blocked by every piece, no captures
+    const m = pmap(fen), p = (m[sq] || '').toLowerCase(), f0 = FILES.indexOf(sq[0]), r0 = +sq[1], out = [];
+    const ok = (f, r) => f >= 0 && f < 8 && r >= 1 && r <= 8, name = (f, r) => FILES[f] + r;
+    const slide = (dirs) => dirs.forEach(([df, dr]) => { let f = f0 + df, r = r0 + dr; while (ok(f, r) && !m[name(f, r)]) { out.push(name(f, r)); f += df; r += dr; } });
+    const jump = (ds) => ds.forEach(([df, dr]) => { const f = f0 + df, r = r0 + dr; if (ok(f, r) && !m[name(f, r)]) out.push(name(f, r)); });
+    const R = [[1, 0], [-1, 0], [0, 1], [0, -1]], B = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
+    if (p === 'r') slide(R); else if (p === 'b') slide(B); else if (p === 'q') slide([...R, ...B]); else if (p === 'k') jump([...R, ...B]);
+    else if (p === 'n') jump([[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]);
+    return out.filter((x) => !(avoid || []).includes(x));
+  }
+  function moveOne(fen, from, to) { const m = pmap(fen); m[to] = m[from]; delete m[from]; let rows = []; for (let r = 8; r >= 1; r--) { let row = '', e = 0; for (let f = 0; f < 8; f++) { const ch = m[FILES[f] + r]; if (ch) { if (e) row += e; e = 0; row += ch; } else e++; } if (e) row += e; rows.push(row); } return rows.join('/') + ' w - - 0 1'; }
+  function checkTapset() {
+    const M = A.M, want = new Set(M.task.squares), got = M.marks, miss = [...want].filter((x) => !got.has(x)), extra = [...got].filter((x) => !want.has(x));
+    M.checked = true; M.missing = miss; M.extra = extra;
+    if (!miss.length && !extra.length) { M.msg = `All ${want.size} squares. ${M.task.why}`; return taskDone(!M.miss); }
+    M.miss = true; M.msg = `${miss.length ? `Missing ${miss.length}` : ''}${miss.length && extra.length ? ', ' : ''}${extra.length ? `${extra.length} not right (marked red)` : ''}. Fix them and check again.`; show();
   }
   function taskDone(clean) {
     A.M.done = true; if (!clean) A.misses++;
@@ -228,6 +251,27 @@ export function createAcademy(x) {
           tcard = `<div class="card">${tnum}<h3>Play the line</h3><p class="lead">${esc(task.note)}</p><div class="oline">${list}</div>${fb}
             <div class="acts">${next}<button class="p-btn ghost" data-a="restart">Start over</button><button class="p-btn ghost" data-a="home">All lessons</button></div></div>`;
         }
+        if (M && M.type === 'show') {
+          const P = task.pages, pg = P[M.i];
+          bd = { fen: pg.fen, flip: !!pg.flip, hl: pg.hl || [], arrows: pg.arrows || [], dots: pg.dots || [], last: pg.last || null };
+          cap = task.replay ? `<span class="k">${esc(task.title)} · ${M.i} of ${P.length - 1}</span>${esc(pg.text)}` : `<span class="k">${esc(task.title)} · ${M.i + 1} of ${P.length}</span>${esc(pg.text)}`;
+          tcard = `<div class="card">${tnum}<h3>${esc(task.title)}</h3><div class="ac-page">${esc(pg.text)}</div>
+            <div class="p-meter" style="margin:10px 0"><i style="width:${(M.i / Math.max(1, P.length - 1) * 100).toFixed(2)}%"></i></div>
+            <div class="acts"><button class="p-btn" data-a="pg" data-v="-1" ${M.i ? '' : 'disabled'}>Previous</button><button class="p-btn primary" data-a="pg" data-v="1" ${M.i < P.length - 1 ? '' : 'disabled'}>Next ${icon('chevron')}</button>${task.replay ? `<button class="p-btn ghost" data-a="pgnote" ${M.i < P.length - 1 ? '' : 'disabled'}>Next note</button>` : ''}${M.done ? next : ''}<button class="p-btn ghost" data-a="home">All lessons</button></div>
+            <p class="small">Left and right arrow keys turn the pages.</p></div>`;
+        } else if (M && M.type === 'tapset') {
+          const red = M.checked ? M.extra || [] : [], miss = M.done ? [] : [];
+          bd = { fen: task.fen, flip: !!task.flip, hl: [...M.marks].filter((x) => !red.includes(x)), dots: M.done ? task.squares : miss, wrong: red };
+          cap = M.done ? '' : `<span class="k">Tap the squares</span>${esc(task.q)} Tap again to unmark.`;
+          tcard = `<div class="card">${tnum}<h3>${esc(task.q)}</h3><p class="small">Marked: ${M.marks.size}. Tap a square to mark it, tap again to unmark, then check.</p>${M.msg ? `<div class="fb ${M.done ? '' : 'warn'}">${esc(M.msg)}</div>` : ''}
+            <div class="acts">${M.done ? next : `<button class="p-btn primary" data-a="tcheck" ${M.marks.size ? '' : 'disabled'}>Check</button><button class="p-btn ghost" data-a="tclear">Clear</button>`}<button class="p-btn ghost" data-a="home">All lessons</button></div></div>`;
+        } else if (M && M.type === 'reach') {
+          const steps = !M.done && A.pick ? pieceSteps(M.fen, M.sq, task.avoid) : [];
+          bd = { fen: M.fen, last: M.last, pick: A.pick, dots: steps, hl: [task.to], wrong: task.avoid || [] };
+          cap = M.done ? '' : `<span class="k">Reach ${task.to}</span>Tap the piece on ${M.sq}, then a square. Moves so far: ${M.n}.`;
+          tcard = `<div class="card">${tnum}<h3>Reach ${esc(task.to)}</h3><p class="lead">${esc(task.note)}</p><p class="small">Target: ${esc(task.to)} (outlined). ${task.avoid && task.avoid.length ? `Forbidden: ${task.avoid.map(esc).join(', ')} (red).` : ''} Moves: ${M.n}.</p>${M.msg ? `<div class="fb ${M.done && !M.miss ? '' : 'warn'}">${esc(M.msg)}</div>` : ''}
+            <div class="acts">${M.done ? next : ''}<button class="p-btn ghost" data-a="restart">Start over</button><button class="p-btn ghost" data-a="home">All lessons</button></div></div>`;
+        }
       }
       body = head + tcard;
     }
@@ -238,7 +282,7 @@ export function createAcademy(x) {
     const s = summary(), due = dueList(), n = s.next;
     return `<div class="card"><span class="p-micro">Academy</span><h2>${s.done} of ${s.total} lessons done</h2>
       <div class="p-meter"><i style="width:${s.total ? (s.done / s.total * 100).toFixed(2) : 0}%"></i></div>
-      <p class="small">Endgame first, then tactics, mates, rook endings, defence and your opening. Each lesson is short and ends with tasks on the board. Finished lessons come back for review at 1, 3, 7, 14, 30 and 60 days.</p>
+      <p class="small">In Waitzkin's order: the pieces and how they work together, opening principles, endgames, tactics and mates, strategy, attack, defence, the mind, classic games and your opening. Each lesson is short and ends with tasks on the board. Finished lessons come back for review at 1, 3, 7, 14, 30 and 60 days.</p>
       <div class="acts">${n ? `<button class="p-btn primary" data-a="open" data-v="${esc(n.id)}">${icon('play')}${s.done ? 'Continue' : 'Start'}: ${esc(n.title)}</button>` : ''}<button class="p-btn ${due.length ? 'accent-outline' : 'ghost'}" data-a="review" ${due.length ? '' : 'disabled'}>Review due (${due.length})</button></div></div>`
       + DATA.units.map((u) => {
         const ls = DATA.lessons.filter((l) => l.unit === u.id), d = ls.filter((l) => P.l[l.id] && P.l[l.id].done).length;
@@ -258,6 +302,10 @@ export function createAcademy(x) {
     if (a === 'takeback') return takeBack();
     if (a === 'hint') return hintTb();
     if (a === 'solve') return solvePuzzle();
+    if (a === 'pg') { const n = M.task.pages.length; M.i = Math.max(0, Math.min(n - 1, M.i + +b.dataset.v)); if (M.i === n - 1 && !M.done) { M.done = true; } return show(); }
+    if (a === 'pgnote') { const P = M.task.pages; let k = M.i + 1; while (k < P.length - 1 && !P[k].key) k++; M.i = Math.min(k, P.length - 1); if (M.i === P.length - 1) M.done = true; return show(); }
+    if (a === 'tcheck') return checkTapset();
+    if (a === 'tclear') { M.marks.clear(); M.checked = false; M.msg = ''; return show(); }
     if (a === 'opt') { const i = +b.dataset.v; if (M.done) return; if (i === M.task.answer) { M.chosen = i; taskDone(M.miss !== true); } else { M.chosen = i; M.miss = true; show(); } }
   });
 
@@ -273,6 +321,16 @@ export function createAcademy(x) {
       if (M.type === 'tb' && !M.slip && !M.busy && M.g.turn() === M.task.me) pickMove(M.g.fen(), myTb);
       else if (M.type === 'puzzle' && M.g.turn() === M.me) pickMove(M.g.fen(), myPuzzle);
       else if (M.type === 'line' && M.g.turn() === M.task.me) pickMove(M.g.fen(), myLine);
+      else if (M.type === 'tapset') { M.marks.has(s) ? M.marks.delete(s) : M.marks.add(s); M.checked = false; M.msg = ''; show(); }
+      else if (M.type === 'reach') {
+        if (s === M.sq) { A.pick = A.pick ? null : s; return show(); }
+        if (!A.pick) { if (pmap(M.fen)[s]) { M.msg = 'Move the piece on ' + M.sq + '.'; return show(); } A.pick = M.sq; }
+        const steps = pieceSteps(M.fen, M.sq, M.task.avoid);
+        if (!steps.includes(s)) { M.msg = (M.task.avoid || []).includes(s) ? `${s} is forbidden: a black pawn attacks it.` : `It cannot go to ${s} from ${M.sq}.`; return show(); }
+        M.fen = moveOne(M.fen, M.sq, s); M.last = M.sq + s; M.sq = s; M.n++; A.pick = null; M.msg = '';
+        if (s === M.task.to) { const par = M.task.par; if (M.n > par) M.miss = true; M.msg = M.n <= par ? `Reached in ${M.n} move${M.n === 1 ? '' : 's'}: the fewest possible.` : `Reached in ${M.n} moves. The fewest possible is ${par}. Start over to find it.`; return taskDone(M.n <= par); }
+        show();
+      }
     },
     badge: () => data().then(badge),
     summary, open: openLesson,

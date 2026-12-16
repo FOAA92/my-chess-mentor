@@ -65,6 +65,19 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   (each holds its own copy of every personal localStorage key; switching saves the current set as mcm.bundle.<id> and loads
   the other), what is stored, backup file (optionally with downloaded games from IndexedDB), restore, reset profile, reset
   everything (localStorage mcm.*, IndexedDB mcm-patterns, Cache Storage mcm-*). Any new personal key must start with mcm.
+- Remy's walkthrough fixes: LIVE (2026-12-15, evening). Feedback list in FLOW My-Chess-Mentor/Feedback-Remy_2026-12-15.md.
+  Layout: the board is the centre on every page (css --bsz: as big as the screen height allows; the side panel scrolls on its
+  own), player bars above and below with names, captured pieces and material lead, a capture chip and flash on the board
+  (app.js trays()). Review: move panel first (#rv-focus, drawFocus: label, best move, what happened, options with pros and
+  cons for EVERY move, both sides, noteFor per row, cached in rev.allNotes), show-the-best-move toggle, play from here,
+  opening name (data/eco.json, tools/build_eco.py), back to My games, share (link with the game in the hash #review=,
+  copy PGN or FEN, open on Lichess), clickable labels in the report, hover readout on the win chance graph, hint and
+  solution buttons at once in key moments, more key moments (review.js keyMoments: up to 8 errors, 3 only-moves),
+  reveal is a toggle. Keyboard shortcuts everywhere (press ?). Famous players: Play > Opponent > Famous player
+  (data/greats, tools/build_greats.py; book first, then Maia at a chosen strength with a style lean; names only, no
+  portraits or voices). Academy v2: 65 lessons in 13 units in Waitzkin's order (pieces, opening principles, endgames,
+  tactics, mates, strategy, attack, defence, mind, classic games, Ponziani) with task types show, tapset, reach
+  (academy.js). Look and feel: every change plays a sample on the board. My patterns explains the time controls.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

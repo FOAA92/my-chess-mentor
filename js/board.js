@@ -15,7 +15,7 @@ export class Board {
     });
   }
   xy(s) { const f = F.indexOf(s[0]), r = +s[1] - 1; return this.o.flip ? [(7 - f) * S, r * S] : [f * S, (7 - r) * S]; }
-  // o: {fen, flip, last: 'e2e4', badge: {sq, key}, arrows: ['e2e4'], hl: ['f7'], pick: 'e2', dots: ['e4'], check: 'e8'}
+  // o: {fen, flip, last: 'e2e4', wrong: ['d5'] (red squares), badge: {sq, key}, arrows: ['e2e4'], hl: ['f7'], pick: 'e2', dots: ['e4'], check: 'e8'}
   set(o) { this.o = Object.assign({ flip: this.o.flip }, o); this.draw(); }
   draw() {
     const o = this.o, fen = (o.fen === 'start' ? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR' : o.fen).split(' ')[0];
@@ -26,6 +26,7 @@ export class Board {
       if (o.last && (s === o.last.slice(0, 2) || s === o.last.slice(2, 4))) h += `<rect class="last" x="${x}" y="${y}" width="40" height="40"/>`;
       if (o.check === s) h += `<rect class="chk" x="${x}" y="${y}" width="40" height="40"/>`;
     }
+    (o.wrong || []).forEach((s) => { const [x, y] = this.xy(s); h += `<rect class="wrong" x="${x}" y="${y}" width="40" height="40"/>`; });
     (o.hl || []).forEach((s) => { const [x, y] = this.xy(s); h += `<rect class="hint" x="${x + 2}" y="${y + 2}" width="36" height="36" rx="3"/>`; });
     if (o.pick) { const [x, y] = this.xy(o.pick); h += `<rect class="pick" x="${x + 1.5}" y="${y + 1.5}" width="37" height="37" rx="3"/>`; }
     for (let i = 0; i < 8; i++) {

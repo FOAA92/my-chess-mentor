@@ -14,7 +14,22 @@ export const BUILT_IN = [
 
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } };
 export const mine = () => read();
-export function all() { return [...BUILT_IN.map((p) => ({ ...p, kind: 'style' })), ...read()]; }
+export function all() { return [...BUILT_IN.map((p) => ({ ...p, kind: 'style' })), ...read(), ...GREATS]; }
+
+// Famous players (data/greats, built by tools/build_greats.py from public game collections): their own opening moves
+// from their games, then the human-like model with a style lean. Index first; each opening book only when picked.
+let GREATS = [];
+export const greats = () => GREATS;
+export async function loadGreats() {
+  if (GREATS.length) return GREATS;
+  try { const r = await fetch('data/greats/index.json'); GREATS = (await r.json()).map((g) => ({ ...g, elo: 2600, note: `Plays ${g.name}'s own opening moves from ${g.games} games (${g.from} to ${g.to}) while a position came up in ${MIN_SEEN}+ of them, then the human-like model with a lean to this style. A model of the moves, not the real player's thinking.` })); }
+  catch (e) { GREATS = []; }
+  return GREATS;
+}
+export async function withBook(p) {
+  if (!p || p.kind !== 'great' || p.book) return p;
+  const r = await fetch(`data/greats/${p.id}.json`); p.book = await r.json(); return p;
+}
 export function get(id) { return all().find((p) => p.id === id) || null; }
 export function save(p) { const L = read().filter((x) => x.id !== p.id); L.unshift(p); try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) { throw new Error('Storage full: remove an old personality first.'); } return p; }
 export function remove(id) { try { localStorage.setItem(KEY, JSON.stringify(read().filter((x) => x.id !== id))); } catch (e) { /* ignore */ } }

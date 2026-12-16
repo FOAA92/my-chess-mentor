@@ -9,7 +9,7 @@ import { createOpponent } from './opponent.js';
 const KEY = 'mcm.patterns.v1';
 const p2 = (x) => (x * 100).toFixed(2) + '%', sgn = (x) => (x >= 0 ? '+' : '') + (x * 100).toFixed(2);
 const fmtDate = (t) => new Date(t * 1000).toLocaleDateString('en-CA');
-const TCN = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', daily: 'Daily' };
+const TCN = { bullet: 'Bullet (under 3 min)', blitz: 'Blitz (3 to under 10 min)', rapid: 'Rapid (10 min or more)', daily: 'Daily (days per move)' };
 
 export function createPatterns(x) {
   const { board, $, esc, icon, caption, toast, evalBar, engine, getUser, setUser, openReview, openLesson, openTrain } = x;
@@ -101,6 +101,7 @@ export function createPatterns(x) {
       ${f.range === 'custom' ? `<label class="field"><span class="p-micro">From</span><input class="sel" type="date" data-f="from" value="${esc(f.from)}"></label><label class="field"><span class="p-micro">To</span><input class="sel" type="date" data-f="to" value="${esc(f.to)}"></label>` : ''}
       <label class="field"><span class="p-micro">Opponent</span><select class="sel" data-f="opp">${[['any', 'Any strength'], ['weaker', 'Weaker (75+ below)'], ['similar', 'Similar (within 74)'], ['stronger', 'Stronger (75+ above)']].map(([k, t]) => `<option value="${k}" ${f.opp === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label></div>
       <div class="pt-frow">${S.TC.map((t) => chip(f.tc.includes(t), 'tc', t, TCN[t])).join('')}<span class="pt-sep"></span>${[['both', 'Both colours'], ['w', 'White'], ['b', 'Black']].map(([k, t]) => chip(f.color === k, 'color', k, t)).join('')}<span class="pt-sep"></span>${chip(f.rated, 'rated', '', 'Rated only')}${chip(f.compare, 'compare', '', 'Compare with before')}</div>
+      <p class="small pt-tcx">Time controls on chess.com, from the estimated game time (minutes plus 40 times the increment in seconds): Bullet under 3 minutes, Blitz 3 to under 10, Rapid 10 or more (so a 10-minute game is Rapid), Daily: days per move. Each has its own rating.</p>
       ${f.drill.length ? `<div class="pt-frow">${f.drill.map((d, i) => `<button class="pt-chip on" data-a="undrill" data-v="${i}">${esc(d.label || d.value)} ${icon('x')}</button>`).join('')}<button class="p-btn ghost" data-a="clear">Clear</button></div>` : ''}</div>`;
   }
   function cards(rs) {

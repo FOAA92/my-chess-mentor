@@ -40,10 +40,12 @@
 
     <div class="rv">
       <div class="boardcol">
+        <div class="pbar top" id="pbTop"><span class="nm"></span><span class="tray"></span><span class="adv"></span></div>
         <div class="brow">
           <div class="ebar" id="ebar" aria-hidden="true"><i id="efill"></i><span id="etxt"></span></div>
-          <div class="bbox"><svg id="board" viewBox="0 0 320 320" role="img" aria-label="Chess board"></svg></div>
+          <div class="bbox"><svg id="board" viewBox="0 0 320 320" role="img" aria-label="Chess board"></svg><div class="capchip" id="capchip" aria-live="polite"></div></div>
         </div>
+        <div class="pbar bot" id="pbBot"><span class="nm"></span><span class="tray"></span><span class="adv"></span></div>
         <div class="caption" id="cap" aria-live="polite"></div>
         <div class="navrow" id="nav" hidden>
           <button class="p-btn" id="bStart" aria-label="Start of game"><svg class="i" viewBox="0 0 24 24" data-icon="first"></svg></button>
@@ -55,7 +57,7 @@
         <section class="p-panel tracepanel" id="tracepanel" hidden>
           <div class="p-panel-h"><span class="p-caps">Your winning chance</span><span class="meta" id="tmeta"></span></div>
           <div class="p-panel-b">
-            <div class="trace" id="trace" role="img" aria-label="Your winning chance over the game; tap to jump to a move"><svg class="p-chart" id="tsvg"></svg></div>
+            <div class="trace" id="trace" role="img" aria-label="Your winning chance over the game; tap to jump to a move"><svg class="p-chart" id="tsvg"></svg><div class="ttip" id="ttip" hidden></div></div>
             <div class="legend" id="legend"></div>
           </div>
         </section>
@@ -77,6 +79,8 @@
 </div>
 <div class="p-pop" id="appear" role="dialog" aria-label="Appearance"></div>
 <div class="p-toast" id="toast" role="status"></div>
+<div class="kpop" id="keyspop" role="dialog" aria-label="Keyboard shortcuts"></div>
+<div class="kpop" id="sharepop" role="dialog" aria-label="Share"></div>
 <div class="p-tip" id="tip"></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">

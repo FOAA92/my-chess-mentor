@@ -91,12 +91,13 @@ export function accuracy(rv, c, from = 0, to = 1e9) {
   return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : 0;
 }
 
-// Your key moments: errors first by size (max 4), plus up to 2 only-moves; shown in game order.
+// Your key moments: errors first by size (up to 8), inaccuracies to reach at least 4, plus up to 3 only-moves; game order.
+// (Remy 2026-12-15: more moments.) Every other move is still explained in the move panel of Review.
 export function keyMoments(rv, c) {
   const mine = rv.rows.filter((r) => r.color === c);
-  const errs = mine.filter((r) => ['blunder', 'mistake', 'missed'].includes(r.key)).sort((a, b) => b.loss - a.loss).slice(0, 4);
-  const extra = errs.length < 2 ? mine.filter((r) => r.key === 'inacc').sort((a, b) => b.loss - a.loss).slice(0, 2 - errs.length) : [];
-  const good = mine.filter((r) => r.key === 'only').slice(0, 2);
+  const errs = mine.filter((r) => ['blunder', 'mistake', 'missed'].includes(r.key)).sort((a, b) => b.loss - a.loss).slice(0, 8);
+  const extra = errs.length < 4 ? mine.filter((r) => r.key === 'inacc').sort((a, b) => b.loss - a.loss).slice(0, 4 - errs.length) : [];
+  const good = mine.filter((r) => r.key === 'only').slice(0, 3);
   return [...errs, ...extra, ...good].sort((a, b) => a.i - b.i).map((r) => r.i);
 }
 export const isError = (r) => ['blunder', 'mistake', 'missed', 'inacc'].includes(r.key);

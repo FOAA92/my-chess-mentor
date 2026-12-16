@@ -132,6 +132,7 @@ export class Board3D {
       pick: new THREE.MeshBasicMaterial({ ...base, color: accent.clone().multiplyScalar(2), map: outline(false) }),
       hint: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-warn', '#ffc224')).multiplyScalar(1.4), map: outline(true) }),
       check: new THREE.MeshBasicMaterial({ ...base, map: radial([[0, 'rgba(255,46,85,1)'], [0.45, 'rgba(255,46,85,0.55)'], [1, 'rgba(255,46,85,0)']]), color: new THREE.Color(1.6, 1.6, 1.6) }),
+      wrong: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-bad', '#ff2e55')), opacity: 0.45 }),
       dot: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-accent-hi', '#b266ff')).multiplyScalar(1.3), opacity: 0.9 }),
       arrow: new THREE.MeshBasicMaterial({ ...base, color: info.clone().multiplyScalar(1.25), opacity: 0.82, depthTest: false }),
     };
@@ -227,6 +228,7 @@ export class Board3D {
     const plane = (s, mat, y, sc = 1) => { const m = new THREE.Mesh(this.sq, mat); m.position.copy(sqPos(s)); m.position.y = y; m.scale.setScalar(sc); m.renderOrder = 2; ov.add(m); };
     const hl = this.opt.highlight; if (o.last && hl !== 'off') { const mat = hl === 'fill' ? this.om.lastFill : this.om.last; plane(o.last.slice(0, 2), mat, 0.004, 0.97); plane(o.last.slice(2, 4), mat, 0.004, 0.97); }
     if (o.check) plane(o.check, this.om.check, 0.006, 1.25);
+    (o.wrong || []).forEach((s) => plane(s, this.om.wrong, 0.007, 0.9));
     (o.hl || []).forEach((s) => plane(s, this.om.hint, 0.008, 0.94));
     if (o.pick) plane(o.pick, this.om.pick, 0.009, 0.96);
     (o.dots || []).forEach((s) => { const m = new THREE.Mesh(this.map[s] ? this.ringG : this.dotG, this.om.dot); m.position.copy(sqPos(s)); m.position.y = 0.012; m.renderOrder = 3; ov.add(m); });

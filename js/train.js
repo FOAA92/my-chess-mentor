@@ -147,7 +147,7 @@ export function createTrain(x) {
           <p class="lead">${esc(M.msg || (yourTurn ? 'One move at a time. A wrong move ends it as a miss.' : ''))}</p>
           ${M.done && M.rated ? `<p class="pz-rate">Puzzle rating <b>${r2(P.state.rating)}</b> <span class="${M.delta >= 0 ? 'up' : 'down'}">${sign(M.delta)}</span></p>` : ''}
           ${M.done || M.failed ? `<p class="small">This puzzle: ${p.rating}. Themes: ${esc(p.themes.map((t) => P.THEME_NAMES[t] || t).join(', '))}. <a href="https://lichess.org/training/${esc(p.id)}" target="_blank" rel="noopener">Open on Lichess</a></p>` : ''}
-          <div class="acts">${M.rush ? '' : M.done ? `<button class="p-btn primary" data-a="pz-next">Next puzzle ${icon('chev')}</button>` : `<button class="p-btn ghost" data-a="pz-hint">Hint${M.rated ? ' (counts as a miss)' : ''}</button><button class="p-btn ghost" data-a="pz-solve">Show solution</button>`}
+          <div class="acts">${M.rush ? '' : M.done ? `<button class="p-btn primary" data-a="pz-next">Next puzzle ${icon('chev')}</button>` : `<button class="p-btn accent-outline" data-a="pz-hint">${icon('bulb')}Hint${M.rated ? ' (counts as a miss)' : ''}</button><button class="p-btn ghost" data-a="pz-solve">${icon('eye')}Show the solution</button>`}
           ${M.rush ? '' : '<button class="p-btn ghost" data-a="pz-quit">Back</button>'}</div></div>`;
       } else if (M && M.type === 'rushend') {
         body = `<div class="card"><span class="p-micro">Rush · ${M.R.min} min</span><h2>${M.R.solved} solved${M.record ? ' · new best' : ''}</h2><p class="lead">Best before: ${M.best}. Misses: ${M.R.strikes} of 3.</p>

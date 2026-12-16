@@ -19,3 +19,5 @@ Scripts used to build the files in assets/. They run on a developer machine, not
 
 - build_battle_assets.mjs: builds assets/battle from the KayKit Adventurers and Skeletons packs (needs @gltf-transform and meshoptimizer installed where you run it).
 - test_battle.mjs: node test for Battle mode rules, plus the attacker win rate table for every piece pairing.
+
+- test_party.mjs: party minigame checks (no errors, sane scores, skill matters, even matches close). Run: node tools/test_party.mjs

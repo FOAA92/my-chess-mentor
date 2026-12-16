@@ -22,7 +22,9 @@ import { createPlayCoach } from './playcoach.js';
 import { openingName } from './patterns_stats.js';
 import { createPlaybookUI } from './playbook_ui.js';
 import * as PD from './patterns_data.js';
-import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS } from './battle.js';
+import { GAMES as PGAMES_OBJ } from './party_games.js';
+const PGAMES = Object.values(PGAMES_OBJ);
+import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS, CONTESTS as BCONTESTS } from './battle.js';
 import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arcade.js';
 import { CLASSES as BCLASSES } from './battle_rules.js';
 
@@ -213,7 +215,8 @@ function drawPlay() {
         : opp.kind === 'persona' ? `<label class="field"><span class="p-micro">Personality</span><select class="sel" id="persona">${Personas.all().filter((x) => x.kind !== 'great').map((x) => `<option value="${esc(x.id)}" ${opp.persona === x.id ? 'selected' : ''}>${esc(x.name)} (${x.elo})</option>`).join('')}</select></label>`
         : `<label class="field"><span class="p-micro">Its rating (600 to 2600)</span><input class="sel" id="elo" type="number" min="600" max="2600" step="10" value="${opp.elo}"></label>`}
       <label class="field"><span class="p-micro">Game type</span><select class="sel" id="bmode">${BMODES.map(([v, t]) => `<option value="${v}" ${battle.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      ${battle.mode !== 'off' ? `<label class="field"><span class="p-micro">Fights</span><select class="sel" id="bresolve">${BRESOLVE.map(([v, t]) => `<option value="${v}" ${battle.resolve === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${battle.mode !== 'off' ? `<label class="field"><span class="p-micro">A capture is settled by</span><select class="sel" id="bcontest">${BCONTESTS.map(([v, t]) => `<option value="${v}" ${battle.contest === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="field"><span class="p-micro">Who plays</span><select class="sel" id="bresolve">${BRESOLVE.map(([v, t]) => `<option value="${v}" ${battle.resolve === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="field"><span class="p-micro">Your team</span><select class="sel" id="bteam">${BTEAMS.map(([v, t]) => `<option value="${v}" ${battle.team === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="field"><span class="p-micro">His fighting skill</span><select class="sel" id="bfoe">${BFOES.map(([v, t]) => `<option value="${v}" ${battle.foe === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${battle.resolve !== 'quick' ? `<label class="field"><span class="p-micro">Fight graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}` : ''}
@@ -227,6 +230,7 @@ function drawPlay() {
     ${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
     ${battle.mode !== 'off' ? `<p class="small">Battle chess: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, a piece fighting on a square of its own colour gets +10%, and damage carries over to the next fight.${play.btlOn && play.btl.mode === battle.mode ? '' : ' Your choices here start with your next New game.'}</p>` : ''}
     ${battle.mode !== 'off' ? `<details class="bt-help"><summary>How fights work</summary><p class="small">Keys: A and D or the arrows move, J or Space attack, K block (hold), L dodge, I special. On a phone, the buttons on screen. Block when he swings, dodge his special, hit back while he recovers. You can always let the computer fight for you or skip to the result.</p><ul class="small">${['p', 'n', 'b', 'r', 'q', 'k'].map((t) => `<li><b>${BCLASSES[t].name}:</b> ${BCLASSES[t].hp} health. ${esc(BCLASSES[t].tip)}</li>`).join('')}</ul></details>` : ''}
+    ${battle.mode !== 'off' && battle.contest !== 'fight' ? `<details class="bt-help"><summary>How minigames work</summary><p class="small">A random minigame, 45 seconds, you against the piece you attack (or that attacks you). Win and the capture goes through; lose and the attacker is removed, as in a fight. A tie goes to the attacker. Move by touch and drag, or WASD and the arrows; Dash with the button, Space or J. Power-ups favour whoever is behind. Wounded pieces move a little slower. Practise each one in Arena, Party.</p><ul class="small">${PGAMES.map((g) => `<li><b>${g.name}:</b> ${esc(g.goal)} ${esc(g.how)}</li>`).join('')}</ul></details>` : ''}
     ${battle.mode === 'arcade' ? `<div class="bx-list">${BEXTRAS.map(([k, n, tip]) => `<div class="togrow"><button class="p-toggle" role="switch" data-bx="${k}" aria-checked="${!!battle.extras[k]}" aria-label="${n}"></button><span><b>${n}.</b> ${tip}</span></div>`).join('')}</div>` : ''}
     <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn danger" id="resign">Resign</button></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
@@ -426,6 +430,7 @@ $('#s-play').addEventListener('change', (e) => {
   if (e.target.id === 'gelo') { opp.gelo = +e.target.value; saveOpp(); }
   if (e.target.id === 'bmode') { battle.mode = e.target.value; saveBattle(); if (play.over || !play.game.history().length) { play.btl = newBattleState(play.me); play.btlOn = play.btl.on; } drawPlay(); return; }
   if (e.target.id === 'bfoe') { battle.foe = e.target.value; saveBattle(); return; }
+  if (e.target.id === 'bcontest') { battle.contest = e.target.value; saveBattle(); drawPlay(); return; }
   if (e.target.id === 'bresolve') { battle.resolve = e.target.value; saveBattle(); drawPlay(); return; }
   if (e.target.id === 'bteam') { battle.team = e.target.value; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } return; }
   if (e.target.id === 'bgfx') { battle.gfx = e.target.value; saveBattle(); return; }

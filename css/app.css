@@ -460,3 +460,21 @@ body.kids .p-rail-btn[data-sec="patterns"], body.kids .p-rail-btn[data-sec="play
 .bt-turn { display: none; position: absolute; top: 112px; left: 0; right: 0; text-align: center; font-size: 12px; opacity: .7; margin: 0; }
 @media (orientation: portrait) and (pointer: coarse) { .bt-turn { display: block; } }
 .bt-help { margin: 6px 0; } .bt-help summary { cursor: pointer; color: var(--ui-t1); font-size: var(--ui-fs-sm); } .bt-help ul { margin: 6px 0 0 18px; padding: 0; }
+/* Party minigames (js/party.js) */
+.party .bt-top { top: auto; right: auto; left: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); justify-content: flex-start; max-width: 58vw; z-index: 2; }
+.party .bt-pad { justify-content: flex-end; }
+.pt-score { font-family: var(--ui-mono, monospace); font-size: 30px; font-weight: 800; line-height: 1; text-shadow: 0 0 14px currentColor; }
+.pt-pow { font-size: 12px; color: var(--ui-t2); min-height: 15px; }
+.bt-time.low { color: #ff4d6d; text-shadow: 0 0 12px rgba(255,77,109,.8); }
+.pt-intro { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(92vw, 460px); max-height: 86vh; overflow: auto; padding: 18px 20px; border-radius: 16px;
+  background: rgba(17,16,21,.86); border: 1px solid var(--ui-glass-line, rgba(178,102,255,.32)); backdrop-filter: blur(10px); box-shadow: 0 0 40px rgba(143,0,255,.25); z-index: 3; }
+.pt-intro[hidden] { display: none; }
+.pt-intro h2 { margin: 4px 0 6px; font-size: 26px; }
+.pt-intro .pt-goal { color: var(--ui-t1); font-weight: 600; font-size: 17px; }
+.pt-intro p { margin: 6px 0; color: var(--ui-t2); }
+.pt-intro .p-btn { margin-top: 10px; width: 100%; min-height: 48px; font-size: 16px; }
+.pt-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; margin: 8px 0; }
+.pt-card { text-align: left; padding: 12px; border-radius: 12px; border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t1); cursor: pointer; }
+.pt-card:hover, .pt-card:focus-visible { border-color: var(--ui-accent-hi); }
+.pt-card b { display: block; font-size: 16px; margin-bottom: 4px; }
+.pt-card span { color: var(--ui-t2); font-size: 13px; }

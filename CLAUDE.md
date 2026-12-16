@@ -112,6 +112,12 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   legal chess, so chess.js and the engine keep working. Board markers via board.set({ marks: [{ sq, kind }] }) in 2D and 3D.
   Fight feel: input buffer 0.15 s, hit stop, screen shake, vibration. Arena > Fight ladder (mcm.ladder.v1): six fights
   in a row, pawn to king. Battle games keep their own move list (play.btl.moves) and cannot go to Review.
+- Party minigames v1 (2026-12-16, proof of concept, Remy: minigames before new fighters): Play > A capture is settled by =
+  A fight, A minigame, Mix (mcm.battle.v1 contest). js/party_games.js (rules only, testable in node: Gem Rush, Meteor Storm,
+  Ring Out; 45 s, 12 by 12 arena, stick plus Dash, power-ups weighted to whoever is behind, traps with a warning, tie goes to
+  the attacker, wounded pieces a little slower), js/party.js (canvas 2D runner, glow sprites, touch stick, intro card, skip),
+  Arena > Party (practice each, Party night best of three, mcm.party.v1). Tests: node tools/test_party.mjs.
+  Research: FLOW Operations/Live/Claude/Intel/Fight-Game-Build/ (Dossier.md, Brief.html).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

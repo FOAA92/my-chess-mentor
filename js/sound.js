@@ -53,6 +53,8 @@ export const sound = {
     else if (kind === 'shoot') tone(t, 900, 0.22, 0.12, 'sawtooth', 0.25);
     else if (kind === 'heal') [523.25, 783.99, 1046.5].forEach((f, i) => tone(t + i * 0.07, f, 0.5, 0.08, 'sine'));
     else if (kind === 'ko') { tone(t, 220, 0.7, 0.3, 'sawtooth', 0.3); noise(t, 180, 0.6, 0.4, 0.5); }
+    else if (kind === 'coin') { tone(t, 1318.5, 0.09, 0.09, 'square', 0.4); tone(t + 0.06, 1975.5, 0.16, 0.08, 'square', 0.4); }
+    else if (kind === 'power') [392, 523.25, 659.25, 1046.5].forEach((f, i) => tone(t + i * 0.05, f, 0.3, 0.09, 'triangle'));
     else if (kind === 'fight') { tone(t, 392, 0.18, 0.14, 'square'); tone(t + 0.12, 587.33, 0.35, 0.14, 'square'); }
     else if (kind === 'promote') { knock(pack, t); [784, 1046.5].forEach((f, i) => tone(t + 0.05 + i * 0.08, f, 0.4, 0.14, 'triangle')); }
   },

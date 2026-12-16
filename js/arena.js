@@ -7,7 +7,8 @@ import * as Personas from './personas.js';
 import { CLASSES } from './battle_rules.js';
 import { battle, gfxLevel } from './battle.js';
 
-const RK = 'mcm.ranked.v1', TK = 'mcm.tourney.v1', LK = 'mcm.ladder.v1';
+const RK = 'mcm.ranked.v1', TK = 'mcm.tourney.v1', LK = 'mcm.ladder.v1', PK = 'mcm.party.v1';
+import { GAMES as PGAMES } from './party_games.js';
 const LADDER = ['p', 'n', 'b', 'r', 'q', 'k'];
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } };
@@ -29,13 +30,13 @@ export function entrantName(e) {
 }
 export function createArena(x) {
   const { $, esc, icon, toast, caption, board, engine, maia, Maia, startRanked, boardIntoView, ratingHint } = x;
-  const S = { tab: 'ranked', T: read(TK, null), run: false, g: null, speed: 'normal', pick: [], lad: { me: 'n', run: null } };
+  const S = { tab: 'ranked', T: read(TK, null), run: false, g: null, speed: 'normal', pick: [], lad: { me: 'n', run: null }, pty: { me: 'n', foe: 'normal', night: null } };
   const el = () => $('#s-arena');
   const saveT = () => write(TK, S.T);
 
   function draw() {
-    const TABS = [['ranked', 'Ranked'], ['tourney', 'Tournaments'], ['ladder', 'Fight ladder']];
-    el().innerHTML = `<div class="p-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div>${S.tab === 'ranked' ? rankedHtml() : S.tab === 'ladder' ? ladderHtml() : tourHtml()}`;
+    const TABS = [['ranked', 'Ranked'], ['tourney', 'Tournaments'], ['ladder', 'Fight ladder'], ['party', 'Party']];
+    el().innerHTML = `<div class="p-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div>${S.tab === 'ranked' ? rankedHtml() : S.tab === 'ladder' ? ladderHtml() : S.tab === 'party' ? partyHtml() : tourHtml()}`;
     if (S.tab === 'ranked' || !S.g) { board.set({ fen: S.g ? S.g.fen() : 'start' }); caption(''); }
   }
   // Fight ladder: the arcade part of Battle chess on its own. Pick a fighter and beat six opponents in a row,
@@ -49,6 +50,32 @@ export function createArena(x) {
       ${R ? `<p class="status">Fight ${R.stage + 1} of 6: against the ${CLASSES[LADDER[R.stage]].name}. Your health ${(R.frac * 100).toFixed(2)}%.</p>` : ''}
       <div class="acts"><button class="p-btn primary" data-a="l-go">${R ? 'Next fight' : 'Start the ladder'}</button>${R ? '<button class="p-btn ghost" data-a="l-stop">Stop</button>' : ''}</div>
       <p class="small">Ladder fights won so far: ${L.wins}.</p></div>`;
+  }
+  // Party: the minigames from Battle chess on their own (practice, as Mario Party lets you try a minigame first),
+  // plus Party night: three random minigames, best of three. Results per minigame in mcm.party.v1.
+  const PSKILL = { easy: 0.2, normal: 0.5, hard: 0.85 };
+  function partyHtml() {
+    const P = read(PK, { g: {}, nights: { w: 0, l: 0 } }), N = S.pty.night;
+    const rec = (id) => { const r = P.g[id]; return r ? `Won ${r.w}, lost ${r.l}, best score ${r.best}` : 'Not played yet'; };
+    return `<div class="card"><span class="p-micro">Party</span><p class="small">The minigames from Battle chess, without the board. 45 seconds each, you against the computer. Power-ups favour whoever is behind; a tie goes to the attacker (you).</p>
+      <div class="spellbook" style="margin-top:8px">${LADDER.map((t) => `<button class="pt-chip" data-pme="${t}" aria-pressed="${S.pty.me === t}">${CLASSES[t].name}</button>`).join('')}</div>
+      <label class="field"><span class="p-micro">Computer skill</span><select class="sel" id="pFoe">${[['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']].map(([v, t]) => `<option value="${v}" ${S.pty.foe === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <div class="pt-cards">${Object.entries(PGAMES).map(([id, g]) => `<button class="pt-card" data-pg="${id}"><b>${g.name}</b><span>${esc(g.goal)} ${rec(id)}.</span></button>`).join('')}</div>
+      ${N ? `<p class="status">Party night: game ${N.i + 1} of 3. You ${N.w}, computer ${N.l}.</p>` : ''}
+      <div class="acts"><button class="p-btn primary" data-a="p-night">${N ? 'Next game' : 'Party night: best of three'}</button>${N ? '<button class="p-btn ghost" data-a="p-stop">Stop</button>' : ''}</div>
+      <p class="small">Party nights won ${P.nights.w}, lost ${P.nights.l}.</p></div>`;
+  }
+  async function partyPlay(game) {
+    const { runParty } = await import('./party.js');
+    const foe = LADDER[Math.floor(Math.random() * LADDER.length)];
+    const res = await runParty({ game, you: 'att', skill: PSKILL[S.pty.foe] ?? 0.5, att: { type: S.pty.me, color: 'w', frac: 1 }, def: { type: foe, color: 'b', frac: 1 }, square: 'e4', lowGfx: gfxLevel() === 'phone' });
+    const P = read(PK, { g: {}, nights: { w: 0, l: 0 } }), r = P.g[res.game] || (P.g[res.game] = { w: 0, l: 0, best: 0 }), won = res.winner === 'att';
+    if (won) r.w++; else r.l++; r.best = Math.max(r.best, res.scores[0]);
+    const N = S.pty.night;
+    if (N) { N.i++; if (won) N.w++; else N.l++; if (N.w >= 2 || N.l >= 2 || N.i >= 3) { if (N.w > N.l) P.nights.w++; else P.nights.l++; toast(N.w > N.l ? `You won Party night, ${N.w} to ${N.l}.` : `The computer won Party night, ${N.l} to ${N.w}.`, 'check'); S.pty.night = null; } }
+    write(PK, P);
+    window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'mini' } }));
+    draw();
   }
   async function ladderFight() {
     const R = S.lad.run || (S.lad.run = { stage: 0, frac: 1 });
@@ -150,7 +177,9 @@ export function createArena(x) {
   }
   let sec = () => 'arena';
   el().addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-a],[data-tab],[data-ent],[data-lme]'); if (!b) return;
+    const b = ev.target.closest('[data-a],[data-tab],[data-ent],[data-lme],[data-pme],[data-pg]'); if (!b) return;
+    if (b.dataset.pme) { S.pty.me = b.dataset.pme; return draw(); }
+    if (b.dataset.pg) return partyPlay(b.dataset.pg);
     if (b.dataset.lme) { S.lad.me = b.dataset.lme; return draw(); }
     if (b.dataset.tab) { S.tab = b.dataset.tab; return draw(); }
     if (b.dataset.ent) { const e = pool().find((p) => key(p) === b.dataset.ent), i = S.pick.findIndex((p) => key(p) === b.dataset.ent); if (i >= 0) S.pick.splice(i, 1); else if (S.pick.length < 8) S.pick.push(e); return draw(); }
@@ -161,8 +190,10 @@ export function createArena(x) {
     if (a === 't-run') { S.run = !S.run; if (S.run) { boardIntoView(); runLoop(); } return draw(); }
     if (a === 'l-go') return ladderFight();
     if (a === 'l-stop') { S.lad.run = null; return draw(); }
+    if (a === 'p-night') { if (!S.pty.night) S.pty.night = { i: 0, w: 0, l: 0, order: Object.keys(PGAMES).sort(() => Math.random() - 0.5) }; return partyPlay(S.pty.night.order[S.pty.night.i % S.pty.night.order.length]); }
+    if (a === 'p-stop') { S.pty.night = null; return draw(); }
     if (a === 't-end') { S.run = false; S.T = null; S.g = null; saveT(); return draw(); }
   });
-  el().addEventListener('change', (ev) => { if (ev.target.id === 'tSpeed') S.speed = ev.target.value; });
+  el().addEventListener('change', (ev) => { if (ev.target.id === 'tSpeed') S.speed = ev.target.value; if (ev.target.id === 'pFoe') S.pty.foe = ev.target.value; });
   return { draw, pause() { S.run = false; }, setSec(f) { sec = f; }, state: () => S };
 }

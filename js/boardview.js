@@ -7,12 +7,17 @@ const KEY = 'mcm.board.v1';
 const placement = (fen) => (!fen || fen === 'start' ? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR' : fen.split(' ')[0]);
 function squares(fen) { const m = {}; placement(fen).split('/').forEach((row, ri) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } m['abcdefgh'[f] + (8 - ri)] = ch; f++; } }); return m; }
 
+export const isPhone = () => { try { return Math.min(screen.width, screen.height) <= 820 && matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
+
 export class BoardView {
   constructor(svg, host, onTap) {
     this.svg = svg; this.host = host; this.onTap = onTap; this.b2 = new Board(svg, onTap); this.b3 = null; this.o = this.b2.o;
     this.v = { ...DEFAULTS };
     try { Object.assign(this.v, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* defaults */ }
     migrate(this.v); sound.on = this.v.soundOn; sound.setVolume(this.v.volume);
+    // Phones start in 2D (Remy 2026-12-16): clearer to tap and light on memory. 3D stays one tap away under Look and feel,
+    // and once someone picks a board mode on this device, that choice wins.
+    if (!this.v.modeChosen && isPhone()) this.v.mode = '2d';
     this.ready = this.v.mode === '3d' ? this.use3d().catch(() => {}) : Promise.resolve();
   }
   get is3d() { return this.v.mode === '3d' && !!this.b3; }
@@ -49,6 +54,7 @@ export class BoardView {
   // Change settings. A theme fills in all its options; changing one of those options by hand makes the theme "Custom".
   async update(ch) {
     if (ch.theme && THEMES[ch.theme]) { const t = THEMES[ch.theme]; ch = { ...ch }; THEME_KEYS.forEach((k) => { ch[k] = t[k]; }); }
+    if ('mode' in ch) this.v.modeChosen = true;
     Object.assign(this.v, ch); if (!ch.theme && THEME_KEYS.some((k) => k in ch)) this.v.theme = themeOf(this.v);
     if ('soundOn' in ch) sound.on = ch.soundOn; if ('volume' in ch) sound.setVolume(ch.volume);
     this.save();

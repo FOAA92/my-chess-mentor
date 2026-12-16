@@ -79,7 +79,8 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   tactics, mates, strategy, attack, defence, mind, classic games, Ponziani) with task types show, tapset, reach
   (academy.js). Look and feel: every change plays a sample on the board. My patterns explains the time controls.
 - Phone fixes (2026-12-16, after a friend's phone test): 3D player camera steeper on phones (polar 0.5), taps choose between the
-  piece hit and the square under the finger (board3d.js choosePick), phones use the low tier, the game in progress is saved
+  piece hit and the square under the finger (board3d.js choosePick), phones use the low tier, phones START IN 2D until the
+  person picks a mode on that device (boardview.js isPhone, v.modeChosen), the game in progress is saved
   in mcm.play_current.v1 and resumes after a reload, webglcontextlost switches to 2D (boardview.js lost3d). Test phones with
   taps on piece bodies, not square centres.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.

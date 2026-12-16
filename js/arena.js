@@ -4,8 +4,11 @@
 // Ratings of the human-like opponents are on the Lichess blitz scale, so yours is too. Stored in mcm.ranked.v1 and
 // mcm.tourney.v1 (per profile).
 import * as Personas from './personas.js';
+import { CLASSES } from './battle_rules.js';
+import { battle, gfxLevel } from './battle.js';
 
-const RK = 'mcm.ranked.v1', TK = 'mcm.tourney.v1';
+const RK = 'mcm.ranked.v1', TK = 'mcm.tourney.v1', LK = 'mcm.ladder.v1';
+const LADDER = ['p', 'n', 'b', 'r', 'q', 'k'];
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } };
 export const ranked = () => read(RK, { rating: null, games: [] });
@@ -26,14 +29,45 @@ export function entrantName(e) {
 }
 export function createArena(x) {
   const { $, esc, icon, toast, caption, board, engine, maia, Maia, startRanked, boardIntoView, ratingHint } = x;
-  const S = { tab: 'ranked', T: read(TK, null), run: false, g: null, speed: 'normal', pick: [] };
+  const S = { tab: 'ranked', T: read(TK, null), run: false, g: null, speed: 'normal', pick: [], lad: { me: 'n', run: null } };
   const el = () => $('#s-arena');
   const saveT = () => write(TK, S.T);
 
   function draw() {
-    const TABS = [['ranked', 'Ranked'], ['tourney', 'Tournaments']];
-    el().innerHTML = `<div class="p-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div>${S.tab === 'ranked' ? rankedHtml() : tourHtml()}`;
+    const TABS = [['ranked', 'Ranked'], ['tourney', 'Tournaments'], ['ladder', 'Fight ladder']];
+    el().innerHTML = `<div class="p-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div>${S.tab === 'ranked' ? rankedHtml() : S.tab === 'ladder' ? ladderHtml() : tourHtml()}`;
     if (S.tab === 'ranked' || !S.g) { board.set({ fen: S.g ? S.g.fen() : 'start' }); caption(''); }
+  }
+  // Fight ladder: the arcade part of Battle chess on its own. Pick a fighter and beat six opponents in a row,
+  // pawn up to king. Half the health you lost comes back between fights. Best run per fighter in mcm.ladder.v1.
+  function ladderHtml() {
+    const L = read(LK, { best: {}, wins: 0 }), R = S.lad.run;
+    const pick = LADDER.map((t) => `<button class="pt-chip" data-lme="${t}" aria-pressed="${S.lad.me === t}" ${R ? 'disabled' : ''}>${CLASSES[t].name}${L.best[t] ? ` · best ${L.best[t]} of 6` : ''}</button>`).join('');
+    return `<div class="card"><span class="p-micro">Fight ladder</span><p class="small">The fights from Battle chess, without the board: pick your fighter, then beat six opponents in a row, from pawn to king. Between fights you get back half the health you lost. Your team and fight graphics come from Play (team: ${battle.team === 'undead' ? 'Undead' : 'Heroes'}).</p>
+      <div class="spellbook" style="margin-top:8px">${pick}</div>
+      <p class="small">${esc(CLASSES[S.lad.me].tip)}</p>
+      ${R ? `<p class="status">Fight ${R.stage + 1} of 6: against the ${CLASSES[LADDER[R.stage]].name}. Your health ${(R.frac * 100).toFixed(2)}%.</p>` : ''}
+      <div class="acts"><button class="p-btn primary" data-a="l-go">${R ? 'Next fight' : 'Start the ladder'}</button>${R ? '<button class="p-btn ghost" data-a="l-stop">Stop</button>' : ''}</div>
+      <p class="small">Ladder fights won so far: ${L.wins}.</p></div>`;
+  }
+  async function ladderFight() {
+    const R = S.lad.run || (S.lad.run = { stage: 0, frac: 1 });
+    const myPack = battle.team === 'undead' ? 'b' : 'w', foePack = myPack === 'w' ? 'b' : 'w', foe = LADDER[R.stage];
+    const mk = (side, type, color, pack, frac) => { const max = CLASSES[type].hp * (side === 'att' ? 1.1 : 1); return { side, type, color, pack, max, hp: max * frac, bonuses: side === 'att' ? ['attacker +10%'] : [] }; };
+    const duel = { square: 'e4', att: mk('att', S.lad.me, 'w', myPack, R.frac), def: mk('def', foe, 'b', foePack, 1) };
+    const skill = 0.3 + R.stage * 0.09;
+    let res;
+    try { const { runDuel } = await import('./battle_view.js'); res = await runDuel({ duel, you: 'att', skill, gfx: gfxLevel() }); }
+    catch (e) { toast('The fight could not start on this device (3D graphics are off or not supported).', 'warn'); return; }
+    const L = read(LK, { best: {}, wins: 0 });
+    if (res.winner === 'att') {
+      L.wins += 1; R.stage += 1; R.frac = Math.min(1, res.left + (1 - res.left) * 0.5);
+      L.best[S.lad.me] = Math.max(L.best[S.lad.me] || 0, R.stage); write(LK, L);
+      window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'mini' } }));
+      if (R.stage >= 6) { toast(`Ladder cleared with the ${CLASSES[S.lad.me].name}: six wins in a row.`, 'check'); S.lad.run = null; }
+      else toast(`You beat the ${CLASSES[foe].name}. Next: the ${CLASSES[LADDER[R.stage]].name}.`, 'check');
+    } else { toast(`The ${CLASSES[foe].name} beat you at fight ${R.stage + 1} of 6.`, 'warn'); S.lad.run = null; }
+    draw();
   }
   function rankedHtml() {
     const R = ranked(), n = R.games.length, w = R.games.filter((g) => g.score === 1).length, d = R.games.filter((g) => g.score === 0.5).length;
@@ -116,7 +150,8 @@ export function createArena(x) {
   }
   let sec = () => 'arena';
   el().addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-a],[data-tab],[data-ent]'); if (!b) return;
+    const b = ev.target.closest('[data-a],[data-tab],[data-ent],[data-lme]'); if (!b) return;
+    if (b.dataset.lme) { S.lad.me = b.dataset.lme; return draw(); }
     if (b.dataset.tab) { S.tab = b.dataset.tab; return draw(); }
     if (b.dataset.ent) { const e = pool().find((p) => key(p) === b.dataset.ent), i = S.pick.findIndex((p) => key(p) === b.dataset.ent); if (i >= 0) S.pick.splice(i, 1); else if (S.pick.length < 8) S.pick.push(e); return draw(); }
     const a = b.dataset.a;
@@ -124,6 +159,8 @@ export function createArena(x) {
     if (a === 't-rand') { const P = pool().sort(() => Math.random() - 0.5); S.pick = P.slice(0, 6); return draw(); }
     if (a === 't-new') { makeT(S.pick); S.pick = []; return draw(); }
     if (a === 't-run') { S.run = !S.run; if (S.run) { boardIntoView(); runLoop(); } return draw(); }
+    if (a === 'l-go') return ladderFight();
+    if (a === 'l-stop') { S.lad.run = null; return draw(); }
     if (a === 't-end') { S.run = false; S.T = null; S.g = null; saveT(); return draw(); }
   });
   el().addEventListener('change', (ev) => { if (ev.target.id === 'tSpeed') S.speed = ev.target.value; });

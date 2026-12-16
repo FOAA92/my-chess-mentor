@@ -230,8 +230,8 @@ function drawPlay() {
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
     <div class="card"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>${play.note ? `<p class="small">${esc(play.note)} vs ${esc(oppName())}</p>` : `<p class="small">vs ${esc(oppName())}</p>`}
     ${play.btlOn ? battlePanel(g) : ''}
-    <div class="pmoves">${Array.from({ length: Math.ceil(h.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(h[2 * i])}</span><span>${esc(h[2 * i + 1] || '')}</span>`).join('')}</div>
-    <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 ? 'disabled' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;
+    ${(() => { const M = play.btlOn && play.btl.moves ? play.btl.moves : h; return `<div class="pmoves">${Array.from({ length: Math.ceil(M.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(M[2 * i])}</span><span>${esc(M[2 * i + 1] || '')}</span>`).join('')}</div>`; })()}
+    <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 || play.btlOn ? 'disabled' : ''} ${play.btlOn ? 'title="Battle games cannot be reviewed: fights change the position."' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;
   $('#color').value = play.me;
   setBars(play.me === 'w' ? 'You' : oppName(), play.me === 'b' ? 'You' : oppName());
   const v = g.history({ verbose: true }), lm = v[v.length - 1];
@@ -279,6 +279,7 @@ async function applyBattle(g, from, to, promo) {
   const B = play.btl, r = await battleMove(Chess, g, from, to, promo, play.me, skillFor(opp, play.level, oppPersona()), B);
   if (!r || play.game !== g) return { stop: true };
   const mine = r.move.color === play.me;
+  (play.btl.moves ||= []).push(r.move.san + (r.kind === 'lost' || r.kind === 'kingfell' ? ' (lost)' : r.kind === 'trap' ? ' (trap)' : r.move.captured ? ' (won)' : ''));
   r.notes.forEach((t) => battleNote(t, r.kind === 'won' || r.kind === 'normal' ? mine : !mine));
   if (r.kind === 'kingfell') { battleOver(mine, mine ? 'Your king fell in battle.' : 'His king fell in battle.'); return { stop: true }; }
   if (r.kind === 'lost' || r.kind === 'trap') { play.game = new Chess(r.fen); battleContinue(); return { stop: true }; }
@@ -315,7 +316,7 @@ function battlePanel(g) {
 function doCast(spell, sq) {
   const B = play.btl, g = play.game, r = castSpell(Chess, B.arc, g.fen(), play.me, spell, sq, B.hp);
   if (!r.ok) { toast(r.why, 'warn'); return; }
-  play.cast = null; B.arc = r.st; B.hp = r.hp; battleNote(r.note, true); sound.play('heal');
+  play.cast = null; B.arc = r.st; B.hp = r.hp; (B.moves ||= []).push(SPELLS[spell].name + (sq ? ' ' + sq : '')); battleNote(r.note, true); sound.play('heal');
   play.game = new Chess(r.fen); battleContinue();
 }
 async function computerSpell(g) {
@@ -323,7 +324,7 @@ async function computerSpell(g) {
   const side = g.turn(), pick = aiSpell(Chess, B.arc, g.fen(), side, B.hp); if (!pick) return false;
   const r = castSpell(Chess, B.arc, g.fen(), side, pick[0], pick[1], B.hp); if (!r.ok) return false;
   await new Promise((res) => setTimeout(res, 600)); if (play.game !== g) return true;
-  B.arc = r.st; B.hp = r.hp; battleNote('His spell. ' + r.note, false); sound.play('heal');
+  B.arc = r.st; B.hp = r.hp; (B.moves ||= []).push(SPELLS[pick[0]].name + (pick[1] ? ' ' + pick[1] : '')); battleNote('His spell. ' + r.note, false); sound.play('heal');
   play.thinking = false; play.game = new Chess(r.fen); battleContinue(); return true;
 }
 async function engineMove() {

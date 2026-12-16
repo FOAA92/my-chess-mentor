@@ -10,7 +10,7 @@ export function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13
 // a, d: { type, color, hp, max } from setupDuel. Returns the state object.
 export function createDuel(a, d, seed = 1) {
   const mk = (f, x, dir, id) => ({ id, side: f.side, type: f.type, color: f.color, C: CLASSES[f.type], x, dir, vx: 0, hp: f.hp, max: f.max, act: 'idle', t: 0, hitDone: false, cool: 0.6, stunT: 0, blocking: false, flash: 0, combo: 0 });
-  return { t: 0, over: false, winner: null, f: [mk(a, -2.4, 1, 0), mk(d, 2.4, -1, 1)], shots: [], events: [], rnd: rng(seed) };
+  return { t: 0, over: false, winner: null, f: [mk(a, -2.4, 1, 0), mk(d, 2.4, -1, 1)], shots: [], events: [], rnd: rng(seed), freeze: 0, buf: [{}, {}] };
 }
 
 const busy = (F) => ['attack', 'special', 'hit', 'dodge', 'dead', 'stun', 'blockhit'].includes(F.act);
@@ -19,7 +19,14 @@ function start(F, act) { F.act = act; F.t = 0; F.hitDone = false; }
 // inputs: [in0, in1], each { move: -1|0|1 (screen direction), attack, special, dodge (pressed this step), block (held) }
 export function step(S, inputs) {
   if (S.over) return S;
-  S.t += DT; S.events = [];
+  S.events = [];
+  // input buffer: a press made while busy stays valid for 0.15 s (9 steps), so mashing never gets lost
+  for (let i = 0; i < 2; i++) { const I = inputs[i] || {}, B = S.buf[i];
+    for (const k of ['attack', 'special', 'dodge']) { if (I[k]) B[k] = 9; else if (B[k]) B[k] -= 1; }
+    inputs[i] = Object.assign({}, I, { attack: B.attack > 0, special: B.special > 0, dodge: B.dodge > 0 }); }
+  // hit stop: the whole fight freezes for a few steps when a blow lands (weight, as in most fighting games)
+  if (S.freeze > 0) { S.freeze -= 1; return S; }
+  S.t += DT;
   const [A, B] = S.f;
   for (let i = 0; i < 2; i++) {
     const F = S.f[i], O = S.f[1 - i], I = inputs[i] || {}, C = F.C;
@@ -35,9 +42,10 @@ export function step(S, inputs) {
     // new orders
     if (!busy(F)) {
       F.blocking = !!I.block;
-      if (I.dodge) { start(F, 'dodge'); F.vx = -F.dir * 6.2; S.events.push({ k: 'dodge', id: i }); }
-      else if (I.special && F.cool <= 0) { start(F, 'special'); F.cool = C.special.cool; S.events.push({ k: 'special', id: i, kind: C.special.kind }); if (C.special.kind === 'lunge') F.vx = F.dir * C.special.dist / 0.25; }
-      else if (I.attack) { start(F, 'attack'); F.combo = (F.combo + 1) % 3; S.events.push({ k: 'swing', id: i }); }
+      const B = S.buf[i];
+      if (I.dodge) { B.dodge = 0; start(F, 'dodge'); F.vx = -F.dir * 6.2; S.events.push({ k: 'dodge', id: i }); }
+      else if (I.special && F.cool <= 0) { B.special = 0; start(F, 'special'); F.cool = C.special.cool; S.events.push({ k: 'special', id: i, kind: C.special.kind }); if (C.special.kind === 'lunge') F.vx = F.dir * C.special.dist / 0.25; }
+      else if (I.attack) { B.attack = 0; start(F, 'attack'); F.combo = (F.combo + 1) % 3; S.events.push({ k: 'swing', id: i }); }
       else if (F.blocking) { F.act = 'block'; F.vx = 0; }
       else { const mv = I.move || 0; F.vx = mv * C.speed * (mv === F.dir ? 1 : 0.7); F.act = mv ? (mv === F.dir ? 'walk' : 'back') : 'idle'; }
     }
@@ -85,7 +93,8 @@ function land(S, F, O, dmg, stun, unblockable) {
   if (!unblockable && (O.act === 'block' || O.act === 'blockhit') && facing) {
     O.hp -= dmg * (1 - O.C.blockCut); O.act = 'blockhit'; O.t = 0; O.stunT = BLOCKSTUN; O.vx = -O.dir * 2; S.events.push({ k: 'block', id: O.id }); return;
   }
-  O.hp -= dmg; O.flash = 0.18; S.events.push({ k: 'hit', id: O.id, dmg });
+  O.hp -= dmg; O.flash = 0.18; S.events.push({ k: 'hit', id: O.id, dmg, heavy: dmg >= 15 });
+  S.freeze = dmg >= 15 ? 6 : 3;
   if (O.act === 'attack' && O.C.stun < 0.15 && stun < 0.6) return;   // heavy fighters keep swinging (armour)
   O.act = stun >= 0.6 ? 'stun' : 'hit'; O.t = 0; O.stunT = stun; O.vx = F.dir * 2.5; O.hitDone = true;
 }

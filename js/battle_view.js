@@ -97,7 +97,7 @@ export async function runDuel(opts) {
 
   // ----- state and input -----
   const S = createDuel(duel.att, duel.def, (Math.random() * 1e9) | 0);
-  const brains = [{ skill }, { skill }];
+  const brains = [{ skill }, { skill }]; if (youIdx >= 0) brains[youIdx].skill = 0.6;   // when the computer fights for you, it fights at a steady middle level
   let auto = youIdx < 0, skip = false;
   const keys = new Set(), edge = new Set();
   const onKey = (e, down) => {
@@ -172,7 +172,7 @@ export async function runDuel(opts) {
   const bon = (f) => (f.bonuses.length ? f.bonuses.join(', ') : 'no bonus');
   banner(`${nm(duel.att)} attacks on ${duel.square}. Attacker: ${bon(duel.att)}. Defender: ${bon(duel.def)}.`, 'show');
   hud(); placeCam(1);
-  let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), result = null;
+  let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), shake = 0;
   return await new Promise((resolve) => {
     function finish() {
       ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
@@ -186,7 +186,7 @@ export async function runDuel(opts) {
         if (phaseT > 2.2) { phase = 'count'; phaseT = 0; }
       } else if (phase === 'count') {
         const n = 3 - Math.floor(phaseT / 0.5); banner(n > 0 ? String(n) : 'Fight!', 'show big');
-        if (phaseT > 1.9) { phase = 'fight'; banner(''); sound.play('fight'); }
+        if (phaseT > 1.9) { phase = 'fight'; banner(''); sound.play('fight'); edge.clear(); }
       } else if (phase === 'fight') {
         if (skip) { while (!S.over) step(S, [aiInput(S, 0, brains[0]), aiInput(S, 1, brains[1])]); }
         acc += dt;
@@ -196,7 +196,7 @@ export async function runDuel(opts) {
           step(S, inp);
           for (const ev of S.events) {
             const st = S.f[ev.id];
-            if (ev.k === 'hit') { sound.play('hit'); burst(st.x, 1.1, 0xff4a4a, 12); }
+            if (ev.k === 'hit') { sound.play('hit'); burst(st.x, 1.1, 0xff4a4a, ev.heavy ? 20 : 12); shake = Math.min(1, shake + (ev.heavy ? 0.6 : 0.3)); if (ev.id === youIdx && navigator.vibrate) try { navigator.vibrate(ev.heavy ? 60 : 30); } catch (e) { /* no vibration */ } }
             else if (ev.k === 'block') { sound.play('block'); burst(st.x + st.dir * 0.4, 1.1, 0xbfd4ff, 8); }
             else if (ev.k === 'swing' || ev.k === 'dodge') sound.play('swing');
             else if (ev.k === 'shoot') sound.play('shoot');
@@ -211,7 +211,8 @@ export async function runDuel(opts) {
       shotMeshes.forEach((m, i) => { const s = S.shots[i]; m.visible = !!s; if (s) { m.position.set(s.x, 1.25, 0); m.material.color.set(s.kind === 'bolt' ? 0xb48cff : 0xffc46b); m.scale.set(s.kind === 'shot' ? 2.2 : 1, s.kind === 'shot' ? 0.4 : 1, s.kind === 'shot' ? 0.4 : 1); } });
       for (const sp of sparks) { sp.life -= dt; sp.v.y -= 9 * dt; sp.m.position.addScaledVector(sp.v, dt); sp.m.material.opacity = Math.max(0, sp.life / 0.45); }
       for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) { scene.remove(sparks[i].m); sparks.splice(i, 1); }
-      animate(0, dt); animate(1, dt); hud(); placeCam(dt);
+      const frozen = S.freeze > 0; animate(0, frozen ? 0 : dt); animate(1, frozen ? 0 : dt); hud(); placeCam(dt);
+      if (shake > 0) { cam.position.x += (Math.random() - 0.5) * 0.25 * shake * shake; cam.position.y += (Math.random() - 0.5) * 0.18 * shake * shake; shake = Math.max(0, shake - dt * 2.2); }
       glow.material.opacity = 0.25 + 0.12 * Math.sin(now / 400);
       if (composer) composer.render(); else renderer.render(scene, cam);
     });

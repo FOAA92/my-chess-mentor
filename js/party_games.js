@@ -4,12 +4,23 @@
 // Shared pieces: move with a stick, one action button (dash), power-ups that favour whoever is behind
 // (rubber banding, as in kart racing games), traps with a warning before they go live.
 export const DT = 1 / 60, TIME = 45, W = 12, H = 12;
+const H_ = H;
 
 export const GAMES = {
   gems: { name: 'Gem Rush', goal: 'Collect the most gems.', how: 'Gold gems are worth 3. Spikes flash before they come up: touch live spikes and you drop gems. Dash into your rival to knock a gem loose.' },
   meteors: { name: 'Meteor Storm', goal: 'Collect the most stars.', how: 'Meteors fall where the red rings are. A hit costs you 2 stars. The storm gets faster near the end.' },
   sumo: { name: 'Ring Out', goal: 'Push your rival out of the ring.', how: 'Each ring out is a point. Dash into your rival to shove hard. The ring shrinks, and ice patches make you slide.' },
+  lance: { name: 'Lance Duel', goal: 'Strike your rival from the side or back.', how: 'Dash into your rival to strike. Lance to lance is a clash and nobody scores, so circle round. Each clean strike is a point.' },
+  tug: { name: 'Tug of War', goal: 'Pull your rival over the line.', how: 'Press Pull on the beat, when the ring closes on the rope. Perfect timing pulls hardest; a miss makes you stumble. Gold beats pull double.' },
+  bomb: { name: 'Hot Bomb', goal: 'Do not be holding the bomb when it blows.', how: 'Touch your rival to pass the bomb. It flashes faster as the fuse burns. Whoever holds it at the blast gives the other a point.' },
+  lava: { name: 'Lava Floor', goal: 'Collect the most coins and stay on solid ground.', how: 'Tiles glow red, then sink into lava. Fall in and you drop 3 coins. The floor sinks in bigger waves near the end.' },
+  dig: { name: 'Treasure Dig', goal: 'Dig up the most treasure.', how: 'The glow under you gets warmer the closer you are to buried treasure. Press Dig to dig; digging takes a moment, and a dash into a digger stops them.' },
+  race: { name: 'Dash Race', goal: 'Finish 5 laps first.', how: 'Run anticlockwise round the track. Boost pads speed you up, oil makes you slip, and dashing on the straights saves time. Furthest round wins if time runs out.' },
+  shield: { name: 'Shield Wall', goal: 'Block the most arrows.', how: 'Arrows come from the walls along a red line. Face them to block (+1, gold +2). Hit from the side or back and you lose a point. You face the way you move.' },
+  memory: { name: 'Memory March', goal: 'Step on the pads in the order they light up.', how: 'Watch the pads light, then run them in order. First to finish wins the round. A wrong pad sends you back to the start. Sequences grow each round.' },
+  hill: { name: 'King of the Hill', goal: 'Hold the glowing zone alone.', how: 'A point every half second you stand in the zone alone. Two inside and nobody scores. The zone moves; its next spot shows as a ghost ring.' },
 };
+import { HOOKS } from './party_more.js';
 export const POWERS = {
   speed: { name: 'Speed boots', note: 'faster for 5 s' },
   shield: { name: 'Shield', note: 'blocks one hit' },
@@ -17,11 +28,14 @@ export const POWERS = {
   magnet: { name: 'Magnet', note: 'pulls gems to you for 6 s' },
   heavy: { name: 'Heavy', note: 'hard to push for 7 s' },
 };
-const KINDS = { gems: ['speed', 'shield', 'freeze', 'magnet'], meteors: ['speed', 'shield', 'freeze'], sumo: ['speed', 'shield', 'heavy'] };
-const STRONG = { gems: ['freeze', 'magnet'], meteors: ['freeze', 'shield'], sumo: ['heavy', 'shield'] };
+const KINDS = { gems: ['speed', 'shield', 'freeze', 'magnet'], meteors: ['speed', 'shield', 'freeze'], sumo: ['speed', 'shield', 'heavy'],
+  lance: ['speed', 'shield', 'freeze'], tug: [], bomb: ['speed', 'shield', 'freeze'], lava: ['speed', 'shield', 'magnet'], dig: ['speed', 'freeze'],
+  race: ['speed', 'freeze', 'shield'], shield: ['shield', 'speed'], memory: ['speed', 'freeze'], hill: ['speed', 'shield', 'heavy'] };
+const STRONG = { gems: ['freeze', 'magnet'], meteors: ['freeze', 'shield'], sumo: ['heavy', 'shield'], lance: ['freeze', 'shield'], tug: [], bomb: ['freeze', 'speed'],
+  lava: ['magnet', 'shield'], dig: ['freeze', 'speed'], race: ['freeze', 'speed'], shield: ['shield'], memory: ['freeze'], hill: ['heavy', 'freeze'] };
 
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const hyp = Math.hypot, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 function player(x, y, frac) {
   return { x, y, vx: 0, vy: 0, r: 0.45, fx: 1, fy: 0, dashT: 0, dashCd: 0, stun: 0, frozen: 0, inv: 0, score: 0,
@@ -37,15 +51,16 @@ export function newGame(opts) {
   if (g === 'sumo') { S.ring = { x: 6, y: 6, r: 4.8 }; S.P[0].x = 4.2; S.P[1].x = 7.8; }
   if (g === 'gems') for (let i = 0; i < 6; i++) spawnGem(S);
   if (g === 'meteors') for (let i = 0; i < 4; i++) spawnStar(S);
+  if (HOOKS[g]) HOOKS[g].setup(S);
   return S;
 }
 
-function freeSpot(S, margin = 1) {
+export function freeSpot(S, margin = 1) {
   for (let k = 0; k < 30; k++) {
     let x, y;
     if (S.ring) { const a = S.R() * Math.PI * 2, d = Math.sqrt(S.R()) * (S.ring.r - 1); x = S.ring.x + Math.cos(a) * d; y = S.ring.y + Math.sin(a) * d; }
     else { x = margin + S.R() * (W - 2 * margin); y = margin + S.R() * (H - 2 * margin); }
-    if (S.P.every((p) => hyp(p.x - x, p.y - y) > 2)) return { x, y };
+    if (S.P.every((p) => hyp(p.x - x, p.y - y) > 2) && (!S.spotOk || S.spotOk(x, y))) return { x, y };
   }
   return { x: W / 2, y: H / 2 };
 }
@@ -53,22 +68,24 @@ function spawnGem(S, at) { const p = at || freeSpot(S); S.gems.push({ x: p.x, y:
 function spawnStar(S) { const p = freeSpot(S); S.stars.push({ x: p.x, y: p.y, age: 0 }); }
 
 // Who is behind: index of the trailing player, or -1 when level.
-const trailing = (S) => (S.P[0].score === S.P[1].score ? -1 : S.P[0].score < S.P[1].score ? 0 : 1);
+export const trailing = (S) => (S.P[0].score === S.P[1].score ? -1 : S.P[0].score < S.P[1].score ? 0 : 1);
 
-function spawnItem(S) {
+export function spawnItem(S) {
   const lag = trailing(S), gap = Math.abs(S.P[0].score - S.P[1].score);
-  const pool = gap >= 2 ? STRONG[S.game] : KINDS[S.game];
+  const pool = gap >= 2 && STRONG[S.game].length ? STRONG[S.game] : KINDS[S.game];
+  if (!pool.length) return;
   const kind = pool[Math.floor(S.R() * pool.length)];
   let spot = freeSpot(S);
   if (lag >= 0) {   // closer to the player who is behind
     const p = S.P[lag], a = S.R() * Math.PI * 2, d = 1.8 + S.R() * 1.5;
     const x = p.x + Math.cos(a) * d, y = p.y + Math.sin(a) * d;
     if (S.ring ? hyp(x - S.ring.x, y - S.ring.y) < S.ring.r - 1 : x > 1 && x < W - 1 && y > 1 && y < H - 1) spot = { x, y };
+    if (S.spotOk && !S.spotOk(spot.x, spot.y)) spot = freeSpot(S);
   }
   S.items.push({ kind, x: spot.x, y: spot.y, age: 0, life: 9 });
 }
 
-function hurt(S, i, dur, kind) {
+export function hurt(S, i, dur, kind) {
   const p = S.P[i];
   if (p.inv > 0 || !p.alive) return false;
   if (p.pow.shield) { p.pow.shield = false; p.inv = 0.5; S.ev.push({ k: 'block', i, x: p.x, y: p.y }); return false; }
@@ -97,23 +114,26 @@ export function step(S, inputs) {
     for (const k of ['speed', 'magnet', 'heavy']) p.pow[k] = Math.max(0, p.pow[k] - dt);
     p.stun = Math.max(0, p.stun - dt); p.frozen = Math.max(0, p.frozen - dt); p.inv = Math.max(0, p.inv - dt);
     p.dashCd = Math.max(0, p.dashCd - dt); p.dashT = Math.max(0, p.dashT - dt);
+    p.boost = Math.max(0, (p.boost || 0) - dt); p.slip = Math.max(0, (p.slip || 0) - dt); p.busy = Math.max(0, (p.busy || 0) - dt);
     if (!p.alive) { p.respawn -= dt; if (p.respawn <= 0) respawn(S, i); return; }
+    const H = HOOKS[S.game];
+    if (H && H.still) return;
     const inp = inputs[i] || {};
     let mx = inp.mx || 0, my = inp.my || 0; const m = hyp(mx, my); if (m > 1) { mx /= m; my /= m; }
     if (m > 0.2) { p.fx = mx / Math.max(m, 1e-6); p.fy = my / Math.max(m, 1e-6); }
     const ice = S.ring && onIce(S, p);
     if (p.stun <= 0) {
-      if (inp.dash && p.dashCd <= 0) {
+      if (inp.dash && p.dashCd <= 0 && !(H && H.action)) {
         const sp = S.game === 'sumo' ? 10.5 : 11;
         p.vx = p.fx * sp; p.vy = p.fy * sp; p.dashT = 0.2; p.dashCd = 1.1; S.ev.push({ k: 'dash', i, x: p.x, y: p.y });
       }
       if (p.dashT <= 0) {
-        const top = 4.2 * p.spd * (p.pow.speed > 0 ? 1.4 : 1), resp = ice ? 1.6 : 11;
+        const top = 4.2 * p.spd * (p.pow.speed > 0 ? 1.4 : 1) * (p.boost > 0 ? 1.5 : 1) * (H && H.speed ? H.speed(S, i) : 1) * (p.busy > 0 ? 0 : 1), resp = ice || p.slip > 0 ? 1.6 : 11;
         p.vx += (mx * top - p.vx) * Math.min(1, dt * resp); p.vy += (my * top - p.vy) * Math.min(1, dt * resp);
       }
     } else { const f = ice ? 0.6 : S.ring ? 3 : 6; p.vx -= p.vx * Math.min(1, dt * f); p.vy -= p.vy * Math.min(1, dt * f); }
     p.x += p.vx * dt; p.y += p.vy * dt;
-    if (!S.ring) { p.x = clamp(p.x, p.r, W - p.r); p.y = clamp(p.y, p.r, H - p.r); }
+    if (H && H.clamp) H.clamp(S, p); else if (!S.ring) { p.x = clamp(p.x, p.r, W - p.r); p.y = clamp(p.y, p.r, H_ - p.r); }
   });
   collide(S);
   // ----- items -----
@@ -124,10 +144,11 @@ export function step(S, inputs) {
     if (i >= 0) { usePower(S, i, it.kind); S.nextItem = S.t + 7; return false; }
     return true;
   });
-  if (S.game === 'gems') stepGems(S, dt);
+  if (HOOKS[S.game]) HOOKS[S.game].step(S, dt, inputs);
+  else if (S.game === 'gems') stepGems(S, dt);
   else if (S.game === 'meteors') stepMeteors(S, dt);
   else stepSumo(S, dt);
-  if (S.t >= S.T) finish(S);
+  if (S.t >= S.T || S.end) finish(S);
   return S;
 }
 
@@ -140,9 +161,12 @@ function collide(S) {
   a.x -= nx * over * mb / (ma + mb); a.y -= ny * over * mb / (ma + mb); b.x += nx * over * ma / (ma + mb); b.y += ny * over * ma / (ma + mb);
   const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
   if (rel > 0) { const j = (2 * rel) / (ma + mb); a.vx -= j * mb * nx * 0.8; a.vy -= j * mb * ny * 0.8; b.vx += j * ma * nx * 0.8; b.vy += j * ma * ny * 0.8; }
+  const Hk = HOOKS[S.game];
+  if (Hk && Hk.touch) Hk.touch(S);
   // A dash into the rival is a shove
   for (const [p, q, s, qi] of [[a, b, 1, 1], [b, a, -1, 0]]) {
     if (p.dashT <= 0 || q.inv > 0) continue;
+    if (Hk && Hk.dashHit && Hk.dashHit(S, 1 - qi, qi, nx * s, ny * s)) { p.dashT = 0; continue; }
     const push = (S.game === 'sumo' ? 11 : 6) * ((p.pow.heavy > 0 ? 2.5 : 1) / (q.pow.heavy > 0 ? 2.5 : 1));
     if (q.pow.shield) { q.pow.shield = false; q.inv = 0.5; S.ev.push({ k: 'block', i: qi, x: q.x, y: q.y }); p.dashT = 0; continue; }
     q.vx = nx * s * push; q.vy = ny * s * push; q.stun = Math.max(q.stun, S.game === 'sumo' ? 0.45 : 0.25); q.inv = 0.4; p.dashT = 0;
@@ -151,7 +175,7 @@ function collide(S) {
   }
 }
 
-function dropGems(S, p, n) {
+export function dropGems(S, p, n) {
   for (let k = 0; k < n; k++) {
     const a = S.R() * Math.PI * 2;
     S.gems.push({ x: p.x, y: p.y, v: 1, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, age: -0.6 });
@@ -205,7 +229,7 @@ function stepMeteors(S, dt) {
   while (S.stars.length < 4) spawnStar(S);
 }
 
-function respawn(S, i) {
+export function respawn(S, i) {
   const p = S.P[i], o = S.P[1 - i], c = S.ring, dx = c.x - o.x, dy = c.y - o.y, d = hyp(dx, dy) || 1;
   const off = Math.min(1.5, c.r * 0.4);
   Object.assign(p, { alive: true, x: c.x + dx / d * off, y: c.y + dy / d * off, vx: 0, vy: 0, inv: 1.0, stun: 0, frozen: 0, dashT: 0 });
@@ -228,7 +252,8 @@ function stepSumo(S, dt) {
 
 function finish(S) {
   S.done = true;
-  const [a, b] = S.P;
+  const [a, b] = S.P, Hk = HOOKS[S.game];
+  if (Hk && Hk.winner) { const w = Hk.winner(S); S.result = { winner: w.att ? 'att' : 'def', scores: [a.score, b.score], tie: !!w.tie }; return; }
   S.result = { winner: a.score >= b.score ? 'att' : 'def', scores: [a.score, b.score], tie: a.score === b.score };
 }
 
@@ -237,8 +262,9 @@ function finish(S) {
 export function newBrain(skill) { return { skill, plan: 0, tx: 6, ty: 6, dash: false, wob: 0 }; }
 
 export function aiInput(S, i, B) {
-  const p = S.P[i], o = S.P[1 - i], sk = B.skill;
+  const p = S.P[i], o = S.P[1 - i], sk = B.skill, Hk = HOOKS[S.game];
   if (!p.alive) return { mx: 0, my: 0 };
+  if (Hk && Hk.ai) { const r = Hk.ai(S, i, B); if (r) return r; }
   B.plan -= DT;
   if (B.plan <= 0) {
     B.plan = 0.5 - 0.32 * sk + S.R() * 0.12; B.wob = (S.R() - 0.5) * (1 - sk) * 1.1; B.dash = false;
@@ -251,12 +277,14 @@ export function aiInput(S, i, B) {
   const seeWarn = 0.35 + 0.65 * sk;
   for (const m of S.meteors) if (m.warn < seeWarn) { const ex = p.x - m.x, ey = p.y - m.y, e = hyp(ex, ey); if (e < m.r + 1.2) { dx += ex / (e || 1) * 3; dy += ey / (e || 1) * 3; } }
   for (const t of S.traps) if (t.kind === 'spike' && (t.warn <= 0 || t.warn < seeWarn)) { const ex = p.x - t.x, ey = p.y - t.y, e = hyp(ex, ey); if (e < t.r + 1.0) { dx += ex / (e || 1) * 3; dy += ey / (e || 1) * 3; } }
-  const m = hyp(dx, dy) || 1, dash = B.dash && p.dashCd <= 0 && S.R() < 0.08 + 0.25 * sk;
+  if (Hk && Hk.avoid) { const v = Hk.avoid(S, i, B); dx += v[0]; dy += v[1]; }
+  const m = hyp(dx, dy) || 1, dash = B.dash && (Hk && Hk.action ? p.busy <= 0 : p.dashCd <= 0) && S.R() < (Hk && Hk.action ? 1 : 0.08 + 0.25 * sk);
   if (dash) B.dash = false;
   return { mx: dx / m, my: dy / m, dash };
 }
 
 function plan(S, i, B) {
+  if (HOOKS[S.game] && HOOKS[S.game].plan) return HOOKS[S.game].plan(S, i, B);
   const p = S.P[i], o = S.P[1 - i], sk = B.skill, d = (q) => hyp(q.x - p.x, q.y - p.y);
   const it = S.items.find((t) => d(t) < 3 + 3 * sk);
   if (S.game === 'sumo') {

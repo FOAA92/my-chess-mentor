@@ -112,12 +112,15 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   legal chess, so chess.js and the engine keep working. Board markers via board.set({ marks: [{ sq, kind }] }) in 2D and 3D.
   Fight feel: input buffer 0.15 s, hit stop, screen shake, vibration. Arena > Fight ladder (mcm.ladder.v1): six fights
   in a row, pawn to king. Battle games keep their own move list (play.btl.moves) and cannot go to Review.
-- Party minigames v1 (2026-12-16, proof of concept, Remy: minigames before new fighters): Play > A capture is settled by =
-  A fight, A minigame, Mix (mcm.battle.v1 contest). js/party_games.js (rules only, testable in node: Gem Rush, Meteor Storm,
-  Ring Out; 45 s, 12 by 12 arena, stick plus Dash, power-ups weighted to whoever is behind, traps with a warning, tie goes to
-  the attacker, wounded pieces a little slower), js/party.js (canvas 2D runner, glow sprites, touch stick, intro card, skip),
-  Arena > Party (practice each, Party night best of three, mcm.party.v1). Tests: node tools/test_party.mjs.
-  Research: FLOW Operations/Live/Claude/Intel/Fight-Game-Build/ (Dossier.md, Brief.html).
+- Party minigames v2 (2026-12-16, full pack, Remy: no MVP): Play > A capture is settled by = A fight, A minigame, Mix
+  (mcm.battle.v1 contest). 12 minigames, 45 s each: js/party_games.js (shared core: 12 by 12 field, stick plus one button,
+  power-ups weighted to whoever is behind, traps with warnings, tie goes to the attacker, wounded pieces slower; rules for
+  Gem Rush, Meteor Storm, Ring Out) and js/party_more.js (hooks: Lance Duel, Tug of War, Hot Bomb, Lava Floor, Treasure Dig,
+  Dash Race, Shield Wall, Memory March, King of the Hill). js/party3d.js draws every game in three.js with the rigged
+  Battle chess fighters (SkeletonUtils clone, shared anims), scene backdrops per game, full level bloom, shadows and HDR
+  light. js/party.js runs a game (intro card, countdown, touch stick, skip, results). Arena > Party: practice, Party night.
+  Tests: node tools/test_party.mjs (all 12: no errors, skill matters, even matches close). Laptop art pipeline (Blender
+  5.1 connector, ComfyUI with Hunyuan3D 2.0 and FLUX Klein) planned next. Research: FLOW Intel/Fight-Game-Build/.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

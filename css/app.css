@@ -478,3 +478,8 @@ body.kids .p-rail-btn[data-sec="patterns"], body.kids .p-rail-btn[data-sec="play
 .pt-card:hover, .pt-card:focus-visible { border-color: var(--ui-accent-hi); }
 .pt-card b { display: block; font-size: 16px; margin-bottom: 4px; }
 .pt-card span { color: var(--ui-t2); font-size: 13px; }
+.party .pt-touch { position: absolute; inset: 0; touch-action: none; }
+.pt-stick { position: absolute; width: 120px; height: 120px; pointer-events: none; z-index: 2; }
+.pt-stick[hidden] { display: none; }
+.pt-stick circle { fill: rgba(255,255,255,.06); stroke: rgba(255,255,255,.3); stroke-width: 2; }
+.pt-stick circle.k { fill: rgba(178,102,255,.6); stroke: none; }

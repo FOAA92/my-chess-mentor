@@ -8,6 +8,8 @@ import { CLASSES, isLight } from './battle_rules.js';
 import { createDuel, step, aiInput, DT, ARENA, TIME } from './battle_sim.js';
 import { sound } from './sound.js';
 import * as Packs from './packs.js';
+import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { applyLook, loadKit } from './fighter_kit.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
@@ -28,7 +30,7 @@ export async function runDuel(opts) {
   const full = gfx === 'full';
   const el = document.createElement('div'); el.id = 'battle'; el.className = 'battle' + (full ? ' full' : '');
   const youIdx = you === 'att' ? 0 : you === 'def' ? 1 : -1;
-  const nm = (f) => `${f.color === 'w' ? 'White' : 'Black'} ${f.shiftFrom ? 'Knight as ' : ''}${CLASSES[f.type].name}`;
+  const nm = (f) => f.label || `${f.color === 'w' ? 'White' : 'Black'} ${f.shiftFrom ? 'Knight as ' : ''}${CLASSES[f.type].name}`;
   el.innerHTML = `<div class="bt-hud"><div class="bt-side l"><span class="bt-name">${nm(duel.att)}${youIdx === 0 ? ' (you)' : ''}</span><div class="bt-bar"><i id="bt-hp0"></i></div><span class="bt-num" id="bt-n0"></span></div>
     <div class="bt-time" id="bt-time">${TIME}</div>
     <div class="bt-side r"><span class="bt-name">${nm(duel.def)}${youIdx === 1 ? ' (you)' : ''}</span><div class="bt-bar"><i id="bt-hp1"></i></div><span class="bt-num" id="bt-n1"></span></div></div>
@@ -76,10 +78,11 @@ export async function runDuel(opts) {
   // ----- fighters -----
   $('#bt-banner').textContent = 'Loading the fighters';
   const [animG, g0, g1] = await Promise.all([load('anims'), load((duel.att.pack || duel.att.color) + '_' + FILE[duel.att.type]), load((duel.def.pack || duel.def.color) + '_' + FILE[duel.def.type])]);
+  const kit = (duel.att.look || duel.def.look) ? await loadKit(loader) : null;
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
   const F = [g0, g1].map((g, i) => {
     const f = i === 0 ? duel.att : duel.def;
-    const root = g.scene.clone ? g.scene : g.scene; const obj = new THREE.Group(); obj.add(root);
+    const root = f.look ? applyLook(skClone(g.scene), f.look, kit) : g.scene; const obj = new THREE.Group(); obj.add(root);
     const big = f.type === 'r' && (f.pack || f.color) === 'b' ? 1.18 : f.type === 'k' ? 1.1 : f.type === 'p' ? 0.94 : 1;
     obj.scale.setScalar(big);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; if (f.type === 'k' && o.material) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(f.color === 'w' ? 0x3a2a00 : 0x200a3a); } } });

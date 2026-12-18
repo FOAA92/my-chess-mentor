@@ -9,6 +9,7 @@ import { battle, gfxLevel } from './battle.js';
 
 const RK = 'mcm.ranked.v1', TK = 'mcm.tourney.v1', LK = 'mcm.ladder.v1', PK = 'mcm.party.v1';
 import { GAMES as PGAMES } from './party_games.js';
+import * as FK from './fighter_kit.js';
 const LADDER = ['p', 'n', 'b', 'r', 'q', 'k'];
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || '') || d; } catch (e) { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not saved */ } };
@@ -35,8 +36,9 @@ export function createArena(x) {
   const saveT = () => write(TK, S.T);
 
   function draw() {
-    const TABS = [['ranked', 'Ranked'], ['tourney', 'Tournaments'], ['ladder', 'Fight ladder'], ['party', 'Party']];
-    el().innerHTML = `<div class="p-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div>${S.tab === 'ranked' ? rankedHtml() : S.tab === 'ladder' ? ladderHtml() : S.tab === 'party' ? partyHtml() : tourHtml()}`;
+    const TABS = [['ranked', 'Ranked'], ['tourney', 'Tournaments'], ['ladder', 'Fight ladder'], ['party', 'Party'], ['fighters', 'My fighters']];
+    el().innerHTML = `<div class="p-tabs" role="tablist">${TABS.map(([k, n]) => `<button role="tab" data-tab="${k}" aria-selected="${S.tab === k}">${n}</button>`).join('')}</div>${S.tab === 'ranked' ? rankedHtml() : S.tab === 'ladder' ? ladderHtml() : S.tab === 'party' ? partyHtml() : S.tab === 'fighters' ? fightersHtml() : tourHtml()}`;
+    if (S.tab === 'fighters') mountPreview();
     if (S.tab === 'ranked' || !S.g) { board.set({ fen: S.g ? S.g.fen() : 'start' }); caption(''); }
   }
   // Fight ladder: the arcade part of Battle chess on its own. Pick a fighter and beat six opponents in a row,
@@ -66,10 +68,54 @@ export function createArena(x) {
       <div class="acts"><button class="p-btn primary" data-a="p-night">${N ? 'Next game' : 'Party night: best of three'}</button>${N ? '<button class="p-btn ghost" data-a="p-stop">Stop</button>' : ''}</div>
       <p class="small">Party nights won ${P.nights.w}, lost ${P.nights.l}.</p></div>`;
   }
+  // Your own fighter for a piece, if you made one (Arena > My fighters); otherwise the standard Hero.
+  function dressed(type) { const x = FK.forPiece(type); return x ? { type, color: 'w', frac: 1, pack: x.base, look: x, label: x.name } : { type, color: 'w', frac: 1 }; }
+  // ---------- My fighters: make your own Battle chess fighters ----------
+  const FS = { edit: null, pv: null, pvP: null };
+  const opt = (id, obj, cur) => `<select class="sel" data-fk="${id}" aria-label="${id}">${Object.entries(obj).map(([k, v]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(Array.isArray(v) ? v[0] : v)}</option>`).join('')}</select>`;
+  function fightersHtml() {
+    const L = FK.list(), E = FS.edit;
+    const rows = L.map((f) => `<div class="grow" style="display:flex;gap:8px;align-items:center"><span style="flex:1"><b>${esc(f.name)}</b> · stands in for your ${FK.PIECES[f.piece]}${f.on === false ? ' (off)' : ''}<br><span class="s">${FK.BASES[f.base]}, ${FK.HELMETS[f.helmet]}, ${FK.WEAPONS[f.weapon]}, ${FK.SHIELDS[f.shield]}, ${FK.TINTS[f.tint][0]}</span></span><button class="p-btn ghost" data-fx="edit" data-v="${f.id}">Edit</button></div>`).join('');
+    const ed = E ? `<div class="card" style="margin-top:10px"><span class="p-micro">${L.some((f) => f.id === E.id) ? 'Edit fighter' : 'New fighter'}</span>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px">
+        <div><canvas id="fkCanvas" style="width:100%;aspect-ratio:3/4;display:block;border-radius:10px;background:radial-gradient(#2a2238,#0d0b12)"></canvas>
+          <div class="acts" style="margin-top:6px"><button class="p-btn ghost" data-fx="move" data-v="attack">Attack</button><button class="p-btn ghost" data-fx="move" data-v="block">Block</button><button class="p-btn ghost" data-fx="move" data-v="cheer">Cheer</button></div></div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <label class="field"><span class="p-micro">Name</span><input class="p-input" style="padding:8px" data-fk="name" value="${esc(E.name)}" maxlength="24"></label>
+          <label class="field"><span class="p-micro">Stands in for</span>${opt('piece', FK.PIECES, E.piece)}</label>
+          <label class="field"><span class="p-micro">Body</span>${opt('base', FK.BASES, E.base)}</label>
+          <label class="field"><span class="p-micro">Helmet</span>${opt('helmet', FK.HELMETS, E.helmet)}</label>
+          <label class="field"><span class="p-micro">Weapon</span>${opt('weapon', FK.WEAPONS, E.weapon)}</label>
+          <label class="field"><span class="p-micro">Shield</span>${opt('shield', FK.SHIELDS, E.shield)}</label>
+          <label class="field"><span class="p-micro">Armour colour</span>${opt('tint', FK.TINTS, E.tint)}</label>
+        </div></div>
+      <p class="small">Strength, health and moves come from the chess piece, so your fighter looks new and still plays fair.</p>
+      <div class="acts"><button class="p-btn primary" data-fx="save">Save fighter</button><button class="p-btn ghost" data-fx="cancel">Close</button>${L.some((f) => f.id === E.id) ? `<button class="p-btn ghost" data-fx="toggle">${E.on === false ? 'Switch on' : 'Switch off'}</button><button class="p-btn ghost" data-fx="del">Delete</button>` : ''}</div></div>` : '';
+    return `<div class="card"><span class="p-micro">My fighters</span><p class="small">Make your own Battle chess fighters: pick a body, a helmet, a weapon, a shield and an armour colour. Each one stands in for one of your pieces when Play > Battle chess > Your team is set to My fighters, and in Arena > Party for that piece. The newest fighter for a piece is the one used.</p>
+      <div class="glist" style="margin-top:8px">${rows || '<p class="small">No fighters yet.</p>'}</div>
+      ${E ? '' : `<div class="acts"><button class="p-btn primary" data-fx="new">${icon('plus')}New fighter</button></div>`}</div>${ed}`;
+  }
+  async function mountPreview() {
+    const c = document.getElementById('fkCanvas'); if (!c || !FS.edit) return;
+    try {
+      if (!FS.pv || FS.pvC !== c) { if (FS.pv) FS.pv.dispose(); FS.pvC = c; const { createPreview } = await import('./fighter_preview.js'); FS.pv = await createPreview(c); }
+      await FS.pv.show(FS.edit);
+    } catch (e) { const p = c.parentElement; if (p) p.insertAdjacentHTML('beforeend', '<p class="small">The 3D preview could not start in this browser. Your choices still save.</p>'); }
+  }
+  function fighterClick(b) {
+    const a = b.dataset.fx;
+    if (a === 'new') { FS.edit = FK.blank(S.pty.me || 'n'); return draw(); }
+    if (a === 'edit') { FS.edit = { ...FK.list().find((f) => f.id === b.dataset.v) }; return draw(); }
+    if (a === 'cancel') { FS.edit = null; if (FS.pv) { FS.pv.dispose(); FS.pv = null; } return draw(); }
+    if (a === 'move') { if (FS.pv) FS.pv.play(b.dataset.v); return; }
+    if (a === 'save') { const n = (document.querySelector('[data-fk="name"]') || {}).value; FS.edit.name = (n || '').trim() || 'My ' + FK.PIECES[FS.edit.piece]; try { FK.save(FS.edit); toast(`${FS.edit.name} saved. Set Your team to My fighters in Play > Battle chess to use it.`, 'check'); } catch (e) { toast(e.message, 'warn'); } return draw(); }
+    if (a === 'toggle') { FS.edit.on = FS.edit.on === false; FK.save(FS.edit); return draw(); }
+    if (a === 'del') { FK.remove(FS.edit.id); FS.edit = null; if (FS.pv) { FS.pv.dispose(); FS.pv = null; } toast('Fighter deleted.', 'trash'); return draw(); }
+  }
   async function partyPlay(game) {
     const { runParty } = await import('./party.js');
     const foe = LADDER[Math.floor(Math.random() * LADDER.length)];
-    const res = await runParty({ game, you: 'att', skill: PSKILL[S.pty.foe] ?? 0.5, att: { type: S.pty.me, color: 'w', frac: 1 }, def: { type: foe, color: 'b', frac: 1 }, square: 'e4', lowGfx: gfxLevel() === 'phone' });
+    const res = await runParty({ game, you: 'att', skill: PSKILL[S.pty.foe] ?? 0.5, att: dressed(S.pty.me), def: { type: foe, color: 'b', frac: 1 }, square: 'e4', lowGfx: gfxLevel() === 'phone' });
     const P = read(PK, { g: {}, nights: { w: 0, l: 0 } }), r = P.g[res.game] || (P.g[res.game] = { w: 0, l: 0, best: 0 }), won = res.winner === 'att';
     if (won) r.w++; else r.l++; r.best = Math.max(r.best, res.scores[0]);
     const N = S.pty.night;
@@ -178,6 +224,7 @@ export function createArena(x) {
   }
   let sec = () => 'arena';
   el().addEventListener('click', (ev) => {
+    const fx = ev.target.closest('[data-fx]'); if (fx) return fighterClick(fx);
     const b = ev.target.closest('[data-a],[data-tab],[data-ent],[data-lme],[data-pme],[data-pg]'); if (!b) return;
     if (b.dataset.pme) { S.pty.me = b.dataset.pme; return draw(); }
     if (b.dataset.pg) return partyPlay(b.dataset.pg);
@@ -196,6 +243,6 @@ export function createArena(x) {
     if (a === 'p-stop') { S.pty.night = null; return draw(); }
     if (a === 't-end') { S.run = false; S.T = null; S.g = null; saveT(); return draw(); }
   });
-  el().addEventListener('change', (ev) => { if (ev.target.id === 'tSpeed') S.speed = ev.target.value; if (ev.target.id === 'pFoe') S.pty.foe = ev.target.value; });
+  el().addEventListener('change', (ev) => { const k = ev.target.dataset && ev.target.dataset.fk; if (k && FS.edit && k !== 'name') { FS.edit[k] = ev.target.value; if (FS.pv) FS.pv.show(FS.edit); return; } if (ev.target.id === 'tSpeed') S.speed = ev.target.value; if (ev.target.id === 'pFoe') S.pty.foe = ev.target.value; });
   return { draw, pause() { S.run = false; }, setSec(f) { sec = f; }, state: () => S };
 }

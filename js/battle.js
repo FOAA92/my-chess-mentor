@@ -17,7 +17,10 @@ export const MODES = [['off', 'Normal chess'], ['battle', 'Battle chess: every c
 export const RESOLVE = [['fight', 'I play them myself'], ['watch', 'The computer plays for me, I watch'], ['quick', 'Instant result, nothing on screen']];
 export const CONTESTS = [['fight', 'A fight'], ['party', 'A minigame (45 s, Mario Party style)'], ['mix', 'Mix: fight or minigame at random']];
 export const FOES = [['match', 'Matches his chess strength'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
-export const TEAMS = [['heroes', 'Heroes (knights, mages, rangers)'], ['undead', 'Undead (skeleton army)']];
+export const TEAMS = [['heroes', 'Heroes (knights, mages, rangers)'], ['undead', 'Undead (skeleton army)'], ['mine', 'My fighters (made in Arena > My fighters)']];
+import * as Fighters from './fighter_kit.js';
+// Your own fighters stand in for your pieces when the team is 'mine' (pieces without one stay Heroes).
+function dress(f, me) { if (battle.team !== 'mine' || f.color !== me) return; const x = Fighters.forPiece(f.type); if (x) { f.pack = x.base; f.look = x; f.label = x.name; } }
 export { EXTRAS };
 
 // A new game's battle state. me: your colour.
@@ -64,7 +67,7 @@ export async function battleMove(ChessCtor, g, from, to, promotion, me, skill, B
   if (mv.captured) {
     let duel = setupDuel(mv, B.hp);
     if (B.arc) duel = arcadeDuel(B.arc, fenB, mv, duel, CLASSES);
-    duel.att.pack = B.pack[duel.att.color]; duel.def.pack = B.pack[duel.def.color];
+    duel.att.pack = B.pack[duel.att.color]; duel.def.pack = B.pack[duel.def.color]; dress(duel.att, me); dress(duel.def, me);
     const res = await fight(duel, mv.color === me ? 'att' : 'def', skill);
     const A = CLASSES[mv.piece].name, D = CLASSES[mv.captured].name, how = res.game ? `${GAMES[res.game].name} (${Math.max(...res.scores)} to ${Math.min(...res.scores)}${res.scores[0] === res.scores[1] ? ', tie goes to the attacker' : ''})` : 'the fight';
     if (res.winner !== 'att') {
@@ -100,7 +103,7 @@ export async function lastStand(ChessCtor, fen, me, skill, B) {
     const pc = g.get(sq);
     const mv = { from: sq, to: kingSq, piece: pc.type, color: att, captured: 'k', flags: 'c', san: '' };
     let duel = setupDuel(mv, B.hp); if (B.arc) duel = arcadeDuel(B.arc, f, mv, duel, CLASSES);
-    duel.att.pack = B.pack[att]; duel.def.pack = B.pack[side];
+    duel.att.pack = B.pack[att]; duel.def.pack = B.pack[side]; dress(duel.att, me); dress(duel.def, me);
     const res = await fight(duel, att === me ? 'att' : 'def', skill);
     if (res.winner === 'att') { notes.push(`Last stand: the ${CLASSES[pc.type].name} on ${sq} beat the king.`); return { fen: f, kingFell: true, notes }; }
     notes.push(`Last stand: the king won the fight against the ${CLASSES[pc.type].name} on ${sq} (${pct(res.left)} health left). The mate is broken for now.`);

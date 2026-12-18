@@ -17,7 +17,7 @@ export async function runParty(opts) {
   const ids = Object.keys(GAMES), gid = opts.game && GAMES[opts.game] ? opts.game : ids[Math.floor(Math.random() * ids.length)];
   const G = GAMES[gid], att = opts.att, def = opts.def, F = [att, def];
   let youIdx = opts.you === 'att' ? 0 : opts.you === 'def' ? 1 : -1;
-  const nm = (f) => `${f.color === 'w' ? 'White' : 'Black'} ${CLASSES[f.type].name}`;
+  const nm = (f) => f.label || `${f.color === 'w' ? 'White' : 'Black'} ${CLASSES[f.type].name}`;
   const S = newGame({ game: gid, seed: (Math.random() * 1e9) | 0, frac: [att.frac ?? 1, def.frac ?? 1] });
   const brains = [newBrain(youIdx === 0 ? 0.6 : opts.skill ?? 0.5), newBrain(youIdx === 1 ? 0.6 : opts.skill ?? 0.5)];
 

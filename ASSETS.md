@@ -57,3 +57,9 @@ Optional downloads, made by tools/build_graphics_packs.py from the same Poly Hav
 "Tonemapped JPG" (8192 x 4096) and the 1k and 2k HDR of lythwood_lounge, fireplace, ballroom, monkstown_castle and
 neon_photostudio, colour-matched to the shipped standard files. HD: assets/packs/hd (4096 backgrounds, 1024 light).
 Ultra: assets/packs/ultra (8192 backgrounds, 2048 light). Showroom crops: assets/packs/previews. Licence: CC0.
+
+## My fighters kit (assets/battle/kit.glb, 2026-12-17)
+
+Helmets (great helm, horned helm, crown, plumed helm), weapons (sword, great axe, war hammer, spear, mace) and shields
+(round, kite, tower), made for this app in code: tools/build_fighter_kit.py (Blender, bpy) and tools/slim_party_props.mjs
+kit. They attach to the bones of the CC0 KayKit fighters. Same licence as the app.

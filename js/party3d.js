@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import * as Packs from './packs.js';
+import { applyLook, loadKit } from './fighter_kit.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
@@ -154,9 +155,10 @@ export async function createStage(host, S, opts) {
   // ---------- fighters ----------
   const [animG, propsG, ...fg] = await Promise.all([load('anims'), loadProps().catch(() => null), ...F.map((f) => load((f.pack || f.color) + '_' + FILE[f.type]))]);
   const prop = propKit(propsG);
+  const kit = F.some((f) => f.look) ? await loadKit(loader) : null;
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
   const P = fg.map((g, i) => {
-    const root = skClone(g.scene);
+    const root = applyLook(skClone(g.scene), F[i].look, kit);
     const obj = new THREE.Group(); obj.add(root); obj.scale.setScalar(1);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; } });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40), glowMat(PCOL[i], 0.9)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;

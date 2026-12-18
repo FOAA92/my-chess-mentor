@@ -8,7 +8,11 @@ import path from 'node:path'; import fs from 'node:fs';
 await MeshoptEncoder.ready;
 const DIR = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'assets', 'party');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
-const doc = await io.read(path.join(DIR, 'props_raw.glb'));
+// node slim_party_props.mjs          -> assets/party/props.glb
+// node slim_party_props.mjs kit      -> assets/battle/kit.glb (the My fighters parts)
+const KIT = process.argv[2] === 'kit', IN = KIT ? path.join(DIR, '..', 'battle', 'kit_raw.glb') : path.join(DIR, 'props_raw.glb');
+const OUTF = KIT ? path.join(DIR, '..', 'battle', 'kit.glb') : path.join(DIR, 'props.glb');
+const doc = await io.read(IN);
 await doc.transform(dedup(), weld(), prune(), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizationVolume: 'scene' }));
-await io.write(path.join(DIR, 'props.glb'), doc);
-console.log('props.glb', fs.statSync(path.join(DIR, 'props.glb')).size, 'bytes');
+await io.write(OUTF, doc);
+console.log(path.basename(OUTF), fs.statSync(OUTF).size, 'bytes');

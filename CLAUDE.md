@@ -121,6 +121,24 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   light. js/party.js runs a game (intro card, countdown, touch stick, skip, results). Arena > Party: practice, Party night.
   Tests: node tools/test_party.mjs (all 12: no errors, skill matters, even matches close). Laptop art pipeline (Blender
   5.1 connector, ComfyUI with Hunyuan3D 2.0 and FLUX Klein) planned next. Research: FLOW Intel/Fight-Game-Build/.
+- Remy's "get it all done" round (2026-12-17):
+  Lichess: js/patterns_data.js syncLichess (streams /api/games/user ndjson, only games after the newest stored on update,
+  records like chess.com's; account key "name@lichess" in the same IndexedDB), site picker beside every username box
+  (My patterns, Opponent, My games quick list), simulations of Lichess players use the rating as is (no +150).
+  The cloud sandbox cannot reach the Lichess game export (404 page); test from a real browser.
+  Party props: assets/party/props.glb from tools/build_party_props.py (bpy) + tools/slim_party_props.mjs (meshopt, scene
+  quantisation volume). party3d.js propKit(prop(name, pivot)); chest opens on each Treasure Dig find; stage.win(i) puts a
+  trophy over the winner; code-built shapes stay as fallback. Preview: tools/preview_party_props.html.
+  Graphics packs: js/packs.js (Standard built in; HD 15.85 MB and Ultra 56.92 MB in assets/packs, built by
+  tools/build_graphics_packs.py from Poly Haven CC0 colour-matched to the shipped rooms; Cache Storage mcm-pack-<lvl>,
+  state mcm.packs.v1). Look and feel > Graphics packs shows comparison pictures first. All room loads go through
+  Packs.sceneUrl (board3d_assets, party3d, battle_view).
+  My fighters: js/fighter_kit.js (mcm.fighters.v1, applyLook on a SkeletonUtils clone: helmet on head, weapon on handslotr,
+  shield on handslotl; three.js drops the dots from bone names), js/fighter_preview.js (turning preview), Arena > My
+  fighters editor, Play > Your team = My fighters (battle.js dress()). Parts: assets/battle/kit.glb from
+  tools/build_fighter_kit.py. Strength stays with the chess piece.
+  Laptop AI 3D pass (ComfyUI + Hunyuan3D) still possible later for richer parts; the Blender connector needs Blender open
+  with its MCP server started and enough free memory (eject LM Studio models first).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

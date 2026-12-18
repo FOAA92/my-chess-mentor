@@ -148,6 +148,23 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   material), plus the masters' share and results and the Lichess cloud engine before and after. Test:
   node tools/test_opening_explain.mjs (from tools/). Library lines use ids lib:<n> in the same schedule; "Keep going"
   adds the masters' most played moves after a line ends (practice only).
+- Remy's round of 2026-12-17 (evening): minigames 30 s max, practice round (15 s, does not count) and keyboard table on
+  every intro card; Look > Scene background Sharp / Soft / Blurred (backBlur); Academy opening principles = the classic 10 plus
+  Remy's 11th (make room for the king); Progress mini-games: intro card, medal goals, clear You win / Not this time, Next.
+  Layout (js/layout.js): on screens 1280 px and wider every page is three columns, board in the centre, cards become windows
+  in a left and right dock (drag the title bar to move, minimise, close; Windows menu top right with show/hide and layouts
+  Balanced, All right, All left, Board focus, Reset; saved per page in mcm.layout.v1). Cards with data-nowin stay plain; a card
+  can name its window with data-win-title. Phones keep one column with the board first.
+  Opening tutorials (js/opening_tutorial.js, data/opening_tutorials.json from tools/build_tutorials.py, masters explorer,
+  cached in tools/.tutorial_cache.json): one course per opening with notes; chapters = main line (most played master moves)
+  plus the opponent's main sideline; you find your own moves (hint, arrow after two misses), every move explained (note,
+  what it does and costs, master share and score, the other master moves and why not the main alternative); recall run;
+  "Add this line to my schedule" makes a My imports set. Progress in mcm.tutorials.v1. Train > Openings > Tutorials.
+  Party pack two (js/party_extra_a.js, js/party_extra_b.js): 24 more minigames, 36 in all. Hooks add view(S) (generic 3D
+  objects drawn by party3d.js makeObj), S.msg (line under the timer), button, keys ('aim', 'updown', 'dirs'), noStick,
+  powers, p.z. tools/test_party.mjs covers all 36.
+  Next-level fighters: research in FLOW Operations/Live/Claude/Intel/Fighter-Graphics-Pipeline/ (Dossier.md, Brief.html);
+  no Mixamo or marketplace assets (public repo); pipeline waits for Remy's choice.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

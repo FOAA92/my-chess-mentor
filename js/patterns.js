@@ -28,12 +28,13 @@ export function createPatterns(x) {
     catch (e) { P.recs = []; P.err = 'This browser blocked its local database (private mode?), so My patterns cannot store games here.'; }
   }
   async function doSync() {
-    const u = (el().querySelector('#pt-user') || {}).value; if (u) { setUser(u.trim().toLowerCase()); }
-    P.user = (getUser() || '').toLowerCase(); if (!P.user) return toast('Type your chess.com username first.', 'warn');
-    P.sync = { done: 0, total: 0, added: 0, stop: false, msg: 'Asking chess.com for your monthly archives...' }; draw();
+    const u = (el().querySelector('#pt-user') || {}).value, site = (el().querySelector('#pt-site') || {}).value; if (u) { setUser(Data.fullUser(u, site)); }
+    P.user = (getUser() || '').toLowerCase(); if (!P.user) return toast('Type your username first.', 'warn');
+    const li = Data.isLichess(P.user);
+    P.sync = { done: 0, total: 0, added: 0, stop: false, li, msg: li ? 'Asking Lichess for your games...' : 'Asking chess.com for your monthly archives...' }; draw();
     try {
-      const r = await Data.sync(P.user, (d, t, a) => { Object.assign(P.sync, { done: d, total: t, added: a, msg: `Month ${d} of ${t} downloaded, one at a time.` }); draw(); }, () => P.sync.stop);
-      toast(r.stopped ? `Stopped. ${r.added} games saved so far; Update continues where it stopped.` : `Up to date: ${r.added} games read from ${r.months} months.`, 'check');
+      const r = await Data.sync(P.user, (d, t, a) => { Object.assign(P.sync, { done: d, total: t, added: a, msg: li ? `${d} of about ${t} games read (other variants and games against the computer are skipped).` : `Month ${d} of ${t} downloaded, one at a time.` }); draw(); }, () => P.sync.stop);
+      toast(r.stopped ? `Stopped. ${r.added} games saved so far; Update continues where it stopped.` : r.lichess ? `Up to date: ${r.added} new Lichess games.` : `Up to date: ${r.added} games read from ${r.months} months.`, 'check');
     } catch (e) { toast(e.message, 'warn'); }
     P.sync = null; await loadAll(); draw();
   }
@@ -150,7 +151,7 @@ export function createPatterns(x) {
         return row(o, `data-a="orow" data-v="${esc(o.key)}"`, lab) + (P.open === o.key && o.vars ? `<div class="pt-sub">${o.vars.filter((v) => v.n >= Math.min(P.omin, 3)).map((v) => row(v, `data-a="drill" data-dim="variation" data-v="${esc(v.key)}"`)).join('')}</div>` : '')
           + (P.open === o.key ? `<div class="acts pt-sub"><button class="p-btn primary" data-a="ofilter" data-v="${esc(o.key)}">Filter everything to this opening</button></div>` : '');
       }).join('') || '<p class="small">No opening with that many games here.</p>'}</div>
-      <p class="small">${list.length - shown.length} more with fewer games. Opening names come from chess.com's record of each game. Tap a row to see it on the board${P.omode === 'names' ? ' and its variations' : ''}.</p></div>`;
+      <p class="small">${list.length - shown.length} more with fewer games. Opening names come from the site's record of each game. Tap a row to see it on the board${P.omode === 'names' ? ' and its variations' : ''}.</p></div>`;
   }
   function clockHtml(rs) {
     const c = S.clockFacts(rs), a = S.accuracyFacts(rs);
@@ -175,14 +176,14 @@ export function createPatterns(x) {
   }
   function syncHtml() {
     const s = P.sync, m = P.months || [], n = P.recs ? P.recs.length : 0;
-    if (s) return `<div class="card"><span class="p-micro">Downloading</span><h3>${s.added} games so far</h3><div class="p-meter"><i style="width:${s.total ? (s.done / s.total * 100).toFixed(2) : 0}%"></i></div><p class="small">${esc(s.msg)} chess.com allows one request at a time without limits, so this takes a minute or two the first time.</p><div class="acts"><button class="p-btn ghost" data-a="stop">Stop</button></div></div>`;
+    if (s) return `<div class="card"><span class="p-micro">Downloading</span><h3>${s.added} games so far</h3><div class="p-meter"><i style="width:${s.total ? (s.done / s.total * 100).toFixed(2) : 0}%"></i></div><p class="small">${esc(s.msg)} ${s.li ? 'Lichess sends about 20 games a second without an account, so a big history takes a few minutes the first time.' : 'chess.com allows one request at a time without limits, so this takes a minute or two the first time.'}</p><div class="acts"><button class="p-btn ghost" data-a="stop">Stop</button></div></div>`;
     if (!n) return `<div class="card"><span class="p-micro">My patterns</span><h2>See the patterns in your own games</h2>
-      <p class="lead">Downloads all your public chess.com games once, then filters them any way you like: date range, time control, colour, opponent strength. It finds what costs you points and links each leak to a lesson or drill.</p>
+      <p class="lead">Downloads all your public chess.com or Lichess games once, then filters them any way you like: date range, time control, colour, opponent strength. It finds what costs you points and links each leak to a lesson or drill.</p>
       ${P.err ? `<div class="fb warn">${esc(P.err)}</div>` : ''}
-      <div class="fields" style="margin-top:8px"><label class="p-input">${icon('user')}<input id="pt-user" aria-label="chess.com username" value="${esc(getUser() || '')}" autocomplete="off"></label><button class="p-btn primary" data-a="sync">${icon('download')}Download my games</button></div>
-      <p class="small">Public data from the chess.com API, one month at a time. The games are kept in this browser only.</p></div>`;
+      <div class="fields" style="margin-top:8px">${Data.siteSelect('pt-site', getUser())}<label class="p-input">${icon('user')}<input id="pt-user" aria-label="Username" value="${esc(Data.splitUser(getUser() || '').name)}" autocomplete="off"></label><button class="p-btn primary" data-a="sync">${icon('download')}Download my games</button></div>
+      <p class="small">Public data from the chess.com API (one month at a time) or the Lichess API. The games are kept in this browser only. To see both accounts, switch the site and download again: each account keeps its own games.</p></div>`;
     const last = m.length ? Math.max(...m.map((x) => x.at)) : 0;
-    return `<div class="card pt-sync"><span>${icon('user')}<b>${esc(P.user)}</b> · ${n} games · ${m.length} months · updated ${last ? new Date(last).toLocaleString('en-CA') : 'never'}</span>
+    return `<div class="card pt-sync"><span>${icon('user')}<b>${esc(Data.splitUser(P.user).name)}</b> on ${Data.siteName(P.user)} · ${n} games · ${m.length} months · updated ${last ? new Date(last).toLocaleString('en-CA') : 'never'}</span>
       <span class="acts"><button class="p-btn accent-outline" data-a="sync">${icon('refresh')}Update</button><button class="p-btn ghost" data-a="wipe">Remove from this device</button></span></div>`;
   }
   function draw() {

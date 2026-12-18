@@ -61,10 +61,86 @@ async function getJson(url) {
   throw new Error('chess.com asked to slow down (429). Try again later.');
 }
 
+// ---------- Lichess: the same records from a Lichess account. Stored under "name@lichess" so both sites live side by side.
+export const isLichess = (u) => /@lichess$/i.test(u || '');
+export const fullUser = (name, site) => { name = (name || '').trim().toLowerCase().replace(/@lichess$/, ''); return name && site === 'lichess' ? name + '@lichess' : name; };
+export const splitUser = (u) => (isLichess(u) ? { name: u.replace(/@lichess$/i, ''), site: 'lichess' } : { name: u || '', site: 'chesscom' });
+export const siteName = (u) => (isLichess(u) ? 'Lichess' : 'chess.com');
+// The site picker shown beside every username box.
+export const siteSelect = (id, u) => `<select class="sel" id="${id}" aria-label="Site">${[['chesscom', 'chess.com'], ['lichess', 'Lichess']].map(([k, t]) => `<option value="${k}" ${splitUser(u).site === k ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+const LI_SPEED = { ultraBullet: 'bullet', bullet: 'bullet', blitz: 'blitz', rapid: 'rapid', classical: 'rapid', correspondence: 'daily' };
+const LI_LOSS = { mate: 'checkmated', resign: 'resigned', outoftime: 'timeout', timeout: 'abandoned' };
+export function recordLichess(g, user) {
+  const name = user.replace(/@lichess$/, '');
+  if (g.variant !== 'standard' || !g.moves || ['aborted', 'noStart', 'created', 'started', 'unknownFinish'].includes(g.status)) return null;
+  const W = g.players.white, B = g.players.black, wn = ((W.user || {}).name || '').toLowerCase(), bn = ((B.user || {}).name || '').toLowerCase();
+  const w = wn === name; if (!w && bn !== name) return null;
+  const me = w ? W : B, op = w ? B : W, col = w ? 'white' : 'black';
+  if (!op.rating || !op.user) return null;   // games against the Lichess computer or anonymous players have no rating to compare
+  const res = !g.winner ? 'D' : g.winner === col ? 'W' : 'L';
+  const how = res === 'D' ? (g.status === 'stalemate' ? 'stalemate' : g.status === 'outoftime' ? 'timevsinsufficient' : g.status === 'insufficientMaterialClaim' ? 'insufficient' : 'agreed') : LI_LOSS[g.status] || 'lose';
+  const sans = g.moves.split(' ').filter(Boolean), base = g.clock ? g.clock.initial : 0, inc = g.clock ? g.clock.increment : 0;
+  const mine = (g.clocks || []).filter((_, i) => (i % 2 === 0) === w).map((c) => c / 100);
+  const slug = g.opening && g.opening.name ? g.opening.name.replace(/[:,']/g, '').replace(/\s+/g, '-') : '';
+  return {
+    id: 'li-' + g.id, url: 'https://lichess.org/' + g.id + (w ? '' : '/black'), t: Math.round((g.lastMoveAt || g.createdAt) / 1000), tc: LI_SPEED[g.speed] || 'rapid',
+    ctl: base ? base + '+' + inc : '-', base, inc, rated: !!g.rated, src: 'lichess',
+    col: w ? 'w' : 'b', res, how, me: me.rating, op: op.rating, opn: op.user.name, eco: (g.opening || {}).eco || '', slug,
+    plies: sans.length, first: sans.slice(0, 16).join(' '),
+    minClk: base && mine.length ? Math.min(...mine) / base : null, endClk: mine.length ? mine[mine.length - 1] : null,
+    acc: (me.analysis || {}).accuracy ?? null, oacc: (op.analysis || {}).accuracy ?? null,
+  };
+}
+// Lichess streams every game in one answer (about 20 games a second without an account), newest first. Later updates
+// ask only for games after the newest one stored.
+async function syncLichess(user, onProgress, stop, opts = {}) {
+  const name = user.replace(/@lichess$/, '');
+  const prof = await fetch('https://lichess.org/api/user/' + encodeURIComponent(name));
+  if (prof.status === 404) throw new Error('No Lichess player named ' + name + '.');
+  if (prof.status === 429) throw new Error('Lichess asked to slow down. Try again in a minute.');
+  const info = prof.ok ? await prof.json() : {};
+  if (info.disabled || info.tosViolation) throw new Error('This Lichess account is closed.');
+  const have = await load(user), newest = have.reduce((m, r) => Math.max(m, r.t), 0);
+  const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'true', opening: 'true', accuracy: 'true', moves: 'true', perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence' });
+  if (newest) q.set('since', String(newest * 1000 + 1000));
+  else if (opts.sinceMonths) q.set('since', String(Date.now() - opts.sinceMonths * 30.44 * 86400000));
+  const total = newest ? 0 : ((info.count || {}).all || 0);
+  const r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(name) + '?' + q, { headers: { Accept: 'application/x-ndjson' } });
+  if (r.status === 429) throw new Error('Lichess asked to slow down. Try again in a minute.');
+  if (!r.ok) throw new Error('Lichess answered ' + r.status);
+  const rd = r.body.getReader(), dec = new TextDecoder();
+  let buf = '', seen = 0, added = 0, batch = [], stopped = false; const monthsSeen = new Map();
+  const flush = async () => {
+    if (!batch.length) return;
+    const recs = batch; batch = [];
+    await tx('games', 'readwrite', (s) => recs.forEach(([, x]) => s.put(x, user + ':' + x.id)));
+    await tx('pgn', 'readwrite', (s) => recs.forEach(([g, x]) => s.put(g.pgn, user + ':' + x.id)));
+    added += recs.length;
+    if (onProgress) onProgress(seen, Math.max(total, seen), added);
+  };
+  for (;;) {
+    if (stop && stop()) { stopped = true; rd.cancel(); break; }
+    const { value, done } = await rd.read(); if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i; while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+      let g; try { g = JSON.parse(line); } catch (e) { continue; }
+      seen++; const x = recordLichess(g, user);
+      if (x) { batch.push([g, x]); const d = new Date(x.t * 1000), ym = d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'); monthsSeen.set(ym, (monthsSeen.get(ym) || 0) + 1); }
+    }
+    if (batch.length >= 100) await flush();
+  }
+  await flush();
+  // Months are kept for the "updated" line only; Lichess needs no per-month bookkeeping.
+  await tx('months', 'readwrite', (s) => monthsSeen.forEach((n, ym) => s.put({ ym, n, done: true, at: Date.now() }, user + ':' + ym)));
+  return { stopped, added, months: (await months(user)).length, lichess: true };
+}
+
 // Download what is missing. onProgress(done, total, games); stop() returns true to stop between months.
 // opts.sinceMonths: only download that many most recent months (for opponents with very long histories).
 export async function sync(user, onProgress, stop, opts = {}) {
   user = user.toLowerCase();
+  if (isLichess(user)) return syncLichess(user, onProgress, stop, opts);
   const a = await getJson('https://api.chess.com/pub/player/' + encodeURIComponent(user) + '/games/archives');
   if (!a) throw new Error('No chess.com player named ' + user + '.');
   const have = new Map((await months(user)).map((m) => [m.ym, m]));

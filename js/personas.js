@@ -54,8 +54,9 @@ export function fromPlayer(user, recs) {
   const tc = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
   const last = tc ? rated.find((r) => r.tc === tc[0]).me : (recs[0] || {}).me || 1200;
   const w = recs.filter((r) => r.col === 'w').length, b = recs.length - w;
-  return { id: 'player-' + user, kind: 'player', name: `Simulation of ${user}`, user, elo: Math.max(600, Math.min(2600, last + 150)), source: `${tc ? tc[0] : 'all'} rating ${last} + 150`, randomness: 0.5, attack: 0, book: bookFrom(recs), games: recs.length, gamesW: w, gamesB: b, built: Date.now(),
-    note: `Plays ${user}'s own opening moves from ${recs.length} games (${w} as White, ${b} as Black) while a position was reached in ${MIN_SEEN}+ of them, then the human-like model at ${Math.max(600, Math.min(2600, last + 150))}.` };
+  const off = /@lichess$/.test(user) ? 0 : 150;   // Lichess ratings are already on the model's scale
+  return { id: 'player-' + user, kind: 'player', name: `Simulation of ${user}`, user, elo: Math.max(600, Math.min(2600, last + off)), source: `${tc ? tc[0] : 'all'} rating ${last}${off ? ' + ' + off : ' (Lichess scale)'}`, randomness: 0.5, attack: 0, book: bookFrom(recs), games: recs.length, gamesW: w, gamesB: b, built: Date.now(),
+    note: `Plays ${user}'s own opening moves from ${recs.length} games (${w} as White, ${b} as Black) while a position was reached in ${MIN_SEEN}+ of them, then the human-like model at ${Math.max(600, Math.min(2600, last + off))}.` };
 }
 
 const weighted = (pairs) => { const n = pairs.reduce((s, p) => s + p[1], 0); let r = Math.random() * n; for (const [m, c] of pairs) { r -= c; if (r <= 0) return m; } return pairs[0][0]; };

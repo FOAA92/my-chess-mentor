@@ -896,11 +896,11 @@ function classicsHtml() {
     <div style="margin-top:8px">${body || '<p class="small">No game matches.</p>'}</div></div>`;
 }
 function drawGames() {
-  const u = (store.user || '').toLowerCase();
+  const u = PD.splitUser((store.user || '').toLowerCase()).name;
   const tabs = `<div class="p-tabs" role="tablist"><button role="tab" data-gtab="mine" aria-selected="${gamesTab === 'mine'}">My games</button><button role="tab" data-gtab="classics" aria-selected="${gamesTab === 'classics'}">Classic games</button></div>`;
   if (gamesTab === 'classics') { $('#s-games').innerHTML = tabs + classicsHtml(); board.set({ fen: 'start', flip: false }); caption(''); evalBar(null); return; }
-  $('#s-games').innerHTML = tabs + `<div class="card"><span class="p-micro">From chess.com</span>
-    <div class="fields" style="margin-top:8px"><label class="p-input">${icon('user')}<input id="user" aria-label="chess.com username" value="${esc(store.user || '')}" autocomplete="off"></label><button class="p-btn primary" id="fetch">${icon('download')}Load my latest games</button></div>
+  $('#s-games').innerHTML = tabs + `<div class="card"><span class="p-micro">From chess.com or Lichess</span>
+    <div class="fields" style="margin-top:8px">${PD.siteSelect('usite', store.user)}<label class="p-input">${icon('user')}<input id="user" aria-label="Username" value="${esc(PD.splitUser(store.user || '').name)}" autocomplete="off"></label><button class="p-btn primary" id="fetch">${icon('download')}Load my latest games</button></div>
     <p class="small" style="margin-top:8px">${esc(cmsg)}</p>
     <div class="glist" style="margin-top:8px">${cgames.map((x, i) => { const meW = x.white.username.toLowerCase() === u, me = meW ? x.white : x.black, op = meW ? x.black : x.white; const d = new Date(x.end_time * 1000); return `<button class="grow" data-ci="${i}"><span>${meW ? 'White' : 'Black'} vs ${esc(op.username)} (${op.rating})</span><span class="res" style="color:${me.result === 'win' ? 'var(--ui-ok)' : /agreed|repetition|stalemate|insufficient|50move/.test(me.result) ? 'var(--ui-t2)' : 'var(--ui-bad)'}">${esc(RESULT[me.result] || me.result)}</span><span class="s">${d.toLocaleDateString('en-CA')} · ${esc(x.time_class)}</span></button>`; }).join('')}</div></div>
     <div class="card"><span class="p-micro">Paste a game (PGN)</span><textarea class="ta" id="pgn" style="margin-top:8px" aria-label="PGN text" placeholder='[Event "Live Chess"] ... 1. e4 e5 2. Nf3 Nc6 3. c3'></textarea><div class="acts"><button class="p-btn primary" id="loadpgn">Open in Review</button></div></div>
@@ -913,11 +913,23 @@ $('#s-games').addEventListener('click', async (e) => {
   if (t.dataset.gtab) { gamesTab = t.dataset.gtab; return drawGames(); }
   if (t.dataset.clg) { clG = t.dataset.clg; return drawGames(); }
   if (t.dataset.cl) { const c = CLASSICS.find((x) => x.id === t.dataset.cl); return c && openReview(c.pgn, c.result === '0-1' ? 'b' : 'w'); }
-  if (t.dataset.ci !== undefined) { const x = cgames[+t.dataset.ci]; return openReview(x.pgn, x.white.username.toLowerCase() === store.user ? 'w' : 'b'); }
+  if (t.dataset.ci !== undefined) { const x = cgames[+t.dataset.ci]; return openReview(x.pgn, x.white.username.toLowerCase() === PD.splitUser(store.user).name ? 'w' : 'b'); }
   if (t.dataset.id) { const g = store.games.find((x) => x.id === t.dataset.id); return g && openReview(g.pgn, g.my, g.id); }
   if (t.id === 'loadpgn') { const v = $('#pgn').value.trim(); if (v) openReview(v); }
   if (t.id === 'fetch') {
-    const u = $('#user').value.trim().toLowerCase(); if (!u) return; store.user = u; save(); cmsg = 'Loading...'; drawGames();
+    const u = PD.fullUser($('#user').value, ($('#usite') || {}).value); if (!u) return; store.user = u; save(); cmsg = 'Loading...'; drawGames();
+    if (PD.isLichess(u)) {
+      try {
+        const name = PD.splitUser(u).name, r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(name) + '?max=20&pgnInJson=true&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence', { headers: { Accept: 'application/x-ndjson' } });
+        if (!r.ok) throw new Error(r.status);
+        cgames = (await r.text()).split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((g) => g.variant === 'standard' && g.pgn).map((g) => {
+          const P = (c) => ({ username: ((g.players[c].user || {}).name) || (g.players[c].aiLevel ? 'Computer level ' + g.players[c].aiLevel : 'Anonymous'), rating: g.players[c].rating || '', result: !g.winner ? 'agreed' : g.winner === c ? 'win' : 'lose' });
+          return { pgn: g.pgn, white: P('white'), black: P('black'), end_time: Math.round((g.lastMoveAt || g.createdAt) / 1000), time_class: g.speed, lichess: true };
+        });
+        cmsg = cgames.length ? `Your latest ${cgames.length} Lichess games. Tap one to review it.` : 'No standard games found on this Lichess account.';
+      } catch (err) { cmsg = 'Lichess did not answer this browser (' + err.message + '). Paste the game instead (on Lichess: the game, then Share and export, then PGN).'; }
+      return drawGames();
+    }
     try {
       const a = await (await fetch('https://api.chess.com/pub/player/' + encodeURIComponent(u) + '/games/archives')).json();
       cgames = [];

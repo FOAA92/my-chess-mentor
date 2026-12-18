@@ -45,7 +45,7 @@ export function createOpponent(x) {
     O.scan = null; redraw();
   }
   async function fetchOpp(u) {
-    u = (u || '').trim().toLowerCase(); if (!u) return toast('Type the opponent\'s chess.com username.', 'warn');
+    u = (u || '').trim().toLowerCase(); if (!u) return toast('Type the opponent\'s username.', 'warn');
     if (u === (myUser() || '').toLowerCase()) return toast('That is you. My games shows your own patterns.', 'warn');
     O.user = u; O.recent = [u, ...O.recent.filter((y) => y !== u)].slice(0, 6); persist();
     O.sync = { done: 0, total: 0, added: 0, stop: false }; redraw();
@@ -60,12 +60,12 @@ export function createOpponent(x) {
   function html() {
     const s = O.sync, rs = O.recs ? flt(O.recs) : [];
     const pick = `<div class="card"><span class="p-micro">Opponent analysis</span><h3>Prepare for a player</h3>
-      <div class="fields" style="margin-top:8px"><label class="p-input">${icon('user')}<input id="op-user" aria-label="Opponent's chess.com username" value="${esc(O.user)}" autocomplete="off"></label>
+      <div class="fields" style="margin-top:8px">${Data.siteSelect('op-site', O.user)}<label class="p-input">${icon('user')}<input id="op-user" aria-label="Opponent's username" value="${esc(Data.splitUser(O.user).name)}" autocomplete="off"></label>
       <select class="sel" data-o-f="months" aria-label="How far back">${[[12, 'Last 12 months'], [36, 'Last 3 years'], [0, 'All their games']].map(([k, t]) => `<option value="${k}" ${O.months === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <button class="p-btn primary" data-o="fetch">${icon('download')}Download their games</button></div>
-      ${O.recent.length ? `<div class="pt-frow" style="margin-top:8px">${O.recent.map((u) => `<button class="pt-chip" aria-pressed="${u === O.user}" data-o="pick" data-v="${esc(u)}">${esc(u)}</button>`).join('')}</div>` : ''}
-      <p class="small">Public games from the chess.com API, one month at a time. Only chess data is used (openings, results, time controls), kept on this device.</p></div>`;
-    if (s) return pick + `<div class="card"><span class="p-micro">Downloading ${esc(O.user)}</span><h3>${s.added} games so far</h3><div class="p-meter"><i style="width:${s.total ? (s.done / s.total * 100).toFixed(2) : 0}%"></i></div><p class="small">Month ${s.done} of ${s.total}.</p><div class="acts"><button class="p-btn ghost" data-o="stop">Stop</button></div></div>`;
+      ${O.recent.length ? `<div class="pt-frow" style="margin-top:8px">${O.recent.map((u) => `<button class="pt-chip" aria-pressed="${u === O.user}" data-o="pick" data-v="${esc(u)}">${esc(Data.splitUser(u).name)}${Data.isLichess(u) ? ' (Lichess)' : ''}</button>`).join('')}</div>` : ''}
+      <p class="small">Public games from the chess.com API (one month at a time) or the Lichess API. Only chess data is used (openings, results, time controls), kept on this device.</p></div>`;
+    if (s) return pick + `<div class="card"><span class="p-micro">Downloading ${esc(O.user)}</span><h3>${s.added} games so far</h3><div class="p-meter"><i style="width:${s.total ? (s.done / s.total * 100).toFixed(2) : 0}%"></i></div><p class="small">${Data.isLichess(O.user) ? `${s.done} of about ${s.total} games read.` : `Month ${s.done} of ${s.total}.`}</p><div class="acts"><button class="p-btn ghost" data-o="stop">Stop</button></div></div>`;
     if (!O.user || !O.recs) return pick;
     if (!O.recs.length) return pick + '<div class="card"><p class="small">No games stored for this player yet. Press Download.</p></div>';
     const me = myRecs() || [], a = S.agg(rs), last = {};
@@ -105,7 +105,7 @@ export function createOpponent(x) {
       <div class="acts">${O.scan ? `<span class="small">Checking game ${O.scan.i + 1} of ${O.scan.n}...</span><button class="p-btn ghost" data-o="scanstop">Stop</button>` : [10, 25].map((n) => `<button class="p-btn ${n === 10 ? 'primary' : 'ghost'}" data-o="scan" data-v="${n}">Check the latest ${n}</button>`).join('')}</div></div>`;
     const simOk = O.recs.length >= Personas.MIN_GAMES;
     const simCard = `<div class="card"><span class="p-micro">Play against a simulation of ${esc(O.user)}</span>
-      <p class="small">${simOk ? `Uses his own opening moves from his ${O.recs.length} games, wherever a position came up in ${Personas.MIN_SEEN} or more of them, then the human-like model at his rating (his chess.com rating plus 150, the usual gap to the model's scale).` : `Needs ${Personas.MIN_GAMES} games or more; ${O.recs.length} stored. Download all his games first.`}</p>
+      <p class="small">${simOk ? `Uses his own opening moves from his ${O.recs.length} games, wherever a position came up in ${Personas.MIN_SEEN} or more of them, then the human-like model at his rating ${Data.isLichess(O.user) ? '(his Lichess rating, already on the model\'s scale)' : '(his chess.com rating plus 150, the usual gap to the model\'s scale)'}.` : `Needs ${Personas.MIN_GAMES} games or more; ${O.recs.length} stored. Download all his games first.`}</p>
       <div class="acts"><button class="p-btn primary" data-o="sim" ${simOk ? '' : 'disabled'}>${icon('play')}Build the simulation and play</button></div></div>`;
     return pick + summary + simCard + accCard + rep('w', `What ${esc(O.user)} plays as White`) + rep('b', `What ${esc(O.user)} plays as Black`) + mt('w') + mt('b') + prepCard + h2hCard;
   }
@@ -139,7 +139,7 @@ export function createOpponent(x) {
 
   async function click(b) {
     const a = b.dataset.o, v = b.dataset.v;
-    if (a === 'fetch') return fetchOpp((document.getElementById('op-user') || {}).value || O.user);
+    if (a === 'fetch') { const n = (document.getElementById('op-user') || {}).value, site = (document.getElementById('op-site') || {}).value; return fetchOpp(n ? Data.fullUser(n, site) : O.user); }
     if (a === 'pick') { O.user = v; persist(); O.recs = null; await load(); return redraw(); }
     if (a === 'stop') { if (O.sync) O.sync.stop = true; return; }
     if (a === 'tc') { O.tc = O.tc.includes(v) ? O.tc.filter((t) => t !== v) : [...O.tc, v]; persist(); return redraw(); }

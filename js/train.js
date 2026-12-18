@@ -288,7 +288,7 @@ export function createTrain(x) {
   }
   function setCard(s, Pg) {
     const st = O.stats(s, Pg);
-    return `<div class="card oset"><div class="oset-h"><div><span class="p-micro">${sideName(s.color)} · ${s.playbook ? 'your playbook' : s.source === 'import' ? 'your import' : 'master moves'}</span><h3>${esc(s.name)}</h3></div>
+    return `<div class="card oset" data-nowin><div class="oset-h"><div><span class="p-micro">${sideName(s.color)} · ${s.playbook ? 'your playbook' : s.source === 'import' ? 'your import' : 'master moves'}</span><h3>${esc(s.name)}</h3></div>
       <div class="oset-n"><b>${st.mastered} of ${st.total}</b><span class="small">mastered</span></div></div>
       <div class="p-meter"><i style="width:${st.total ? (st.mastered / st.total * 100).toFixed(2) : 0}%"></i></div>
       <p class="small">${st.learned} learned · ${st.mastered} mastered (two clean runs in a row) · ${st.total - st.mastered} still to master · ${st.due} due</p>

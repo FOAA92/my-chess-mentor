@@ -28,6 +28,7 @@ const PGAMES = Object.values(PGAMES_OBJ);
 import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS, CONTESTS as BCONTESTS } from './battle.js';
 import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arcade.js';
 import { CLASSES as BCLASSES } from './battle_rules.js';
+import { initLayout, sectionShown } from './layout.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -109,13 +110,14 @@ const ownPiece = (fen, s) => { const g = new Chess(fen), p = g.get(s); return p 
 function show(s) {
   sec = s; stopSay(); setBars('', ''); lastTaken = null;
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-  $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s));
+  $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s)); setTimeout(() => sectionShown($('#s-' + s)), 0);
   $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', playbook: 'Playbooks', progress: 'Progress', arena: 'Arena', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
   if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'playbook') playbookUI.draw(); if (s === 'progress') progressUI.draw(); else progressUI.stop(); if (s === 'arena') arena.draw(); else arena.pause(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
+initLayout($$('.sec-view'), document.querySelector('.p-page-h .right'));
 function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); else if (sec === 'playbook') playbookUI.tap(s); else if (sec === 'progress') progressUI.tap(s); }
 // Keyboard shortcuts (press ? for the list). Arrows never fire while you type in a box.
 const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 9', 'Play, Review, Train, Academy, Playbooks, Progress, Arena, My patterns, My games'], ['F', 'Flip the board'], ['Esc', 'Close a panel; in Review, back to My games']]],
@@ -235,7 +237,7 @@ function drawPlay() {
     ${battle.mode === 'arcade' ? `<div class="bx-list">${BEXTRAS.map(([k, n, tip]) => `<div class="togrow"><button class="p-toggle" role="switch" data-bx="${k}" aria-checked="${!!battle.extras[k]}" aria-label="${n}"></button><span><b>${n}.</b> ${tip}</span></div>`).join('')}</div>` : ''}
     <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn danger" id="resign">Resign</button></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
-    <div class="card"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>${play.note ? `<p class="small">${esc(play.note)} vs ${esc(oppName())}</p>` : `<p class="small">vs ${esc(oppName())}</p>`}
+    <div class="card" data-win-title="Game"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>${play.note ? `<p class="small">${esc(play.note)} vs ${esc(oppName())}</p>` : `<p class="small">vs ${esc(oppName())}</p>`}
     ${play.btlOn ? battlePanel(g) : ''}
     ${(() => { const M = play.btlOn && play.btl.moves ? play.btl.moves : h; return `<div class="pmoves">${Array.from({ length: Math.ceil(M.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(M[2 * i])}</span><span>${esc(M[2 * i + 1] || '')}</span>`).join('')}</div>`; })()}
     <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 || play.btlOn ? 'disabled' : ''} ${play.btlOn ? 'title="Battle games cannot be reviewed: fights change the position."' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;

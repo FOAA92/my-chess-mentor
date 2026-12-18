@@ -21,6 +21,9 @@ export const GAMES = {
   hill: { name: 'King of the Hill', goal: 'Hold the glowing zone alone.', how: 'A point every half second you stand in the zone alone. Two inside and nobody scores. The zone moves; its next spot shows as a ghost ring.' },
 };
 import { HOOKS } from './party_more.js';
+import { META_A } from './party_extra_a.js';
+import { META_B } from './party_extra_b.js';
+Object.assign(GAMES, META_A, META_B);
 export const POWERS = {
   speed: { name: 'Speed boots', note: 'faster for 5 s' },
   shield: { name: 'Shield', note: 'blocks one hit' },
@@ -70,10 +73,12 @@ function spawnStar(S) { const p = freeSpot(S); S.stars.push({ x: p.x, y: p.y, ag
 // Who is behind: index of the trailing player, or -1 when level.
 export const trailing = (S) => (S.P[0].score === S.P[1].score ? -1 : S.P[0].score < S.P[1].score ? 0 : 1);
 
+export const hasPowers = (g) => ((KINDS[g] || (HOOKS[g] && HOOKS[g].powers) || []).length > 0);
+
 export function spawnItem(S) {
   const lag = trailing(S), gap = Math.abs(S.P[0].score - S.P[1].score);
-  const pool = gap >= 2 && STRONG[S.game].length ? STRONG[S.game] : KINDS[S.game];
-  if (!pool.length) return;
+  const own = HOOKS[S.game] && HOOKS[S.game].powers, pool = gap >= 2 && (STRONG[S.game] || []).length ? STRONG[S.game] : (KINDS[S.game] || own || []);
+  if (!pool.length) { S.nextItem = S.t + 99; return; }
   const kind = pool[Math.floor(S.R() * pool.length)];
   let spot = freeSpot(S);
   if (lag >= 0) {   // closer to the player who is behind

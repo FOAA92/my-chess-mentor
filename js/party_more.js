@@ -4,6 +4,8 @@
 // touch(S), clamp(S, p), speed(S, i), winner(S), action (the button is not a dash), still (players do not move).
 // Helpers are read at call time, so the circular import with party_games.js is safe.
 import { hurt, freeSpot, hyp, clamp, W, H } from './party_games.js';
+import { HOOKS_A } from './party_extra_a.js';
+import { HOOKS_B } from './party_extra_b.js';
 
 const ang = (x, y) => Math.atan2(y, x);
 const near = (S, i, x, y, r) => hyp(S.P[i].x - x, S.P[i].y - y) < r;
@@ -336,3 +338,6 @@ function newRound(S) {
   M.total = M.show = M.seq.length * 0.45 + 0.3; M.pause = 0; S.P.forEach((p) => { p.step = 0; p.on = -1; });
 }
 function pickZone(S) { for (let k = 0; k < 30; k++) { const x = 2.2 + S.R() * 7.6, y = 2.2 + S.R() * 7.6; if (hyp(x - S.zone.x, y - S.zone.y) > 3.5) return { x, y }; } return { x: 6, y: 6 }; }
+
+// Pack two (24 more games): party_extra_a.js and party_extra_b.js. Their step also counts down p.dig (the action pose).
+for (const [k, h] of Object.entries({ ...HOOKS_A, ...HOOKS_B })) { const st = h.step; h.step = (S, dt, inp) => { for (const p of S.P) p.dig = Math.max(0, (p.dig || 0) - dt); st(S, dt, inp); }; HOOKS[k] = h; }

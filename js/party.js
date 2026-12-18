@@ -1,7 +1,7 @@
 // Party minigames on screen: draws a game from party_games.js on a 2D canvas over the whole screen and reads input
 // (stick by touch or keys, one Dash button). Used by Battle chess (a capture settled by a minigame) and by the Party
 // tab in Arena. The rules live in party_games.js.
-import { GAMES, POWERS, DT, TIME, W, H, newGame, step, newBrain, aiInput } from './party_games.js';
+import { GAMES, POWERS, DT, TIME, W, H, newGame, step, newBrain, aiInput, hasPowers } from './party_games.js';
 import { CLASSES } from './battle_rules.js';
 import { createStage } from './party3d.js';
 import { sound } from './sound.js';
@@ -14,11 +14,14 @@ export const gameList = () => Object.entries(GAMES).map(([id, g]) => ({ id, ...g
 //   att: { type, color, frac }, def: { type, color, frac }, square (for the floor colour), lowGfx }
 // Resolves to { winner: 'att' | 'def', left (winner health fraction, unchanged by a minigame), scores, game }.
 // The controls, shown on every intro card: keyboard and touch side by side.
+const btn = (gid) => BUTTON[gid] || GAMES[gid].button || 'Dash';
 function controlsHtml(gid) {
-  const act = BUTTON[gid] || 'Dash', k = (t) => `<kbd>${t}</kbd>`;
+  const act = btn(gid), k = (t) => `<kbd>${t}</kbd>`, G = GAMES[gid], wasd = `${k('W')}${k('A')}${k('S')}${k('D')} or arrow keys`;
+  const stick = { aim: 'Aim / pick a direction', updown: `Up and down (${k('W')} ${k('S')} or ${k('↑')} ${k('↓')})`, dirs: 'Step on an arrow: press its direction' }[G.keys] || 'Move';
   const rows = gid === 'tug'
     ? [[`${k('Space')} or ${k('J')}`, `${act}: press when the ring closes on the rope`], ['Touch', `the ${act} button, bottom right`]]
-    : [[`${k('W')}${k('A')}${k('S')}${k('D')} or arrow keys`, 'Move'], [`${k('Space')} or ${k('J')}`, act], ['Touch', `drag anywhere to move, the ${act} button bottom right`]];
+    : G.noStick ? [[`${k('Space')} or ${k('J')}`, act], ['Touch', `the ${act} button, bottom right`]]
+    : [[wasd, stick], [`${k('Space')} or ${k('J')}`, act], ['Touch', `drag anywhere to ${G.keys === 'aim' ? 'aim' : G.keys === 'updown' ? 'move up and down' : G.keys === 'dirs' ? 'point' : 'move'}, the ${act} button bottom right`]];
   return `<table class="pt-keys">${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
 }
 export async function runParty(opts) {
@@ -35,15 +38,15 @@ export async function runParty(opts) {
   el.innerHTML = `<div class="pt-touch"></div><div class="bt-hud"><div class="bt-side l"><span class="bt-name">${nm(att)}${youIdx === 0 ? ' (you)' : ''}</span><span class="pt-score" id="pt-s0" style="color:${COL[0]}">0</span><span class="pt-pow" id="pt-p0"></span></div>
       <div class="bt-time" id="pt-time">${TIME}</div>
       <div class="bt-side r"><span class="bt-name">${nm(def)}${youIdx === 1 ? ' (you)' : ''}</span><span class="pt-score" id="pt-s1" style="color:${COL[1]}">0</span><span class="pt-pow" id="pt-p1"></span></div></div>
-    <div class="bt-top"><button class="p-btn ghost" id="pt-auto">${youIdx >= 0 ? 'Computer plays for me' : 'Watching'}</button><button class="p-btn ghost" id="pt-skip">Skip to the result</button></div>
+    <div class="pt-msg" id="pt-msg"></div><div class="bt-top"><button class="p-btn ghost" id="pt-auto">${youIdx >= 0 ? 'Computer plays for me' : 'Watching'}</button><button class="p-btn ghost" id="pt-skip">Skip to the result</button></div>
     <div class="bt-banner" id="pt-banner"></div>
-    ${youIdx >= 0 && matchMedia('(pointer: fine)').matches ? `<div class="pt-hint">${gid === 'tug' ? `<kbd>Space</kbd> ${BUTTON[gid] || 'Pull'} on the beat` : `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> ${BUTTON[gid] || 'Dash'}`}</div>` : ''}
+    ${youIdx >= 0 && matchMedia('(pointer: fine)').matches ? `<div class="pt-hint">${gid === 'tug' ? `<kbd>Space</kbd> ${BUTTON[gid] || 'Pull'} on the beat` : G.noStick ? `<kbd>Space</kbd> ${btn(gid)}` : `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ${G.keys === 'aim' ? 'aim' : G.keys === 'updown' ? 'up / down' : G.keys === 'dirs' ? 'step' : 'move'} · <kbd>Space</kbd> ${btn(gid)}`}</div>` : ''}
     <div class="pt-intro" id="pt-intro"><span class="p-micro">Minigame</span><h2>${G.name}</h2><p class="pt-goal">${G.goal}</p><p>${G.how}</p>
-      <p class="small">Power-ups: whoever is behind gets them nearer and stronger. A tie goes to the attacker (${nm(att)}).${(att.frac ?? 1) < 1 || (def.frac ?? 1) < 1 ? ' Wounded pieces move a little slower.' : ''}</p>
+      <p class="small">${hasPowers(gid) ? 'Power-ups: whoever is behind gets them nearer and stronger. ' : ''}A tie goes to the attacker (${nm(att)}).${(att.frac ?? 1) < 1 || (def.frac ?? 1) < 1 ? ' Wounded pieces move a little slower.' : ''}</p>
       ${youIdx >= 0 ? controlsHtml(gid) : ''}
       <p class="pt-ready" id="pt-ready" hidden></p>
       <div class="acts" style="justify-content:center">${youIdx >= 0 ? `<button class="p-btn accent-outline" id="pt-practice">Practice first (${PRACTICE} s, does not count)</button>` : ''}<button class="p-btn primary" id="pt-go">${youIdx >= 0 ? 'Start for real' : 'Watch'}</button></div></div>
-    <div class="bt-pad" ${youIdx < 0 ? 'hidden' : ''}><div></div><div class="bt-acts"><button data-b="dash" class="big">${BUTTON[gid] || 'Dash'}</button></div></div><svg class="pt-stick" hidden><circle cx="60" cy="60" r="55"/><circle class="k" cx="60" cy="60" r="22"/></svg>`;
+    <div class="bt-pad" ${youIdx < 0 ? 'hidden' : ''}><div></div><div class="bt-acts"><button data-b="dash" class="big">${btn(gid)}</button></div></div><svg class="pt-stick" hidden><circle cx="60" cy="60" r="55"/><circle class="k" cx="60" cy="60" r="22"/></svg>`;
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s), cv = $('.pt-touch');
   $('#pt-banner').textContent = 'Loading'; $('#pt-banner').classList.add('show');
@@ -59,7 +62,7 @@ export async function runParty(opts) {
   const kd = (e) => { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault(); if (!keys.has(e.code) && (e.code === 'Space' || e.code === 'KeyJ' || e.code === 'ShiftLeft')) dashPress = true; keys.add(e.code); };
   const ku = (e) => keys.delete(e.code);
   addEventListener('keydown', kd); addEventListener('keyup', ku);
-  cv.addEventListener('pointerdown', (e) => { if (youIdx < 0 || stick || S.game === 'tug') return; stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); drawStick(); });
+  cv.addEventListener('pointerdown', (e) => { if (youIdx < 0 || stick || S.game === 'tug' || GAMES[S.game].noStick) return; stick = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); drawStick(); });
   const stickEl = el.querySelector('.pt-stick');
   const drawStick = () => { if (!stick) { stickEl.setAttribute('hidden', ''); return; } stickEl.removeAttribute('hidden'); stickEl.style.left = (stick.x0 - 60) + 'px'; stickEl.style.top = (stick.y0 - 60) + 'px';
     const dx = stick.x - stick.x0, dy = stick.y - stick.y0, d = Math.hypot(dx, dy), k = d > 55 ? 55 / d : 1; const kn = stickEl.querySelector('.k'); kn.setAttribute('cx', 60 + dx * k); kn.setAttribute('cy', 60 + dy * k); };
@@ -91,6 +94,7 @@ export async function runParty(opts) {
       else if (e.k === 'fall') { sound.play('ko'); if (mine && navigator.vibrate) navigator.vibrate(90); }
       else if (e.k === 'go') { sound.play('fight'); flashText('Go!'); }
       else if (e.k === 'zone') sound.play('power');
+      else if (e.k === 'pad') sound.play('swing');
     }
     S.ev.length = 0;
   }
@@ -100,6 +104,7 @@ export async function runParty(opts) {
     const left = Math.max(0, S.T - S.t), s = Math.ceil(left), pw = (p) => [p.pow.speed > 0 && 'Speed', p.pow.shield && 'Shield', p.pow.magnet > 0 && 'Magnet', p.pow.heavy > 0 && 'Heavy', p.frozen > 0 && 'Frozen'].filter(Boolean).join(' · ');
     const key = s + '|' + S.P[0].score + '|' + S.P[1].score + '|' + pw(S.P[0]) + '|' + pw(S.P[1]);
     if (S.game === 'memory') { const w = S.mem.show > 0; const b = $('#pt-banner'); if (w && b.textContent !== 'Watch the pads') { b.textContent = 'Watch the pads'; b.classList.add('show'); b.classList.remove('big'); } else if (!w && b.textContent === 'Watch the pads') b.classList.remove('show'); }
+    const mEl = $('#pt-msg'), msg = S.msg || ''; if (mEl.textContent !== msg) mEl.textContent = msg;
     if (key === lastHud) return; lastHud = key;
     $('#pt-time').textContent = s; $('#pt-time').classList.toggle('low', left <= 10);
     const fmt = (i) => (S.game === 'race' ? `${S.P[i].score} / ${S.track.laps}` : S.P[i].score); $('#pt-s0').textContent = fmt(0); $('#pt-s1').textContent = fmt(1); $('#pt-p0').textContent = pw(S.P[0]); $('#pt-p1').textContent = pw(S.P[1]);

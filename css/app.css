@@ -540,3 +540,10 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin: 0 2px; 
   .dock-l.empty { min-height: 1px; }
 }
 .win > .p-micro.win-dup { display: none; }
+.tut-alt { display: grid; grid-template-columns: 3.2em 1fr 4.6em; gap: 2px 8px; align-items: center; padding: 3px 0; }
+.tut-alt .bar { height: 6px; border-radius: 3px; background: var(--ui-line, rgba(255,255,255,.08)); overflow: hidden; }
+.tut-alt .bar i { display: block; height: 100%; background: var(--ui-accent, #8b5cf6); }
+.tut-alt .sc { grid-column: 2 / 4; margin-top: -2px; }
+.tut-alt.is b { color: var(--ui-ok); }
+.pt-msg { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 3; pointer-events: none; font-weight: 700; font-size: 15px; letter-spacing: .02em; color: #fff; text-shadow: 0 0 10px rgba(155,107,255,.9); white-space: nowrap; }
+.pt-msg:empty { display: none; }

@@ -10,6 +10,22 @@ import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
 const load = (f) => (cache[f] ||= loader.loadAsync('assets/battle/' + f + '.glb'));
+// Modelled props (tools/build_party_props.py). prop(name, pivot) gives a fresh copy whose origin is the chosen point of
+// its bounding box: 'center', 'bottom' (centre of the base) or 'hinge' (back bottom edge, for the chest lid).
+const loadProps = () => (cache.props ||= loader.loadAsync('assets/party/props.glb'));
+function propKit(gltf) {
+  if (!gltf) return null;
+  gltf.scene.updateMatrixWorld(true);
+  const box = {}; const B = new THREE.Box3();
+  return function prop(name, pivot = 'center') {
+    const src = gltf.scene.getObjectByName(name); if (!src) return null;
+    const bb = box[name] ||= B.setFromObject(src).clone();
+    const c = bb.getCenter(new THREE.Vector3()), at = pivot === 'bottom' ? new THREE.Vector3(c.x, bb.min.y, c.z) : pivot === 'hinge' ? new THREE.Vector3(c.x, bb.min.y, bb.min.z) : c;
+    const copy = src.clone(true); copy.applyMatrix4(src.parent.matrixWorld); copy.position.sub(at);
+    copy.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
+    const g = new THREE.Group(); g.add(copy); g.userData.size = bb.getSize(new THREE.Vector3()); return g;
+  };
+}
 const FILE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const SCENE = { gems: 'neon-studio', meteors: 'fireside', sumo: 'castle', lance: 'castle', tug: 'ballroom', bomb: 'castle', lava: 'fireside', dig: 'lounge', race: 'neon-studio', shield: 'castle', memory: 'ballroom', hill: 'castle' };
 const PCOL = [0xb266ff, 0x34d6ff];
@@ -135,7 +151,8 @@ export async function createStage(host, S, opts) {
   }
 
   // ---------- fighters ----------
-  const [animG, ...fg] = await Promise.all([load('anims'), ...F.map((f) => load((f.pack || f.color) + '_' + FILE[f.type]))]);
+  const [animG, propsG, ...fg] = await Promise.all([load('anims'), loadProps().catch(() => null), ...F.map((f) => load((f.pack || f.color) + '_' + FILE[f.type]))]);
+  const prop = propKit(propsG);
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
   const P = fg.map((g, i) => {
     const root = skClone(g.scene);
@@ -147,7 +164,8 @@ export async function createStage(host, S, opts) {
     const bubble = new THREE.Mesh(new THREE.SphereGeometry(0.75, 24, 16), new THREE.MeshBasicMaterial({ color: 0x5ef0a8, transparent: true, opacity: 0.22, depthWrite: false, toneMapped: false })); bubble.position.y = 0.7; bubble.visible = false; obj.add(bubble);
     const ice = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.9), new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.2 })); ice.position.y = 0.75; ice.visible = false; obj.add(ice);
     let tag = null; if (i === youIdx) { tag = labelSprite('YOU', '#' + PCOL[i].toString(16)); tag.position.y = 2.45; obj.add(tag); }
-    if (G === 'lance') { const l = new THREE.Mesh(new THREE.ConeGeometry(0.09, 1.6, 10), mat(i ? 0x9ad9ff : 0xd8b8ff, { metalness: 0.6, roughness: 0.3 })); l.rotation.x = Math.PI / 2; l.position.set(0.25, 0.9, 0.9); obj.add(l); }
+    if (G === 'lance' && prop) { const l = prop('lance'); l.rotation.y = Math.PI; l.scale.setScalar(0.9); l.position.set(0.25, 0.95, 0.75); obj.add(l); }
+    else if (G === 'lance') { const l = new THREE.Mesh(new THREE.ConeGeometry(0.09, 1.6, 10), mat(i ? 0x9ad9ff : 0xd8b8ff, { metalness: 0.6, roughness: 0.3 })); l.rotation.x = Math.PI / 2; l.position.set(0.25, 0.9, 0.9); obj.add(l); }
     const mixer = new THREE.AnimationMixer(root), acts = {};
     const get = (n) => { if (!acts[n] && clips[n]) acts[n] = mixer.clipAction(clips[n]); return acts[n]; };
     return { obj, base, root, mixer, get, cur: null, key: '', bubble, ice, pop: 0, yaw: i ? -Math.PI / 2 : Math.PI / 2 };
@@ -161,7 +179,7 @@ export async function createStage(host, S, opts) {
   }
 
   // ---------- props pools ----------
-  const pool = new Map();   // object -> mesh, rebuilt per frame by key
+  const pool = new Map(), chests = [];   // object -> mesh, rebuilt per frame by key
   const gemGeo = new THREE.OctahedronGeometry(0.28, 0), starShape = new THREE.Shape();
   for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 0.14 : 0.32; (k ? starShape.lineTo.bind(starShape) : starShape.moveTo.bind(starShape))(Math.cos(a) * r, Math.sin(a) * r); }
   const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 });
@@ -173,6 +191,7 @@ export async function createStage(host, S, opts) {
     spike: new THREE.MeshStandardMaterial({ color: 0xd0d4dc, metalness: 0.9, roughness: 0.25 }),
     ice: new THREE.MeshStandardMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.1 }),
     oil: new THREE.MeshStandardMaterial({ color: 0x0b0a10, roughness: 0.05, metalness: 0.4 }),
+    goldGem: new THREE.MeshStandardMaterial({ color: 0xffd060, emissive: 0xc08000, emissiveIntensity: 0.8, metalness: 0.5, roughness: 0.12, flatShading: true }),
     rock: new THREE.MeshStandardMaterial({ color: 0x3a2a22, emissive: 0xff4a10, emissiveIntensity: 0.6, roughness: 0.9, flatShading: true }),
   };
   const items = {}; for (const k of Object.keys(ICON)) items[k] = new THREE.MeshStandardMaterial({ map: iconTex(ICON[k], ICOL[k]), emissive: ICOL[k], emissiveIntensity: 0.25, roughness: 0.4 });
@@ -235,22 +254,22 @@ export async function createStage(host, S, opts) {
       if (G === 'dig') { const m = get('heat' + i, () => ringW(0.75, 0xffffff, 0.9)); m.position.set(W2(p.x), 0.04, W2(p.y)); const h = p.heat || 0; m.material.color.setRGB(0.3 + 0.7 * h, 0.4 + 0.2 * (1 - h), 1 - h); m.scale.setScalar(1 + 0.15 * Math.sin(t * (4 + 14 * h))); }
     });
     // items
-    for (const it of S.items) { const m = get('it' + idOf(it), () => shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), items[it.kind]))); m.position.set(W2(it.x), 0.75 + Math.sin(t * 3) * 0.12, W2(it.y)); m.rotation.y = t * 1.5; m.visible = !(it.life - it.age < 2 && Math.sin(t * 18) > 0); }
+    for (const it of S.items) { const m = get('it' + idOf(it), () => { const box = shadowy(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.62), items[it.kind])); if (!prop) return box; box.scale.setScalar(0.8); const g = new THREE.Group(), f = prop('item_frame'); f.scale.setScalar(0.92); g.add(box, f); return g; }); m.position.set(W2(it.x), 0.75 + Math.sin(t * 3) * 0.12, W2(it.y)); m.rotation.y = t * 1.5; m.visible = !(it.life - it.age < 2 && Math.sin(t * 18) > 0); }
     // game objects
-    for (const g of S.gems || []) { const m = get('g' + idOf(g), () => shadowy(new THREE.Mesh(gemGeo, g.v > 1 ? M.gold : M.gem))); const gs = g.v > 1 ? 1.35 : 1; m.scale.set(gs, gs * 1.5, gs); m.position.set(W2(g.x), 0.45 + Math.sin(t * 3 + g.x) * 0.08, W2(g.y)); m.rotation.y = t * 2; }
-    for (const st of S.stars || []) { const m = get('s' + idOf(st), () => shadowy(new THREE.Mesh(starGeo, M.gold))); m.position.set(W2(st.x), 0.5, W2(st.y)); m.rotation.y = t * 2.4; }
-    for (const c of S.coins || []) { const m = get('c' + idOf(c), () => shadowy(new THREE.Mesh(coinGeo, M.gold))); m.position.set(W2(c.x), 0.45, W2(c.y)); m.rotation.set(Math.PI / 2, 0, t * 3); }
+    for (const g of S.gems || []) { const m = get('g' + idOf(g), () => { if (!prop) return shadowy(new THREE.Mesh(gemGeo, g.v > 1 ? M.gold : M.gem)); const q = prop('gem'); if (g.v > 1) q.traverse((o) => { if (o.isMesh) o.material = M.goldGem; }); return q; }); const gs = (g.v > 1 ? 1.35 : 1) * (prop ? 1.15 : 1); m.scale.set(gs, gs * (prop ? 1 : 1.5), gs); m.position.set(W2(g.x), 0.45 + Math.sin(t * 3 + g.x) * 0.08, W2(g.y)); m.rotation.y = t * 2; }
+    for (const st of S.stars || []) { const m = get('s' + idOf(st), () => (prop ? prop('star') : shadowy(new THREE.Mesh(starGeo, M.gold)))); m.position.set(W2(st.x), 0.5, W2(st.y)); m.rotation.y = t * 2.4; }
+    for (const c of S.coins || []) { const m = get('c' + idOf(c), () => (prop ? prop('coin') : shadowy(new THREE.Mesh(coinGeo, M.gold)))); m.position.set(W2(c.x), 0.45, W2(c.y)); if (prop) m.rotation.set(0, t * 3, 0); else m.rotation.set(Math.PI / 2, 0, t * 3); }
     for (const tr of S.traps || []) {
       const k = idOf(tr);
       if (tr.kind === 'ice') { const m = get('ice' + k, () => { const q = new THREE.Mesh(new THREE.CircleGeometry(tr.r, 40), M.ice); q.rotation.x = -Math.PI / 2; return q; }); m.position.set(W2(tr.x), 0.02, W2(tr.y)); m.material.opacity = tr.warn > 0 ? 0.2 + 0.2 * Math.sin(t * 20) : 0.55; continue; }
       const w = get('sw' + k, () => ringW(tr.r, 0xff3355)); w.position.set(W2(tr.x), 0.03, W2(tr.y)); w.visible = tr.warn > 0 ? Math.sin(t * 22) > 0 : true; w.material.opacity = tr.warn > 0 ? 0.9 : 0.4;
-      const sp = get('sp' + k, () => { const g = new THREE.Group(); for (let j = 0; j < 7; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 8), M.spike); const a = j * 0.9, d = j ? tr.r * 0.55 : 0; c.position.set(Math.cos(a) * d, 0.3, Math.sin(a) * d); g.add(shadowy(c)); } return g; });
+      const sp = get('sp' + k, () => { if (prop) { const g = prop('spikes', 'bottom'); g.scale.setScalar(tr.r / 0.5 * 0.85); return g; } const g = new THREE.Group(); for (let j = 0; j < 7; j++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.6, 8), M.spike); const a = j * 0.9, d = j ? tr.r * 0.55 : 0; c.position.set(Math.cos(a) * d, 0.3, Math.sin(a) * d); g.add(shadowy(c)); } return g; });
       sp.position.set(W2(tr.x), tr.warn > 0 ? -0.7 : Math.min(0, -0.7 + (2.6 - tr.live) * 6), W2(tr.y));
     }
     for (const mt of S.meteors || []) {
       const k = idOf(mt), f = 1 - mt.warn;
       const r = get('mr' + k, () => ringW(mt.r, 0xff4d6d)); r.position.set(W2(mt.x), 0.03, W2(mt.y)); r.scale.setScalar(0.4 + 0.6 * f);
-      const rock = get('mk' + k, () => shadowy(new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), M.rock))); rock.position.set(W2(mt.x) - (1 - f) * 3, 0.4 + (1 - f) * 12, W2(mt.y) - (1 - f) * 2); rock.rotation.set(t * 3, t * 2, 0);
+      const rock = get('mk' + k, () => (prop ? prop('meteor') : shadowy(new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 0), M.rock)))); rock.position.set(W2(mt.x) - (1 - f) * 3, 0.4 + (1 - f) * 12, W2(mt.y) - (1 - f) * 2); rock.rotation.set(t * 3, t * 2, 0);
       if (Math.random() < 0.6) burst(mt.x - (1 - f) * 3 + 6 - 6, 0.4 + (1 - f) * 12, mt.y - (1 - f) * 2, 0xff8a3c, 1, 0.3, 0.35);
     }
     if (G === 'sumo') dyn.plat.scale.set(S.ring.r, 1, S.ring.r);
@@ -263,7 +282,7 @@ export async function createStage(host, S, opts) {
       dyn.beat.material.color.setHex((Math.round((next - 1.2) / S.beat) % 12 === 0) ? 0xffd84a : 0xb266ff);
     }
     if (G === 'bomb' && S.bomb) {
-      const b = S.bomb, m = get('bomb', () => { const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), new THREE.MeshStandardMaterial({ color: 0x15131a, roughness: 0.35, metalness: 0.4, emissive: 0xff2200, emissiveIntensity: 0 })); const f = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.25), mat(0x8a6a3a)); f.position.y = 0.38; g.add(shadowy(s), f); g.userData.s = s; return g; });
+      const b = S.bomb, m = get('bomb', () => { if (prop) { const g = prop('bomb'); g.traverse((o) => { if (o.isMesh && o.material.name === 'bomb_shell') { o.material = o.material.clone(); o.material.emissive.setHex(0xff2200); o.material.emissiveIntensity = 0; g.userData.s = o; } }); if (g.userData.s) return g; } const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 16), new THREE.MeshStandardMaterial({ color: 0x15131a, roughness: 0.35, metalness: 0.4, emissive: 0xff2200, emissiveIntensity: 0 })); const f = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.25), mat(0x8a6a3a)); f.position.y = 0.38; g.add(shadowy(s), f); g.userData.s = s; return g; });
       m.visible = b.holder >= 0;
       if (b.holder >= 0) { const h = S.P[b.holder]; m.position.set(W2(h.x), 2.1, W2(h.y)); const rate = 2 + 16 * (1 - b.fuse / b.max); m.userData.s.material.emissiveIntensity = Math.sin(t * rate) > 0 ? 1.2 : 0; m.scale.setScalar(1 + 0.1 * Math.max(0, Math.sin(t * rate))); if (Math.random() < 0.5) burst(h.x, 2.6, h.y, 0xffc060, 1, 0.6, 0.12); }
     }
@@ -272,11 +291,20 @@ export async function createStage(host, S, opts) {
       const k = idOf(a);
       const line = get('al' + k, () => { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 18), new THREE.MeshBasicMaterial({ color: 0xff3355, transparent: true, opacity: 0.5, toneMapped: false, depthWrite: false })); q.rotation.x = -Math.PI / 2; return q; });
       line.visible = a.warn > 0; line.position.set(W2(a.x + a.dx * 9), 0.05, W2(a.y + a.dy * 9)); line.rotation.z = -Math.atan2(a.dx, a.dy) + Math.PI;
-      const ar = get('aa' + k, () => { const g = new THREE.Group(); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9), mat(0x8a6a3a)); sh.rotation.x = Math.PI / 2; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 8), a.v > 1 ? M.gold : M.spike); tip.rotation.x = Math.PI / 2; tip.position.z = 0.5; g.add(sh, tip); return g; });
+      const ar = get('aa' + k, () => { if (prop) { const g = prop('arrow'); g.children[0].rotation.y += Math.PI; if (a.v > 1) g.traverse((o) => { if (o.isMesh && o.material.name === 'steel') o.material = M.gold; }); return g; } const g = new THREE.Group(); const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9), mat(0x8a6a3a)); sh.rotation.x = Math.PI / 2; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.18, 8), a.v > 1 ? M.gold : M.spike); tip.rotation.x = Math.PI / 2; tip.position.z = 0.5; g.add(sh, tip); return g; });
       ar.position.set(W2(a.x), 0.9, W2(a.y)); ar.rotation.y = Math.atan2(a.dx, a.dy); ar.visible = a.warn <= 0;
     }
     if (G === 'memory') dyn.pads.forEach((m, k) => { const lit = S.mem.lit === k; m.material.emissiveIntensity += ((lit ? 2.2 : 0.15) - m.material.emissiveIntensity) * Math.min(1, dt * 18); m.position.y = lit ? 0.12 : 0.06; });
     if (G === 'hill') { dyn.zone.position.set(W2(S.zone.x), 0, W2(S.zone.y)); dyn.zone.scale.set(S.zone.r, 1, S.zone.r); dyn.ghost.position.set(W2(S.nextZone.x), 0.04, W2(S.nextZone.y)); dyn.ghost.scale.setScalar(S.zone.r); dyn.ghost.visible = S.moveAt - S.t < 2 && Math.sin(t * 10) > -0.3; }
+    for (let k = chests.length - 1; k >= 0; k--) {
+      const ch = chests[k]; ch.t += dt; const u = ch.t;
+      ch.g.position.y = Math.min(0, -0.4 + u * 2.4);
+      ch.hinge.rotation.x = -Math.min(1.9, Math.max(0, (u - 0.25) * 7));
+      const s = Math.min(1, Math.max(0, (u - 0.35) * 4)); ch.gem.scale.setScalar(Math.max(0.01, s)); ch.gem.position.y = 0.3 + s * 0.6; ch.gem.rotation.y = u * 4;
+      if (u > 1.6) { const f = 1 - (u - 1.6) / 0.4; ch.g.scale.setScalar(Math.max(0.01, f)); }
+      if (u > 2) { world.remove(ch.g); chests.splice(k, 1); }
+    }
+    if (trophy) { trophy.rotation.y += dt * 2.2; trophy.position.y = 2.2 + Math.sin(t * 3) * 0.08; }
     pool.forEach((m, key) => { if (!m.userData.seen) { world.remove(m); pool.delete(key); } });
     // particles
     for (let k = sparks.length - 1; k >= 0; k--) { const p = sparks[k]; p.t += dt; if (p.t > p.life) { world.remove(p.s); p.s.material.dispose(); sparks.splice(k, 1); continue; } p.v.y -= 9 * dt; p.s.position.addScaledVector(p.v, dt); p.s.scale.setScalar(p.size * (1 - p.t / p.life)); }
@@ -289,7 +317,15 @@ export async function createStage(host, S, opts) {
   }
   function event(e) {
     const c = e.i != null ? PCOL[e.i] : 0xffffff;
-    if (e.k === 'gem') { burst(e.x, 0.6, e.y, e.v > 1 ? 0xffc93c : c, e.v > 1 ? 18 : 9, 3.2); if (e.i != null) P[e.i].pop = 1; }
+    if (e.k === 'gem') {
+      burst(e.x, 0.6, e.y, e.v > 1 ? 0xffc93c : c, e.v > 1 ? 18 : 9, 3.2); if (e.i != null) P[e.i].pop = 1;
+      if (G === 'dig' && prop) {   // a chest rises out of the hole and springs open
+        const g = new THREE.Group(), base = prop('chest_base', 'bottom'), hinge = new THREE.Group(), lid = prop('chest_lid', 'hinge');
+        const sz = base.userData.size; hinge.position.set(0, sz.y, -sz.z / 2); hinge.add(lid); g.add(base, hinge);
+        const gem = prop('gem'); gem.position.y = 0.3; gem.scale.setScalar(0.01); if (e.v > 1) gem.traverse((o) => { if (o.isMesh) o.material = M.goldGem; }); g.add(gem);
+        g.position.set(W2(e.x), -0.4, W2(e.y)); g.rotation.y = Math.random() * 0.6 - 0.3; world.add(g); chests.push({ g, hinge, gem, t: 0 });
+      }
+    }
     else if (e.k === 'power') { burst(e.x, 0.8, e.y, ICOL[e.kind] || 0xffffff, 18, 4); if (e.i != null) P[e.i].pop = 1; }
     else if (e.k === 'block') burst(e.x, 0.9, e.y, 0x5ef0a8, 12, 3);
     else if (e.k === 'bump' || e.k === 'hit' || e.k === 'spike') { burst(e.x, 0.9, e.y, 0xff4d6d, 14, 4); shake = Math.max(shake, 0.35); }
@@ -301,6 +337,9 @@ export async function createStage(host, S, opts) {
     else if (e.k === 'pad' || e.k === 'tick' || e.k === 'lap') burst(e.x, 0.3, e.y, c, 6, 2);
     else if (e.k === 'slip') burst(e.x, 0.2, e.y, 0x55506a, 10, 2);
   }
+  // The winner's trophy: spins above the winner while the result shows.
+  let trophy = null;
+  function win(i) { if (!prop || !P[i]) return; trophy = prop('trophy', 'bottom'); trophy.scale.setScalar(0.9); P[i].obj.add(trophy); trophy.position.y = 2.2; }
   function dispose() { renderer.dispose(); renderer.domElement.remove(); }
-  return { draw, event, resize, dispose };
+  return { draw, event, resize, dispose, win };
 }

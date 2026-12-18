@@ -44,3 +44,9 @@ allow redistribution in a public repo.
 
 ## Classic games
 - Game scores from PGN Mentor player collections (pgnmentor.com) and the public Lichess study qRjZ04pa (AlphaZero against Stockfish, 2017). Game scores are facts; titles and notes are our own words.
+
+## Party minigame props (assets/party/props.glb, 2026-12-17)
+
+Made for this app in code: tools/build_party_props.py models them in Blender (bpy 5.3.1), tools/slim_party_props.mjs
+compresses them (meshopt). No outside art. Same licence as the app. Props: gem, coin, star, meteor, bomb, chest base and
+lid, jousting lance, arrow, trophy, power-up frame, spike trap. Preview: tools/preview_party_props.html.

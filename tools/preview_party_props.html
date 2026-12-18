@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Party props preview</title>
+<style>html,body{margin:0;background:#0d0b12;overflow:hidden}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script></head><body>
+<script type="module">
+// Preview of assets/party/props.glb: every prop in a row under studio light. Open from a local server at /tools/.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.NeutralToneMapping; document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0x0d0b12);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100); cam.position.set(0, 3.2, 9.5); cam.lookAt(0, 0.3, 0);
+s.environment = await new HDRLoader().loadAsync('../assets/env/studio_512.hdr'); s.environment.mapping = THREE.EquirectangularReflectionMapping;
+const key = new THREE.DirectionalLight(0xffffff, 2.5); key.position.set(3, 6, 4); s.add(key);
+const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('../assets/party/props.glb');
+const names = ['gem', 'coin', 'star', 'meteor', 'bomb', 'chest_base', 'lance', 'arrow', 'trophy', 'item_frame', 'spikes'];
+const row = new THREE.Group(); s.add(row);
+names.forEach((n, i) => { const o = g.scene.getObjectByName(n).clone(); o.position.set(0, 0, 0); const k = i < 6 ? i : i - 6, z = i < 6 ? -1.2 : 1.2;
+  if (n === 'chest_base') { const L = g.scene.getObjectByName('chest_lid'), lid = L.clone(); lid.position.copy(L.position).sub(g.scene.getObjectByName('chest_base').position); lid.rotation.x = -1.1; o.add(lid); }
+  if (n === 'lance' || n === 'arrow') { o.rotation.y = Math.PI / 2; o.position.y = 0.4; }
+  o.position.x = (k - (i < 6 ? 2.5 : 2)) * 1.6; o.position.z = z; o.rotation.y += 0.5; row.add(o); });
+r.render(s, cam); window.done = true;
+</script></body></html>

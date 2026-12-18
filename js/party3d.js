@@ -67,7 +67,7 @@ export async function createStage(host, S, opts) {
   const rim = new THREE.DirectionalLight(0x9a6cff, 1.1); rim.position.set(7, 6, -9); scene.add(rim);
   if (full) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); sun.shadow.bias = -0.0004; }
   const sceneName = SCENE[S.game] || 'castle';
-  const backP = Packs.sceneUrl(sceneName, 'back').then((u) => new THREE.TextureLoader().loadAsync(u)).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.55; }).catch(() => {});
+  const backP = Packs.sceneUrl(sceneName, 'back').then((u) => new THREE.TextureLoader().loadAsync(u)).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t; scene.backgroundBlurriness = Packs.blurAmount(); scene.backgroundIntensity = 0.55; }).catch(() => {});
   let composer = null;
   if (full) {
     try {

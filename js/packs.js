@@ -53,4 +53,7 @@ export async function sceneUrl(name, kind) {
     const u = URL.createObjectURL(await hit.blob()); urls.set(key, u); return u;
   } catch (e) { return std; }
 }
+// Room background blur (Remy 2026-12-17: blurred or sharp), one setting for the board, Battle chess and minigames.
+export const BLUR = { sharp: 0, soft: 0.12, blurred: 0.4 };
+export function blurAmount() { let v = 'soft'; try { v = JSON.parse(localStorage.getItem('mcm.board.v1') || '{}').backBlur || 'soft'; } catch (e) { /* default */ } return BLUR[v] ?? BLUR.soft; }
 export const fmtMB = (b) => (b / 1048576).toFixed(2) + ' MB';

@@ -119,7 +119,7 @@ export class Board3D {
   }
   backdrop() {
     const sc = this.opt.scene, S = this.scene;
-    if (this.room) { S.environment = this.room.env; S.background = this.room.back; S.backgroundBlurriness = 0.07; S.backgroundIntensity = 0.75; }
+    if (this.room) { S.environment = this.room.env; S.background = this.room.back; S.backgroundBlurriness = ({ sharp: 0, soft: 0.07, blurred: 0.35 })[this.opt.backBlur] ?? 0.07; S.backgroundIntensity = 0.75; }
     else if (sc === 'studio') { S.environment = this.A.env; S.background = this.A.env; S.backgroundBlurriness = 0.6; S.backgroundIntensity = 0.045; }
     else { S.environment = this.A.env; S.background = this.bg; S.backgroundBlurriness = 0; S.backgroundIntensity = 1; }
   }
@@ -319,6 +319,7 @@ export class Board3D {
     const changed = (k) => k in opt && opt[k] !== old[k];
     if (['style', 'set', 'board', 'scene'].some(changed)) await this.applyLook();
     if (changed('cam')) this.place(true);
+    if (changed('backBlur')) this.backdrop();
     if (changed('anim') || changed('motion') || changed('capture')) this.finishTweens();
     this.lights(); this.overlays(); this.req();
   }

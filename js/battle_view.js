@@ -70,7 +70,7 @@ export async function runDuel(opts) {
     try {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { HDRLoader }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('three/addons/loaders/HDRLoader.js')]);
       const hdr = await new HDRLoader().loadAsync(await Packs.sceneUrl('castle', 'light')); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.3;
-      const back = await new THREE.TextureLoader().loadAsync(await Packs.sceneUrl('castle', 'back')); back.colorSpace = THREE.SRGBColorSpace; back.mapping = THREE.EquirectangularReflectionMapping; scene.background = back; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.55; scene.fog = null;
+      const back = await new THREE.TextureLoader().loadAsync(await Packs.sceneUrl('castle', 'back')); back.colorSpace = THREE.SRGBColorSpace; back.mapping = THREE.EquirectangularReflectionMapping; scene.background = back; scene.backgroundBlurriness = Packs.blurAmount(); scene.backgroundIntensity = 0.55; scene.fog = null;
       composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.4, 0.92)); composer.addPass(new OutputPass());
     } catch (e) { composer = null; }
   }

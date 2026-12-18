@@ -48,7 +48,7 @@ export const THEMES = {
 };
 export const THEME_KEYS = ['style', 'set', 'board', 'scene', 'motion', 'capture', 'sound'];
 
-export const DEFAULTS = { mode: '3d', theme: 'neon_night', style: 'staunton', set: 'neon', board: 'neon', scene: 'dark', cam: 'player', anim: 'normal', motion: 'arc', capture: 'sparks', highlight: 'glow', sound: 'auto', soundOn: true, volume: 70, quality: 'auto' };
+export const DEFAULTS = { mode: '3d', theme: 'neon_night', style: 'staunton', set: 'neon', board: 'neon', scene: 'dark', cam: 'player', anim: 'normal', motion: 'arc', capture: 'sparks', highlight: 'glow', sound: 'auto', soundOn: true, volume: 70, quality: 'auto', backBlur: 'soft' };
 
 // Older saved settings (v1 names) map onto today's options.
 export function migrate(v) {

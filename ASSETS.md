@@ -50,3 +50,10 @@ allow redistribution in a public repo.
 Made for this app in code: tools/build_party_props.py models them in Blender (bpy 5.3.1), tools/slim_party_props.mjs
 compresses them (meshopt). No outside art. Same licence as the app. Props: gem, coin, star, meteor, bomb, chest base and
 lid, jousting lance, arrow, trophy, power-up frame, spike trap. Preview: tools/preview_party_props.html.
+
+## Graphics packs (assets/packs, 2026-12-17)
+
+Optional downloads, made by tools/build_graphics_packs.py from the same Poly Haven rooms listed above (CC0): the
+"Tonemapped JPG" (8192 x 4096) and the 1k and 2k HDR of lythwood_lounge, fireplace, ballroom, monkstown_castle and
+neon_photostudio, colour-matched to the shipped standard files. HD: assets/packs/hd (4096 backgrounds, 1024 light).
+Ultra: assets/packs/ultra (8192 backgrounds, 2048 light). Showroom crops: assets/packs/previews. Licence: CC0.

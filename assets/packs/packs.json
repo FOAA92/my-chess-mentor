@@ -1,0 +1,32 @@
+{
+ "hd": {
+  "files": [
+   "ballroom_back.jpg",
+   "ballroom_light.hdr",
+   "castle_back.jpg",
+   "castle_light.hdr",
+   "fireside_back.jpg",
+   "fireside_light.hdr",
+   "lounge_back.jpg",
+   "lounge_light.hdr",
+   "neon-studio_back.jpg",
+   "neon-studio_light.hdr"
+  ],
+  "bytes": 16618113
+ },
+ "ultra": {
+  "files": [
+   "ballroom_back.jpg",
+   "ballroom_light.hdr",
+   "castle_back.jpg",
+   "castle_light.hdr",
+   "fireside_back.jpg",
+   "fireside_light.hdr",
+   "lounge_back.jpg",
+   "lounge_light.hdr",
+   "neon-studio_back.jpg",
+   "neon-studio_light.hdr"
+  ],
+  "bytes": 59689305
+ }
+}

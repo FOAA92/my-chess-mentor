@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CLASSES, isLight } from './battle_rules.js';
 import { createDuel, step, aiInput, DT, ARENA, TIME } from './battle_sim.js';
 import { sound } from './sound.js';
+import * as Packs from './packs.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
@@ -66,8 +67,8 @@ export async function runDuel(opts) {
   if (full) {
     try {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { HDRLoader }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('three/addons/loaders/HDRLoader.js')]);
-      const hdr = await new HDRLoader().loadAsync('assets/scenes/castle_light.hdr'); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.3;
-      const back = await new THREE.TextureLoader().loadAsync('assets/scenes/castle_back.jpg'); back.colorSpace = THREE.SRGBColorSpace; back.mapping = THREE.EquirectangularReflectionMapping; scene.background = back; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.55; scene.fog = null;
+      const hdr = await new HDRLoader().loadAsync(await Packs.sceneUrl('castle', 'light')); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.3;
+      const back = await new THREE.TextureLoader().loadAsync(await Packs.sceneUrl('castle', 'back')); back.colorSpace = THREE.SRGBColorSpace; back.mapping = THREE.EquirectangularReflectionMapping; scene.background = back; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.55; scene.fog = null;
       composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.4, 0.92)); composer.addPass(new OutputPass());
     } catch (e) { composer = null; }
   }

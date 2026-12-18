@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import * as Packs from './packs.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
@@ -65,12 +66,12 @@ export async function createStage(host, S, opts) {
   const rim = new THREE.DirectionalLight(0x9a6cff, 1.1); rim.position.set(7, 6, -9); scene.add(rim);
   if (full) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); sun.shadow.bias = -0.0004; }
   const sceneName = SCENE[S.game] || 'castle';
-  const backP = new THREE.TextureLoader().loadAsync(`assets/scenes/${sceneName}_back.jpg`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.55; }).catch(() => {});
+  const backP = Packs.sceneUrl(sceneName, 'back').then((u) => new THREE.TextureLoader().loadAsync(u)).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t; scene.backgroundBlurriness = 0.35; scene.backgroundIntensity = 0.55; }).catch(() => {});
   let composer = null;
   if (full) {
     try {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { HDRLoader }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('three/addons/loaders/HDRLoader.js')]);
-      const hdr = await new HDRLoader().loadAsync(`assets/scenes/${sceneName}_light.hdr`); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.35;
+      const hdr = await new HDRLoader().loadAsync(await Packs.sceneUrl(sceneName, 'light')); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.35;
       composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.45, 0.98)); composer.addPass(new OutputPass());
     } catch (e) { composer = null; }
   }

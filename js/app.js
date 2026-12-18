@@ -22,6 +22,7 @@ import { createPlayCoach } from './playcoach.js';
 import { openingName } from './patterns_stats.js';
 import { createPlaybookUI } from './playbook_ui.js';
 import * as PD from './patterns_data.js';
+import * as Packs from './packs.js';
 import { GAMES as PGAMES_OBJ } from './party_games.js';
 const PGAMES = Object.values(PGAMES_OBJ);
 import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS, CONTESTS as BCONTESTS } from './battle.js';
@@ -982,7 +983,7 @@ window.addEventListener('resize', closeAppear);
 window.addEventListener('mcm:3dlost', () => toast('This device ran out of graphics memory, so the board switched to 2D. Your game is kept. You can turn 3D back on under Look and feel, View.', 'warn'));
 
 // ================= Look and feel (themes, pieces, board, scene, motion, sound, view) =================
-const LOOK_TABS = [['themes', 'Themes'], ['pieces', 'Pieces'], ['board', 'Board'], ['scene', 'Scene'], ['motion', 'Motion'], ['sound', 'Sound'], ['view', 'View']];
+const LOOK_TABS = [['themes', 'Themes'], ['pieces', 'Pieces'], ['board', 'Board'], ['scene', 'Scene'], ['motion', 'Motion'], ['sound', 'Sound'], ['view', 'View'], ['graphics', 'Graphics packs']];
 let lookTab = 'themes', mySet = null, demo = null;
 const thumb = (kind, id) => `assets/thumbs/${kind}_${id}.webp`;
 const tile = (k, id, name, note, kind, sel, extra = '') => `<button class="tile${sel ? ' on' : ''}" data-k="${k}" data-v="${id}" aria-pressed="${sel}">
@@ -1014,11 +1015,51 @@ function drawLook() {
     <p class="small">Auto: Medium on phones, High on computers. Low turns off glow, reflections and soft shading to save battery.</p></div>
     ${board.failed ? '<p class="small" style="color:var(--ui-warn)">3D could not start in this browser, so the board stays 2D.</p>' : ''}
     <p class="small">${matchMedia('(pointer: fine)').matches ? 'Mouse: drag to turn the board, scroll to zoom, double-click to reset.' : 'Tap pieces as usual. Use Camera to change the angle.'}</p>`;
+  if (lookTab === 'graphics') body = graphicsHtml();
   const need3d = ['pieces', 'board', 'scene', 'motion'].includes(lookTab) && !d3;
   const pv = `<div class="acts lookpv"><button class="p-btn accent-outline" data-demoauto>${icon('play')}Preview on the board</button><span class="small">Every change plays a short sample on the board: a move, a capture and a check.</span></div>`;
   el.innerHTML = `<div class="card look2">${pv}<div class="p-tabs ltabs" role="tablist" aria-label="Look and feel">${LOOK_TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${lookTab === k}">${t}</button>`).join('')}</div>
     ${need3d ? '<p class="small" style="color:var(--ui-warn)">These show on the 3D board. Switch to 3D under View.</p>' : ''}<div class="lbody${need3d ? ' off' : ''}">${body}</div></div>`;
 }
+// Graphics packs (js/packs.js): pictures first, then the choice. Standard is built in; HD and Ultra are optional downloads.
+let gfx = { room: 'castle', job: null, cat: null };
+const ROOM_NAMES = { castle: 'Castle', ballroom: 'Ballroom', lounge: 'Lounge', fireside: 'Fireside', 'neon-studio': 'Neon studio' };
+function graphicsHtml() {
+  if (!gfx.cat) { Packs.catalog().then((c) => { gfx.cat = c; if (lookTab === 'graphics') drawLook(); }).catch(() => { gfx.cat = {}; }); return '<p class="small">Loading the packs...</p>'; }
+  const st = Packs.state(), cur = Packs.level(), j = gfx.job;
+  const card = (lvl) => {
+    const L = Packs.LEVELS[lvl], got = lvl === 'std' || st.got.includes(lvl), size = lvl === 'std' ? 'Built in' : Packs.fmtMB((gfx.cat[lvl] || {}).bytes || 0);
+    const act = j && j.lvl === lvl ? `<div class="p-meter"><i style="width:${(j.done / j.total * 100).toFixed(2)}%"></i></div><p class="small">${Packs.fmtMB(j.done)} of ${Packs.fmtMB(j.total)}</p><button class="p-btn ghost" data-pk-stop>Stop</button>`
+      : cur === lvl ? `<span class="p-badge">In use</span>${lvl !== 'std' ? ` <button class="p-btn ghost" data-pk-rm="${lvl}">Remove from this device</button>` : ''}`
+      : got ? `<button class="p-btn primary" data-pk-use="${lvl}">Use ${L.name}</button>${lvl !== 'std' ? ` <button class="p-btn ghost" data-pk-rm="${lvl}">Remove</button>` : ''}`
+      : `<button class="p-btn primary" data-pk-get="${lvl}"${j ? ' disabled' : ''}>${icon('download')}Download ${L.name} (${size})</button>`;
+    return `<div class="card pk${cur === lvl ? ' on' : ''}" style="margin-top:10px"><span class="p-micro">${L.name} · ${size}</span>
+      <img src="assets/packs/previews/${gfx.room}_${lvl}.jpg" alt="${L.name}: a close look at the ${ROOM_NAMES[gfx.room]} room" style="width:100%;border-radius:8px;margin:8px 0;display:block" loading="lazy">
+      <p class="small">${L.note}</p><div class="acts">${act}</div></div>`;
+  };
+  return `<p class="small">Same rooms, more detail. Each picture shows the same small part of the room at each level, at full size. The packs change the rooms behind the board, Battle chess and the minigames; your games and settings stay as they are. Standard is always there, so nothing is ever required.</p>
+    <div class="seg" role="group">${Object.entries(ROOM_NAMES).map(([k, n]) => `<button data-pk-room="${k}" aria-pressed="${gfx.room === k}">${n}</button>`).join('')}</div>
+    ${['std', 'hd', 'ultra'].map(card).join('')}
+    ${isPhone() ? '<p class="small" style="color:var(--ui-warn)">On a phone, HD is the safe choice. Ultra can run out of graphics memory; the board then falls back to 2D and keeps your game.</p>' : ''}
+    <p class="small">Rooms from Poly Haven (CC0). Downloads are kept in this browser; Remove frees the space.</p>`;
+}
+addEventListener('mcm:open-graphics', () => { lookTab = 'graphics'; show('look'); });
+async function applyPack() { try { if (board.v.mode === '3d') await board.update({ scene: board.v.scene }); } catch (e) { /* stays as it was */ } }
+$('#s-look').addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.pkRoom) { gfx.room = b.dataset.pkRoom; return drawLook(); }
+  if (b.hasAttribute('data-pk-stop')) { if (gfx.job) gfx.job.stop = true; return; }
+  if (b.dataset.pkUse) { Packs.use(b.dataset.pkUse); Packs.markSeen(); drawLook(); await applyPack(); return toast(`${Packs.LEVELS[Packs.level()].name} graphics in use.`, 'check'); }
+  if (b.dataset.pkRm) { await Packs.remove(b.dataset.pkRm); drawLook(); await applyPack(); return toast('Removed. Standard graphics in use.', 'trash'); }
+  if (b.dataset.pkGet) {
+    const lvl = b.dataset.pkGet; gfx.job = { lvl, done: 0, total: (gfx.cat[lvl] || {}).bytes || 1, stop: false }; drawLook(); Packs.markSeen();
+    try {
+      const ok = await Packs.install(lvl, (d, t) => { Object.assign(gfx.job, { done: d, total: t }); if (lookTab === 'graphics') drawLook(); }, () => gfx.job.stop);
+      gfx.job = null; drawLook();
+      if (ok) { await applyPack(); toast(`${Packs.LEVELS[lvl].name} downloaded and in use.`, 'check'); } else toast('Stopped. What was downloaded is kept; Download continues from there.', 'check');
+    } catch (err) { gfx.job = null; drawLook(); toast(err.message + ' Standard stays in use.', 'warn'); }
+  }
+});
 const DEMO_FEN = 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 6 5', DEMO_MOVES = ['O-O', 'd6', 'Bxf7+', 'Kxf7', 'Ng5+', 'Kg8', 'Qf3'];
 function demoReset() { demo = { g: new Chess(DEMO_FEN), i: 0 }; board.set({ fen: DEMO_FEN, flip: false, last: 'f8c5' }); caption('Preview board. Changes show here right away.'); evalBar(null); }
 // Live preview (Remy 2026-12-15): after every change the preview board plays a move, a capture and a check, so the

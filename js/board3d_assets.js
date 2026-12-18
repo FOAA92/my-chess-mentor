@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import * as Packs from './packs.js';
 
 const ROOT = new URL('../assets/', import.meta.url).href;
 const TYPES = { pawn: 'p', rook: 'r', castle: 'r', knight: 'n', bishop: 'b', queen: 'q', king: 'k' };
@@ -125,9 +126,9 @@ function geometricStyle(st) {
 
 // Scenes: a room's light map (for reflections) and its picture (for the background), loaded only when picked.
 export function loadScene(id, file, renderer) {
-  return once('scene:' + id, async () => {
+  return once('scene:' + id + ':' + Packs.level(), async () => {
     const pm = new THREE.PMREMGenerator(renderer);
-    const [h, back] = await Promise.all([new HDRLoader().loadAsync(ROOT + `scenes/${file}_light.hdr`), tl.loadAsync(ROOT + `scenes/${file}_back.jpg`)]);
+    const [h, back] = await Promise.all([new HDRLoader().loadAsync(await Packs.sceneUrl(file, 'light')), tl.loadAsync(await Packs.sceneUrl(file, 'back'))]);
     h.mapping = THREE.EquirectangularReflectionMapping; const env = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose();
     back.mapping = THREE.EquirectangularReflectionMapping; back.colorSpace = THREE.SRGBColorSpace;
     return { env, back };

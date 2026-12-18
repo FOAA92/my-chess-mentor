@@ -1,9 +1,9 @@
 // Party minigames: the rules only (no drawing, no DOM), so tools/test_party.mjs can run them in node.
-// Each minigame is 45 seconds, two players, top-down arena 12 by 12 units. Player 0 is the attacker, player 1 the
+// Each minigame is 30 seconds (Remy 2026-12-17: 45 was too long), two players, top-down arena 12 by 12 units. Player 0 is the attacker, player 1 the
 // defender; a tie goes to the attacker (the same edge the attacker gets in fights).
 // Shared pieces: move with a stick, one action button (dash), power-ups that favour whoever is behind
 // (rubber banding, as in kart racing games), traps with a warning before they go live.
-export const DT = 1 / 60, TIME = 45, W = 12, H = 12;
+export const DT = 1 / 60, TIME = 30, W = 12, H = 12;
 const H_ = H;
 
 export const GAMES = {
@@ -15,7 +15,7 @@ export const GAMES = {
   bomb: { name: 'Hot Bomb', goal: 'Do not be holding the bomb when it blows.', how: 'Touch your rival to pass the bomb. It flashes faster as the fuse burns. Whoever holds it at the blast gives the other a point.' },
   lava: { name: 'Lava Floor', goal: 'Collect the most coins and stay on solid ground.', how: 'Tiles glow red, then sink into lava. Fall in and you drop 3 coins. The floor sinks in bigger waves near the end.' },
   dig: { name: 'Treasure Dig', goal: 'Dig up the most treasure.', how: 'The glow under you gets warmer the closer you are to buried treasure. Press Dig to dig; digging takes a moment, and a dash into a digger stops them.' },
-  race: { name: 'Dash Race', goal: 'Finish 5 laps first.', how: 'Run anticlockwise round the track. Boost pads speed you up, oil makes you slip, and dashing on the straights saves time. Furthest round wins if time runs out.' },
+  race: { name: 'Dash Race', goal: 'Finish 3 laps first.', how: 'Run anticlockwise round the track. Boost pads speed you up, oil makes you slip, and dashing on the straights saves time. Furthest round wins if time runs out.' },
   shield: { name: 'Shield Wall', goal: 'Block the most arrows.', how: 'Arrows come from the walls along a red line. Face them to block (+1, gold +2). Hit from the side or back and you lose a point. You face the way you move.' },
   memory: { name: 'Memory March', goal: 'Step on the pads in the order they light up.', how: 'Watch the pads light, then run them in order. First to finish wins the round. A wrong pad sends you back to the start. Sequences grow each round.' },
   hill: { name: 'King of the Hill', goal: 'Hold the glowing zone alone.', how: 'A point every half second you stand in the zone alone. Two inside and nobody scores. The zone moves; its next spot shows as a ghost ring.' },
@@ -45,7 +45,7 @@ function player(x, y, frac) {
 // opts: { game, seed, frac: [att, def] health fractions (wounded pieces move a little slower) }
 export function newGame(opts) {
   const g = opts.game, R = rng(opts.seed ?? 1), fr = opts.frac || [1, 1];
-  const S = { game: g, t: 0, T: TIME, R, ev: [], items: [], traps: [], gems: [], stars: [], meteors: [], nextItem: 5, nextTrap: 4, nextMet: 1.2,
+  const S = { game: g, t: 0, T: TIME, R, ev: [], items: [], traps: [], gems: [], stars: [], meteors: [], nextItem: 3, nextTrap: 4, nextMet: 1.2,
     P: [player(3.5, 6, fr[0]), player(8.5, 6, fr[1])], done: false };
   S.P[1].fx = -1;
   if (g === 'sumo') { S.ring = { x: 6, y: 6, r: 4.8 }; S.P[0].x = 4.2; S.P[1].x = 7.8; }
@@ -137,11 +137,11 @@ export function step(S, inputs) {
   });
   collide(S);
   // ----- items -----
-  if (S.t >= S.nextItem && S.items.length === 0) { spawnItem(S); S.nextItem = S.t + 7; }
+  if (S.t >= S.nextItem && S.items.length === 0) { spawnItem(S); S.nextItem = S.t + 5; }
   S.items = S.items.filter((it) => {
     it.age += dt; if (it.age > it.life) { S.nextItem = Math.min(S.nextItem, S.t + 2); return false; }
     const i = S.P.findIndex((p) => p.alive && hyp(p.x - it.x, p.y - it.y) < p.r + 0.45);
-    if (i >= 0) { usePower(S, i, it.kind); S.nextItem = S.t + 7; return false; }
+    if (i >= 0) { usePower(S, i, it.kind); S.nextItem = S.t + 5; return false; }
     return true;
   });
   if (HOOKS[S.game]) HOOKS[S.game].step(S, dt, inputs);
@@ -185,7 +185,7 @@ export function dropGems(S, p, n) {
 function stepGems(S, dt) {
   // spikes: warn 1 s, live 2.6 s; two at a time after 25 s
   if (S.t >= S.nextTrap) {
-    const n = S.t > 25 ? 2 : 1;
+    const n = S.t > S.T * 0.55 ? 2 : 1;
     for (let k = 0; k < n; k++) { const p = freeSpot(S, 1.5); S.traps.push({ kind: 'spike', x: p.x, y: p.y, r: 1.1, warn: 1.0, live: 2.6 }); }
     S.nextTrap = S.t + 5.5;
   }

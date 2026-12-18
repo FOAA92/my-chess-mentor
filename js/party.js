@@ -13,12 +13,22 @@ export const gameList = () => Object.entries(GAMES).map(([id, g]) => ({ id, ...g
 // opts: { game: id or null (random), you: 'att' | 'def' | null (watch), skill (computer 0 to 1),
 //   att: { type, color, frac }, def: { type, color, frac }, square (for the floor colour), lowGfx }
 // Resolves to { winner: 'att' | 'def', left (winner health fraction, unchanged by a minigame), scores, game }.
+// The controls, shown on every intro card: keyboard and touch side by side.
+function controlsHtml(gid) {
+  const act = BUTTON[gid] || 'Dash', k = (t) => `<kbd>${t}</kbd>`;
+  const rows = gid === 'tug'
+    ? [[`${k('Space')} or ${k('J')}`, `${act}: press when the ring closes on the rope`], ['Touch', `the ${act} button, bottom right`]]
+    : [[`${k('W')}${k('A')}${k('S')}${k('D')} or arrow keys`, 'Move'], [`${k('Space')} or ${k('J')}`, act], ['Touch', `drag anywhere to move, the ${act} button bottom right`]];
+  return `<table class="pt-keys">${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`;
+}
 export async function runParty(opts) {
   const ids = Object.keys(GAMES), gid = opts.game && GAMES[opts.game] ? opts.game : ids[Math.floor(Math.random() * ids.length)];
   const G = GAMES[gid], att = opts.att, def = opts.def, F = [att, def];
   let youIdx = opts.you === 'att' ? 0 : opts.you === 'def' ? 1 : -1;
   const nm = (f) => f.label || `${f.color === 'w' ? 'White' : 'Black'} ${CLASSES[f.type].name}`;
-  const S = newGame({ game: gid, seed: (Math.random() * 1e9) | 0, frac: [att.frac ?? 1, def.frac ?? 1] });
+  const seed = (Math.random() * 1e9) | 0, gameOpts = { game: gid, seed, frac: [att.frac ?? 1, def.frac ?? 1] };
+  const S = newGame(gameOpts);
+  const PRACTICE = 15;   // seconds; a practice round never counts (Remy 2026-12-17, Mario Party style)
   const brains = [newBrain(youIdx === 0 ? 0.6 : opts.skill ?? 0.5), newBrain(youIdx === 1 ? 0.6 : opts.skill ?? 0.5)];
 
   const el = document.createElement('div'); el.className = 'battle party'; el.id = 'party';
@@ -27,10 +37,12 @@ export async function runParty(opts) {
       <div class="bt-side r"><span class="bt-name">${nm(def)}${youIdx === 1 ? ' (you)' : ''}</span><span class="pt-score" id="pt-s1" style="color:${COL[1]}">0</span><span class="pt-pow" id="pt-p1"></span></div></div>
     <div class="bt-top"><button class="p-btn ghost" id="pt-auto">${youIdx >= 0 ? 'Computer plays for me' : 'Watching'}</button><button class="p-btn ghost" id="pt-skip">Skip to the result</button></div>
     <div class="bt-banner" id="pt-banner"></div>
+    ${youIdx >= 0 && matchMedia('(pointer: fine)').matches ? `<div class="pt-hint">${gid === 'tug' ? `<kbd>Space</kbd> ${BUTTON[gid] || 'Pull'} on the beat` : `<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> ${BUTTON[gid] || 'Dash'}`}</div>` : ''}
     <div class="pt-intro" id="pt-intro"><span class="p-micro">Minigame</span><h2>${G.name}</h2><p class="pt-goal">${G.goal}</p><p>${G.how}</p>
       <p class="small">Power-ups: whoever is behind gets them nearer and stronger. A tie goes to the attacker (${nm(att)}).${(att.frac ?? 1) < 1 || (def.frac ?? 1) < 1 ? ' Wounded pieces move a little slower.' : ''}</p>
-      ${youIdx >= 0 ? `<p class="small">${gid === 'tug' ? 'Pull: the Pull button (or Space, J), on the beat.' : `Move: touch and drag anywhere (or WASD, arrows). ${BUTTON[gid] || 'Dash'}: the ${BUTTON[gid] || 'Dash'} button (or Space, J).`}</p>` : ''}
-      <button class="p-btn primary" id="pt-go">${youIdx >= 0 ? 'Start' : 'Watch'}</button></div>
+      ${youIdx >= 0 ? controlsHtml(gid) : ''}
+      <p class="pt-ready" id="pt-ready" hidden></p>
+      <div class="acts" style="justify-content:center">${youIdx >= 0 ? `<button class="p-btn accent-outline" id="pt-practice">Practice first (${PRACTICE} s, does not count)</button>` : ''}<button class="p-btn primary" id="pt-go">${youIdx >= 0 ? 'Start for real' : 'Watch'}</button></div></div>
     <div class="bt-pad" ${youIdx < 0 ? 'hidden' : ''}><div></div><div class="bt-acts"><button data-b="dash" class="big">${BUTTON[gid] || 'Dash'}</button></div></div><svg class="pt-stick" hidden><circle cx="60" cy="60" r="55"/><circle class="k" cx="60" cy="60" r="22"/></svg>`;
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s), cv = $('.pt-touch');
@@ -97,10 +109,17 @@ export async function runParty(opts) {
   return new Promise((resolve) => {
     let phase = 'intro', count = 0, acc = 0, last = performance.now(), raf = 0, endT = 0;
     const banner = (txt, big) => { const b = $('#pt-banner'); b.textContent = txt; b.classList.toggle('show', !!txt); b.classList.toggle('big', !!big); };
-    const start = () => { if (phase !== 'intro') return; $('#pt-intro').hidden = true; phase = 'count'; count = 3.2; sound.play('fight'); };
-    $('#pt-go').onclick = start;
-    if (youIdx < 0) setTimeout(start, 2500);
-    $('#pt-auto').onclick = () => { if (youIdx >= 0) { youIdx = -1; $('.bt-pad').hidden = true; $('#pt-auto').textContent = 'Watching'; } start(); };
+    let practice = false;
+    const start = (prac) => { if (phase !== 'intro') return; practice = !!prac; S.T = practice ? PRACTICE : TIME; $('#pt-intro').hidden = true; phase = 'count'; count = 3.2; sound.play('fight'); $('#pt-time').classList.toggle('prac', practice); };
+    $('#pt-go').onclick = () => start(false);
+    if ($('#pt-practice')) $('#pt-practice').onclick = () => start(true);
+    // After practice: a fresh game with the same layout, then back to the intro card to start for real.
+    const endPractice = () => {
+      Object.keys(S).forEach((k) => { delete S[k]; }); Object.assign(S, newGame(gameOpts)); lastHud = '';
+      phase = 'intro'; banner(''); $('#pt-ready').hidden = false; $('#pt-ready').textContent = 'Practice over. Practise again, or start for real when you are ready.'; $('#pt-intro').hidden = false;
+    };
+    if (youIdx < 0) setTimeout(() => start(false), 2500);
+    $('#pt-auto').onclick = () => { if (youIdx >= 0) { youIdx = -1; $('.bt-pad').hidden = true; $('#pt-auto').textContent = 'Watching'; } start(false); };
     $('#pt-skip').onclick = () => { while (!S.done) { step(S, [aiInput(S, 0, brains[0]), aiInput(S, 1, brains[1])]); S.ev.length = 0; } $('#pt-intro').hidden = true; phase = 'play'; };
     function frame(now) {
       const dt = Math.min(0.25, (now - last) / 1000); last = now; const t = now / 1000;
@@ -109,7 +128,8 @@ export async function runParty(opts) {
         acc += dt;
         while (acc >= DT && !S.done) { acc -= DT; step(S, [youIdx === 0 ? yourInput() : aiInput(S, 0, brains[0]), youIdx === 1 ? yourInput() : aiInput(S, 1, brains[1])]); onEvents(); }
       }
-      if (S.done && phase !== 'end') {
+      if (S.done && practice && phase === 'play') { practice = false; banner('Practice over', true); phase = 'pause'; setTimeout(endPractice, 1200); }
+      if (S.done && phase !== 'end' && phase !== 'pause' && phase !== 'intro') {
         phase = 'end'; endT = 2.2; const r = S.result, w = r.winner === 'att' ? 0 : 1;
         if (stage.win) stage.win(w);
         sound.play(w === youIdx || youIdx < 0 ? 'end' : 'ko');

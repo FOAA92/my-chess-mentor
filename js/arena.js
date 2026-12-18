@@ -59,7 +59,7 @@ export function createArena(x) {
   function partyHtml() {
     const P = read(PK, { g: {}, nights: { w: 0, l: 0 } }), N = S.pty.night;
     const rec = (id) => { const r = P.g[id]; return r ? `Won ${r.w}, lost ${r.l}, best score ${r.best}` : 'Not played yet'; };
-    return `<div class="card"><span class="p-micro">Party</span><p class="small">The minigames from Battle chess, without the board. 45 seconds each, you against the computer. Power-ups favour whoever is behind; a tie goes to the attacker (you).</p>
+    return `<div class="card"><span class="p-micro">Party</span><p class="small">The minigames from Battle chess, without the board. 30 seconds each, you against the computer. Power-ups favour whoever is behind; a tie goes to the attacker (you).</p>
       ${(() => { let g = {}; try { g = JSON.parse(localStorage.getItem('mcm.packs.v1') || '{}'); } catch (e) { /* none yet */ } return g.seen ? '' : '<div class="fb" style="margin-top:8px">Sharper rooms are available: see the HD and Ultra graphics packs (optional downloads, pictures first). <button class="p-btn ghost" data-a="gfx">See the packs</button></div>'; })()}
       <div class="spellbook" style="margin-top:8px">${LADDER.map((t) => `<button class="pt-chip" data-pme="${t}" aria-pressed="${S.pty.me === t}">${CLASSES[t].name}</button>`).join('')}</div>
       <label class="field"><span class="p-micro">Computer skill</span><select class="sel" id="pFoe">${[['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']].map(([v, t]) => `<option value="${v}" ${S.pty.foe === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>

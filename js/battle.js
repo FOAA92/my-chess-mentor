@@ -15,7 +15,7 @@ export const saveBattle = () => { try { localStorage.setItem(KEY, JSON.stringify
 export const gfxLevel = () => (battle.gfx === 'auto' ? (isPhone() ? 'phone' : 'full') : battle.gfx);
 export const MODES = [['off', 'Normal chess'], ['battle', 'Battle chess: every capture is a fight'], ['arcade', 'Arcade battle: fights plus spells, traps and more']];
 export const RESOLVE = [['fight', 'I play them myself'], ['watch', 'The computer plays for me, I watch'], ['quick', 'Instant result, nothing on screen']];
-export const CONTESTS = [['fight', 'A fight'], ['party', 'A minigame (45 s, Mario Party style)'], ['mix', 'Mix: fight or minigame at random']];
+export const CONTESTS = [['fight', 'A fight'], ['party', 'A minigame (30 s, Mario Party style)'], ['mix', 'Mix: fight or minigame at random']];
 export const FOES = [['match', 'Matches his chess strength'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
 export const TEAMS = [['heroes', 'Heroes (knights, mages, rangers)'], ['undead', 'Undead (skeleton army)'], ['mine', 'My fighters (made in Arena > My fighters)']];
 import * as Fighters from './fighter_kit.js';

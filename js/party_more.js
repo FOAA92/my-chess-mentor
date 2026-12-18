@@ -43,7 +43,7 @@ export const HOOKS = {
     still: true, action: true,
     setup(S) { S.rope = 0; S.beat = 0.6; S.nextBeat = 1.2; S.marks = []; S.P[0].x = 3.6; S.P[1].x = 8.4; S.P[0].y = S.P[1].y = 6; S.P.forEach((p) => { p.got = -1; p.perfect = 0; }); },
     step(S, dt, inputs) {
-      if (S.t >= S.nextBeat + 0.25) { S.nextBeat += S.beat; if (S.t > 30) S.beat = 0.5; }
+      if (S.t >= S.nextBeat + 0.25) { S.nextBeat += S.beat; if (S.t > S.T * 0.66) S.beat = 0.5; }
       const k = Math.round((S.t - 1.2) / S.beat * 1e6) / 1e6, gold = (n) => n > 0 && n % 12 === 0;
       S.P.forEach((p, i) => {
         if (!(inputs[i] && inputs[i].dash) || p.stun > 0) return;
@@ -71,22 +71,22 @@ export const HOOKS = {
 
   // ---------- Hot Bomb ----------
   bomb: {
-    setup(S) { S.bomb = { holder: S.R() < 0.5 ? 0 : 1, fuse: 6 + S.R() * 3, cd: 0, max: 9 }; S.bomb.max = S.bomb.fuse; },
-    speed(S, i) { return S.bomb && S.bomb.holder === i ? 1.08 : 1; },
+    setup(S) { S.bomb = { holder: S.R() < 0.5 ? 0 : 1, fuse: 4 + S.R() * 2, cd: 0, max: 6 }; S.bomb.max = S.bomb.fuse; },
+    speed(S, i) { return S.bomb && S.bomb.holder === i ? 1.18 : 1; },
     touch(S) {
       const b = S.bomb; if (b.cd > 0 || b.holder < 0) return;
       const o = 1 - b.holder;
       if (S.P[o].pow.shield) { S.P[o].pow.shield = false; ev(S, 'block', { i: o, x: S.P[o].x, y: S.P[o].y }); b.cd = 0.8; return; }
-      b.holder = o; b.cd = 0.8; ev(S, 'pass', { i: o, x: S.P[o].x, y: S.P[o].y });
+      b.holder = o; b.cd = 0.6; ev(S, 'pass', { i: o, x: S.P[o].x, y: S.P[o].y });
     },
     step(S, dt) {
       const b = S.bomb; b.cd = Math.max(0, b.cd - dt);
-      if (b.holder < 0) { b.wait -= dt; if (b.wait <= 0) { b.holder = S.R() < 0.5 ? 0 : 1; b.fuse = b.max = 6 + S.R() * 3; b.cd = 1; } return; }
+      if (b.holder < 0) { b.wait -= dt; if (b.wait <= 0) { b.holder = S.R() < 0.5 ? 0 : 1; b.fuse = b.max = 4 + S.R() * 2; b.cd = 0.6; } return; }
       b.fuse -= dt;
       if (b.fuse <= 0) {
         const h = S.P[b.holder]; S.P[1 - b.holder].score++;
         h.stun = 1.2; h.inv = 1.4; ev(S, 'boom', { x: h.x, y: h.y }); ev(S, 'hit', { i: b.holder, x: h.x, y: h.y });
-        b.holder = -1; b.wait = 1.2;
+        b.holder = -1; b.wait = 0.8;
       }
     },
     plan(S, i, B) {
@@ -192,7 +192,7 @@ export const HOOKS = {
   // ---------- Dash Race ----------
   race: {
     setup(S) {
-      S.track = { x: 6, y: 6, rin: 2.3, rout: 5.6, laps: 5 };
+      S.track = { x: 6, y: 6, rin: 2.3, rout: 5.6, laps: 3 };
       const inner = S.R() < 0.5 ? 0 : 1; S.P.forEach((p, i) => { const r = i === inner ? 3.5 : 4.4, a0 = -Math.PI / 2; p.x = 6 + r * Math.cos(a0); p.y = 6 + r * Math.sin(a0); p.prog = 0; p.lastA = ang(p.x - 6, p.y - 6); p.fx = 1; p.fy = 0; });
       S.pads = [0, Math.PI / 2, Math.PI, -Math.PI / 2].map((a, k) => ({ a: a + 0.6, r: k % 2 ? 3.2 : 4.6 })).map((q) => ({ x: 6 + q.r * Math.cos(q.a), y: 6 + q.r * Math.sin(q.a) }));
       S.oil = []; S.nextOil = 6;
@@ -271,17 +271,17 @@ export const HOOKS = {
   memory: {
     setup(S) {
       S.pads = [[3, 3], [9, 3], [3, 9], [9, 9]].map(([x, y]) => ({ x, y }));
-      S.mem = { len: 3, seq: [], show: 0, lit: -1 }; newRound(S);
+      S.mem = { len: 2, seq: [], show: 0, lit: -1 }; newRound(S);
     },
     step(S, dt) {
       const M = S.mem;
-      if (M.show > 0) { M.show -= dt; const k = Math.floor((M.total - M.show) / 0.55); M.lit = k < M.seq.length && (M.total - M.show) % 0.55 < 0.42 ? M.seq[k] : -1; if (M.show <= 0) { M.lit = -1; ev(S, 'go', {}); } return; }
+      if (M.show > 0) { M.show -= dt; const k = Math.floor((M.total - M.show) / 0.45); M.lit = k < M.seq.length && (M.total - M.show) % 0.45 < 0.34 ? M.seq[k] : -1; if (M.show <= 0) { M.lit = -1; ev(S, 'go', {}); } return; }
       if (M.pause > 0) { M.pause -= dt; if (M.pause <= 0) newRound(S); return; }
       S.P.forEach((p, i) => {
         const k = S.pads.findIndex((q) => hyp(q.x - p.x, q.y - p.y) < 1.1);
         if (k === p.on) return; p.on = k; if (k < 0) return;
         if (k === M.seq[p.step]) { p.step++; ev(S, 'pad', { i, k, x: p.x, y: p.y });
-          if (p.step >= M.seq.length) { p.score++; ev(S, 'gem', { i, v: 1, x: p.x, y: p.y }); M.pause = 1.2; M.len = Math.min(9, M.len + 1); } }
+          if (p.step >= M.seq.length) { p.score++; ev(S, 'gem', { i, v: 1, x: p.x, y: p.y }); M.pause = 0.8; M.len = Math.min(9, M.len + 1); } }
         else { p.step = 0; p.stun = 0.5; ev(S, 'hit', { i, x: p.x, y: p.y }); }
       });
     },
@@ -299,7 +299,7 @@ export const HOOKS = {
   hill: {
     setup(S) { S.zone = { x: 6, y: 6, r: 1.8 }; S.nextZone = pickZone(S); S.moveAt = 8; S.tick = 0; },
     step(S, dt) {
-      if (S.t >= S.moveAt) { S.zone.x = S.nextZone.x; S.zone.y = S.nextZone.y; S.nextZone = pickZone(S); S.moveAt = S.t + 8; ev(S, 'zone', {}); }
+      if (S.t >= S.moveAt) { S.zone.x = S.nextZone.x; S.zone.y = S.nextZone.y; S.nextZone = pickZone(S); S.moveAt = S.t + 6; ev(S, 'zone', {}); }
       S.tick += dt;
       if (S.tick >= 0.5) {
         S.tick -= 0.5;
@@ -333,6 +333,6 @@ function addSpot(S) {
 function newRound(S) {
   const M = S.mem; M.round = (M.round || 0) + 1; M.seq = [];
   for (let k = 0; k < M.len; k++) { let v; do { v = Math.floor(S.R() * 4); } while (k && v === M.seq[k - 1]); M.seq.push(v); }
-  M.total = M.show = M.seq.length * 0.55 + 0.3; M.pause = 0; S.P.forEach((p) => { p.step = 0; p.on = -1; });
+  M.total = M.show = M.seq.length * 0.45 + 0.3; M.pause = 0; S.P.forEach((p) => { p.step = 0; p.on = -1; });
 }
 function pickZone(S) { for (let k = 0; k < 30; k++) { const x = 2.2 + S.R() * 7.6, y = 2.2 + S.R() * 7.6; if (hyp(x - S.zone.x, y - S.zone.y) > 3.5) return { x, y }; } return { x: 6, y: 6 }; }

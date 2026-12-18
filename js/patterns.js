@@ -33,7 +33,7 @@ export function createPatterns(x) {
     const li = Data.isLichess(P.user);
     P.sync = { done: 0, total: 0, added: 0, stop: false, li, msg: li ? 'Asking Lichess for your games...' : 'Asking chess.com for your monthly archives...' }; draw();
     try {
-      const r = await Data.sync(P.user, (d, t, a) => { Object.assign(P.sync, { done: d, total: t, added: a, msg: li ? `${d} of about ${t} games read (other variants and games against the computer are skipped).` : `Month ${d} of ${t} downloaded, one at a time.` }); draw(); }, () => P.sync.stop);
+      const r = await Data.sync(P.user, (d, t, a) => { Object.assign(P.sync, { done: d, total: t, added: a, msg: li ? `${t ? `${d} of about ${t}` : d} games read (other variants and games against the computer are skipped).` : `Month ${d} of ${t} downloaded, one at a time.` }); draw(); }, () => P.sync.stop);
       toast(r.stopped ? `Stopped. ${r.added} games saved so far; Update continues where it stopped.` : r.lichess ? `Up to date: ${r.added} new Lichess games.` : `Up to date: ${r.added} games read from ${r.months} months.`, 'check');
     } catch (e) { toast(e.message, 'warn'); }
     P.sync = null; await loadAll(); draw();

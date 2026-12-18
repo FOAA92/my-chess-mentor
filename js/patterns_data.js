@@ -104,7 +104,7 @@ async function syncLichess(user, onProgress, stop, opts = {}) {
   const q = new URLSearchParams({ pgnInJson: 'true', clocks: 'true', opening: 'true', accuracy: 'true', moves: 'true', perfType: 'ultraBullet,bullet,blitz,rapid,classical,correspondence' });
   if (newest) q.set('since', String(newest * 1000 + 1000));
   else if (opts.sinceMonths) q.set('since', String(Date.now() - opts.sinceMonths * 30.44 * 86400000));
-  const total = newest ? 0 : ((info.count || {}).all || 0);
+  const total = newest || opts.sinceMonths ? 0 : ((info.count || {}).all || 0);   // unknown for a date window or an update
   const r = await fetch('https://lichess.org/api/games/user/' + encodeURIComponent(name) + '?' + q, { headers: { Accept: 'application/x-ndjson' } });
   if (r.status === 429) throw new Error('Lichess asked to slow down. Try again in a minute.');
   if (!r.ok) throw new Error('Lichess answered ' + r.status);
@@ -116,7 +116,7 @@ async function syncLichess(user, onProgress, stop, opts = {}) {
     await tx('games', 'readwrite', (s) => recs.forEach(([, x]) => s.put(x, user + ':' + x.id)));
     await tx('pgn', 'readwrite', (s) => recs.forEach(([g, x]) => s.put(g.pgn, user + ':' + x.id)));
     added += recs.length;
-    if (onProgress) onProgress(seen, Math.max(total, seen), added);
+    if (onProgress) onProgress(seen, total ? Math.max(total, seen) : 0, added);
   };
   for (;;) {
     if (stop && stop()) { stopped = true; rd.cancel(); break; }

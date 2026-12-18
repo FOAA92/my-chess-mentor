@@ -3,12 +3,15 @@
 import * as Drills from './drills.js';
 import * as P from './puzzles.js';
 import * as O from './openings.js';
+import * as OX from './opening_explain.js';
+import * as OL from './opening_lib.js';
 
 export function createTrain(x) {
   const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy } = x;
   const focus = () => setTimeout(() => boardIntoView && boardIntoView(), 50);
   const el = () => $('#s-train');
-  const T = { tab: 'today', sets: null, mode: null, pick: null, opts: { theme: 'mix', masters: true } };
+  const T = { tab: 'today', sets: null, mode: null, pick: null, lib: null, q: '', libN: 40, famOpen: null, opts: { theme: 'mix', masters: true, src: '', side: 'any', first: 'any', reply: 'any', eco: 'any' } };
+  OX.load().then(() => OL.library()).then((l) => { T.lib = l; if (T.tab === 'openings' && !T.mode) show(); });
   try { Object.assign(T.opts, JSON.parse(localStorage.getItem('mcm.train.v1') || '{}')); } catch (e) { /* defaults */ }
   const saveOpts = () => { try { localStorage.setItem('mcm.train.v1', JSON.stringify(T.opts)); } catch (e) { /* ignore */ } };
   const r2 = (n) => n.toFixed(2), sign = (n) => (n >= 0 ? '+' : '') + r2(n);
@@ -88,14 +91,32 @@ export function createTrain(x) {
     const sets = await ensureSets(), set = sets.find((s) => s.id === setId); if (!set) return;
     const line = lineId ? set.lines.find((l) => l.id === lineId) : kind === 'learn' ? set.lines.find((l) => !l.avoid && !O.lineState(l.id)) : O.nextDue(set);
     if (!line) return toast(kind === 'learn' ? 'Every line in this set is learned. Drill them.' : 'Nothing due in this set. Well done.', 'check');
-    T.mode = { type: 'line', kind, set, line, g: new Chess(), i: 0, clean: true, me: set.color, last: null, msg: '', done: false };
+    T.mode = { type: 'line', kind, set, line, g: new Chess(), i: 0, clean: true, me: set.color, last: null, msg: '', done: false, hist: [] };
+    T.tab = 'openings'; show(); focus(); later(400, advanceLine);
+  }
+  // After a line ends: continue with the moves masters play most (Lichess masters database), explained the same way.
+  // The extra moves are for practice only; the saved line does not change.
+  async function extendLine(n) {
+    const M = T.mode; if (!M || M.type !== 'line') return; const g = new Chess(M.g.fen()), add = [];
+    for (let k = 0; k < n; k++) { const d = await O.masters(g.fen()); if (!d || !d.moves.length || d.total < 20) break; const m = g.move(d.moves[0].san, { sloppy: true }); if (!m) break; add.push(m.san); }
+    if (T.mode !== M) return;
+    if (!add.length) return toast('No master games continue from here (or no internet).', 'warn');
+    M.line = { ...M.line, moves: [...M.line.moves, ...add] }; M.done = false; M.kind = M.kind === 'drill' ? 'drill' : 'learn'; M.extended = true; M.msg = '';
+    toast(`${add.length} more master move${add.length === 1 ? '' : 's'}: ${add.join(' ')}.`, 'check'); show(); later(300, advanceLine);
+  }
+  // A line from the opening library, practised from either side. Its progress uses the same schedule (id lib:<n>).
+  function startLib(i, color, kind) {
+    const e = T.lib && T.lib[i]; if (!e) return;
+    const line = { id: 'lib:' + i, name: `${e.name} (${e.eco})`, moves: e.moves, note: '' };
+    const set = { id: 'lib', name: 'Opening library', color, lines: [line] };
+    T.mode = { type: 'line', kind: kind || (O.lineState(line.id) ? 'drill' : 'learn'), set, line, g: new Chess(), i: 0, clean: true, me: color, last: null, msg: '', done: false, hist: [], lib: i };
     T.tab = 'openings'; show(); focus(); later(400, advanceLine);
   }
   function advanceLine() {   // play the other side's moves until it is your turn or the line ends
     const M = T.mode; if (!M || M.type !== 'line' || M.done) return;
     if (M.i >= M.line.moves.length) return endLine();
-    if (M.kind === 'watch' || M.g.turn() !== M.me) { const mv = M.g.move(M.line.moves[M.i], { sloppy: true }); M.last = mv.from + mv.to; M.i++; show(); return later(M.kind === 'watch' ? 900 : 450, advanceLine); }
-    show(); mastersFor();
+    if (M.kind === 'watch' || M.g.turn() !== M.me) { const before = M.g.fen(), mv = M.g.move(M.line.moves[M.i], { sloppy: true }); M.hist.push({ fen: before, san: mv.san }); M.last = mv.from + mv.to; M.i++; show(); return later(M.kind === 'watch' ? 900 : 450, advanceLine); }
+    show(); mastersFor(); fillWhy();
   }
   function lineMove(from, to) {
     const M = T.mode, want = M.line.moves[M.i], g2 = new Chess(M.g.fen()), mv = g2.move({ from, to, promotion: 'q' });
@@ -103,17 +124,65 @@ export function createTrain(x) {
     if (plain(mv.san) !== plain(want)) {
       M.clean = false; M.msg = `Your line plays ${want} here.`; M.showArrow = true; return show();
     }
-    const real = M.g.move(want, { sloppy: true }); M.last = real.from + real.to; M.i++; M.msg = ''; M.showArrow = false;
-    show(); later(350, advanceLine);
+    const before = M.g.fen(), real = M.g.move(want, { sloppy: true }); M.hist.push({ fen: before, san: real.san }); M.last = real.from + real.to; M.i++; M.msg = ''; M.showArrow = false;
+    show(); fillWhy(); later(350, advanceLine);
   }
   function endLine() {
     const M = T.mode; M.done = true;
     if (M.kind !== 'watch' && M.clean !== false) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'line' } }));
     if (M.kind === 'watch') M.msg = 'Read only: this line shows a move to avoid, so it is never drilled.';
+    else if (M.extended) M.msg = M.clean ? 'Clean run through the masters\' moves too (practice: the schedule did not change).' : 'Finished the masters\' moves with a miss (practice).';
     else if (M.kind === 'learn') { O.learned(M.line.id); M.msg = 'Line learned. It comes back tomorrow for its first drill.'; }
     else if (O.isDue(O.lineState(M.line.id))) { const st = O.grade(M.line.id, M.clean); M.msg = (M.clean ? 'Clean run. ' : 'Finished with a miss, so it comes back tomorrow. ') + `Next review ${O.gapText(st)}.` + (O.isMastered(st) ? ' Mastered.' : ''); }
     else M.msg = M.clean ? 'Clean run (practice: the schedule did not change).' : 'Finished with a miss (practice: the schedule did not change).';
-    badge(); show();
+    badge(); show(); mastersFor(); fillWhy();
+  }
+  // ---------- why each move is played (js/opening_explain.js) ----------
+  const li = (arr) => `<ul class="why">${arr.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  function moveCard(title, fen, san, upto, extraId) {
+    const e = OX.explain(fen, san); if (!e) return '';
+    const kn = OX.keyNote(upto);
+    return `<div class="card why-card" style="margin:10px 0 0;padding:12px"><span class="p-micro">${esc(title)}</span>
+      ${kn ? `<p class="lead" style="margin:6px 0">${esc(kn)}</p>` : ''}
+      ${e.pros.length ? `<span class="p-micro" style="color:var(--ui-ok)">What it does</span>${li(e.pros)}` : ''}
+      ${e.cons.length ? `<span class="p-micro" style="color:var(--ui-warn)">What it costs</span>${li(e.cons)}` : '<p class="small">No clear cost found by the checks (tempo, early queen, blocked pieces, king safety, pawn structure, material).</p>'}
+      ${extraId ? `<div class="small" id="${extraId}"></div>` : ''}</div>`;
+  }
+  function whyHtml(M, mine, want) {
+    const upto = M.line.moves.slice(0, M.i), nm = OX.nameOf(upto), last = M.hist[M.hist.length - 1];
+    let h = nm ? `<p class="small" style="margin-top:8px">Position: <b>${esc(nm[1])}</b> (${esc(nm[0])})</p>` : '';
+    if (last) { const k = M.hist.length - 1; h += moveCard(`Why ${k % 2 === 0 ? `${k / 2 + 1}.` : `${Math.floor(k / 2) + 1}...`}${last.san} (${sideName(k % 2 === 0 ? 'w' : 'b')}${(k % 2 === 0 ? 'w' : 'b') === M.me ? ', you' : ''})`, last.fen, last.san, upto, 'why-num'); }
+    if (mine && M.kind === 'learn') h += moveCard(`Your next move: ${want}. Why to play it`, M.g.fen(), want, [...upto, plain(want)], '');
+    return h;
+  }
+  function aboutHtml(M) {
+    const nm = OX.nameOf(M.line.moves) || OX.nameOf(M.line.moves.slice(0, M.i)), n = OX.noteFor(nm && nm[1]) || OX.noteFor(M.line.name);
+    if (!n) return '';
+    return `<div class="card"><details ${M.kind === 'learn' ? 'open' : ''}><summary><span class="p-micro">About the ${esc(n.key)}</span></summary>
+      <p class="lead" style="margin-top:6px">${esc(n.idea)}</p>
+      <span class="p-micro">Plans for White</span><p class="small">${esc(n.white)}</p>
+      <span class="p-micro">Plans for Black</span><p class="small">${esc(n.black)}</p>
+      <span class="p-micro" style="color:var(--ui-ok)">Strengths</span>${li(n.pros || [])}
+      <span class="p-micro" style="color:var(--ui-warn)">Weaknesses</span>${li(n.cons || [])}
+      ${n.traps && n.traps.length ? `<span class="p-micro">Traps to know</span>${li(n.traps)}` : ''}
+      <p class="small">Written for this app from standard opening theory. The move-by-move points above are worked out from the position itself.</p></details></div>`;
+  }
+  // Numbers for the move just played: how often masters chose it and how it scored, and the engine before and after.
+  async function fillWhy() {
+    const M = T.mode; if (!M || M.type !== 'line') return; const last = M.hist[M.hist.length - 1]; if (!last) return;
+    const after = M.g.fen(), [ms, e0, e1] = await Promise.all([O.masters(last.fen), OX.cloudEval(last.fen), OX.cloudEval(after)]);
+    if (T.mode !== M || M.g.fen() !== after) return;
+    const box = document.getElementById('why-num'); if (!box) return;
+    const out = [], side = new Chess(last.fen).turn();
+    if (ms && ms.total) {
+      const m = ms.moves.find((x) => plain(x.san) === plain(last.san)), top = ms.moves[0];
+      if (m) out.push(`Masters: played in ${m.share.toFixed(2)}% of ${ms.total} games from here. Results after it: White ${m.white.toFixed(2)}%, draw ${m.draws.toFixed(2)}%, Black ${m.black.toFixed(2)}% (${sideName(side)} scores ${(side === 'w' ? m.white + m.draws / 2 : m.black + m.draws / 2).toFixed(2)}%).`);
+      else out.push(`Masters almost never play this here (not in the top moves of ${ms.total} games). Their favourite: ${top ? top.san + ` (${top.share.toFixed(2)}%)` : 'none'}.`);
+      if (m && top && plain(top.san) !== plain(last.san)) out.push(`The masters' favourite here is ${top.san} (${top.share.toFixed(2)}%).`);
+    }
+    if (e0 && e1) out.push(`Engine (Lichess cloud, White's view, in pawns): ${OX.evText(e0)} before, ${OX.evText(e1)} after.`);
+    else if (e1) out.push(`Engine (Lichess cloud, White's view, in pawns): ${OX.evText(e1)} after this move.`);
+    box.innerHTML = out.length ? out.map((t) => `<p class="small" style="margin:4px 0 0">${esc(t)}</p>`).join('') : '<p class="small">Master statistics and the engine need the internet.</p>';
   }
   async function mastersFor() {
     const M = T.mode; if (!T.opts.masters || !M || M.type !== 'line') return;
@@ -164,12 +233,13 @@ export function createTrain(x) {
         bd = { fen: g.fen(), flip: M.me === 'b', last: M.last, pick: T.pick, dots: T.pick ? legalTo(g.fen(), T.pick) : [], arrows: arrow, check: g.in_check() ? kingOf(g) : null };
         cap = mine ? `<span class="k">${M.kind === 'learn' ? 'Learn' : 'Drill'}</span>${M.kind === 'learn' || M.showArrow ? `Play ${esc(want)}: follow the arrow.` : 'Your move in this line.'}` : '';
         const moveList = M.line.moves.slice(0, M.i).map((m, k) => (k % 2 === 0 ? `<span class="n">${k / 2 + 1}.</span>` : '') + `<span>${esc(m)}</span>`).join(' ');
-        body = `<div class="card"><span class="p-micro">${esc(M.set.name)} · ${{ learn: 'Learn', drill: 'Drill', watch: 'Watch' }[M.kind]} · move ${Math.ceil((M.i + 1) / 2)} of ${Math.ceil(M.line.moves.length / 2)}</span>
+        body = `<div class="card"><span class="p-micro">${esc(M.set.name)} · ${{ learn: 'Learn', drill: 'Drill', watch: 'Watch' }[M.kind]} · move ${Math.min(Math.ceil((M.i + 1) / 2), Math.ceil(M.line.moves.length / 2))} of ${Math.ceil(M.line.moves.length / 2)}</span>
           <h2>${esc(M.line.name)}</h2>${M.line.note && (M.kind === 'learn' || M.done) ? `<p class="lead">${esc(M.line.note)}</p>` : ''}
           <div class="oline">${moveList || '<span class="small">Start position</span>'}</div>
           ${M.msg ? `<div class="fb ${M.done ? '' : 'warn'}">${esc(M.msg)}</div>` : ''}
+          ${whyHtml(M, mine, want)}
           <div class="masters" id="masters">${T.opts.masters && M.masters ? mastersHtml(M.masters) : ''}</div>
-          <div class="acts">${M.done && M.kind !== 'watch' ? `<button class="p-btn primary" data-a="ln-next" data-v="${esc(M.set.id)}" data-k="${M.kind}">${M.kind === 'learn' ? 'Learn the next line' : 'Next due line'} ${icon('chev')}</button>${M.kind === 'learn' ? `<button class="p-btn accent-outline" data-a="ln-drillthis">Drill it now</button>` : ''}` : ''}<button class="p-btn ghost" data-a="ln-quit">Back to sets</button></div></div>`;
+          <div class="acts">${M.done && M.set.id === 'lib' ? `<button class="p-btn primary" data-a="lib" data-i="${M.lib}" data-c="${M.me}" data-k="drill">Drill it again</button><button class="p-btn ghost" data-a="lib" data-i="${M.lib}" data-c="${M.me === 'w' ? 'b' : 'w'}" data-k="learn">Learn the other side</button>` : ''}${M.done && M.kind !== 'watch' && M.set.id !== 'lib' ? `<button class="p-btn primary" data-a="ln-next" data-v="${esc(M.set.id)}" data-k="${M.kind}">${M.kind === 'learn' ? 'Learn the next line' : 'Next due line'} ${icon('chev')}</button>${M.kind === 'learn' ? `<button class="p-btn accent-outline" data-a="ln-drillthis">Drill it now</button>` : ''}` : ''}${M.done && M.kind !== 'watch' ? `<button class="p-btn accent-outline" data-a="ln-extend">Keep going: the masters' main line (up to 6 more moves)</button>` : ''}<button class="p-btn ghost" data-a="ln-quit">Back to ${M.set.id === 'lib' ? 'the library' : 'sets'}</button></div></div>${aboutHtml(M)}`;
       } else body = openingsHome(sets);
     }
     if (T.tab === 'mistakes') {
@@ -204,14 +274,52 @@ export function createTrain(x) {
       <div class="card"><span class="p-micro">Rush</span><p class="small">Puzzles get harder as you go. Three misses or the clock ends it.</p><div class="acts"><button class="p-btn accent-outline" data-a="rush" data-v="3">3 minutes · best ${st.rush.best3 || 0}</button><button class="p-btn accent-outline" data-a="rush" data-v="5">5 minutes · best ${st.rush.best5 || 0}</button></div></div>
       ${rec.length ? `<div class="card"><span class="p-micro">Recent</span><div class="glist" style="margin-top:8px">${rec.map((r) => `<div class="grow"><span>Puzzle ${esc(r.id)} · ${r.r}</span><span class="res" style="color:${r.won ? 'var(--ui-ok)' : 'var(--ui-bad)'}">${r.won ? 'solved' : 'missed'}</span><span class="s mono">${sign(r.d)}</span></div>`).join('')}</div></div>` : ''}`;
   }
-  function openingsHome(sets) {
-    const Pg = O.progress();
-    return sets.map((s) => { const st = O.stats(s, Pg); return `<div class="card oset"><div class="oset-h"><div><span class="p-micro">${sideName(s.color)} · ${s.source === 'import' ? 'your import' : 'master moves'}</span><h3>${esc(s.name)}</h3></div>
+  // ---------- Openings home (Remy 2026-12-17): choose what to practise first, then filter ----------
+  const SRC = [['playbook', 'My playbooks'], ['import', 'My imports'], ['builtin', 'Built-in sets'], ['library', 'Opening library']];
+  const srcOf = (s) => (s.playbook ? 'playbook' : s.source === 'import' ? 'import' : 'builtin');
+  function pickerHtml(sets) {
+    const o = T.opts, n = { playbook: 0, import: 0, builtin: 0 }; sets.forEach((s) => { n[srcOf(s)]++; });
+    if (!o.src) o.src = n.playbook ? 'playbook' : 'builtin';
+    const sel = (k, obj) => `<select class="sel" data-of="${k}" aria-label="${k}">${Object.entries(obj).map(([v, t]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    return `<div class="card"><span class="p-micro">What do you want to practise?</span>
+      <div class="p-tabs" role="tablist" aria-label="Source" style="margin-top:8px;flex-wrap:wrap">${SRC.map(([k, t]) => `<button role="tab" data-src="${k}" aria-selected="${o.src === k}">${t} (${k === 'library' ? (T.lib ? T.lib.length : '...') : n[k]})</button>`).join('')}</div>
+      <div class="fields" style="margin-top:10px;flex-wrap:wrap;gap:8px">${sel('side', { any: 'White and Black', w: 'I play White', b: 'I play Black' })}${sel('first', OL.FIRST)}${OL.REPLIES[o.first] ? sel('reply', OL.REPLIES[o.first]) : ''}${o.src === 'library' ? sel('eco', OL.ECO) : ''}
+        <label class="p-input" style="flex:1 1 100%">${icon('search')}<input data-oq value="${esc(T.q)}" placeholder="Search: name, ECO code or moves (e4 e5 Nf3)" aria-label="Search openings"></label></div></div>`;
+  }
+  function setCard(s, Pg) {
+    const st = O.stats(s, Pg);
+    return `<div class="card oset"><div class="oset-h"><div><span class="p-micro">${sideName(s.color)} · ${s.playbook ? 'your playbook' : s.source === 'import' ? 'your import' : 'master moves'}</span><h3>${esc(s.name)}</h3></div>
       <div class="oset-n"><b>${st.mastered} of ${st.total}</b><span class="small">mastered</span></div></div>
       <div class="p-meter"><i style="width:${st.total ? (st.mastered / st.total * 100).toFixed(2) : 0}%"></i></div>
       <p class="small">${st.learned} learned · ${st.mastered} mastered (two clean runs in a row) · ${st.total - st.mastered} still to master · ${st.due} due</p>
-      <div class="acts"><button class="p-btn ${st.learned < st.total ? 'primary' : 'ghost'}" data-a="ln-start" data-v="${esc(s.id)}" data-k="learn" ${st.learned < st.total ? '' : 'disabled'}>Learn next line</button><button class="p-btn ${st.due ? 'primary' : 'ghost'}" data-a="ln-start" data-v="${esc(s.id)}" data-k="drill" ${st.due ? '' : 'disabled'}>Drill due (${st.due})</button><button class="p-btn ghost" data-a="ln-list" data-v="${esc(s.id)}">Lines</button>${s.source === 'import' ? `<button class="p-btn ghost" data-a="set-del" data-v="${esc(s.id)}">Remove</button>` : ''}</div>
-      ${T.listOpen === s.id ? `<div class="glist" style="margin-top:8px">${s.lines.map((l) => { const ls = Pg[l.id]; return `<button class="grow" data-a="ln-one" data-v="${esc(s.id)}" data-l="${esc(l.id)}" ${l.avoid ? 'data-avoid="1"' : ''}><span>${esc(l.name)}</span><span class="res small" style="color:${l.avoid ? 'var(--ui-warn)' : O.isMastered(ls) ? 'var(--ui-ok)' : 'var(--ui-t3)'}">${l.avoid ? 'avoid: read only' : O.isMastered(ls) ? 'mastered' : ls ? 'learned' : 'new'}</span><span class="s">${l.avoid ? '' : O.gapText(ls)}</span></button>`; }).join('')}</div>` : ''}</div>`; }).join('')
+      <div class="acts"><button class="p-btn ${st.learned < st.total ? 'primary' : 'ghost'}" data-a="ln-start" data-v="${esc(s.id)}" data-k="learn" ${st.learned < st.total ? '' : 'disabled'}>Learn next line</button><button class="p-btn ${st.due ? 'primary' : 'ghost'}" data-a="ln-start" data-v="${esc(s.id)}" data-k="drill" ${st.due ? '' : 'disabled'}>Drill due (${st.due})</button><button class="p-btn ghost" data-a="ln-list" data-v="${esc(s.id)}">Lines</button>${s.source === 'import' && !s.playbook ? `<button class="p-btn ghost" data-a="set-del" data-v="${esc(s.id)}">Remove</button>` : ''}</div>
+      ${T.listOpen === s.id ? `<div class="glist" style="margin-top:8px">${s.lines.map((l) => { const ls = Pg[l.id]; return `<button class="grow" data-a="ln-one" data-v="${esc(s.id)}" data-l="${esc(l.id)}" ${l.avoid ? 'data-avoid="1"' : ''}><span>${esc(l.name)}</span><span class="res small" style="color:${l.avoid ? 'var(--ui-warn)' : O.isMastered(ls) ? 'var(--ui-ok)' : 'var(--ui-t3)'}">${l.avoid ? 'avoid: read only' : O.isMastered(ls) ? 'mastered' : ls ? 'learned' : 'new'}</span><span class="s">${l.avoid ? '' : O.gapText(ls)}</span></button>`; }).join('')}</div>` : ''}</div>`;
+  }
+  function libraryHtml() {
+    if (!T.lib) return '<div class="card"><p class="small">Loading the opening library...</p></div>';
+    const o = { ...T.opts, q: T.q }, L = OL.filterLib(T.lib, o), Pg = O.progress();
+    const row = (e) => { const side = o.side !== 'any' ? o.side : OL.sideOf(e), st = Pg['lib:' + e.i];
+      return `<div class="grow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>${esc(e.name)}</b> <span class="small">${esc(e.eco)}</span><br><span class="s mono">${esc(OL.movesText(e.moves))}</span></span>
+        <span class="small" style="color:${O.isMastered(st) ? 'var(--ui-ok)' : 'var(--ui-t3)'}">${O.isMastered(st) ? 'mastered' : st ? 'learned, ' + O.gapText(st) : ''}</span>
+        <button class="p-btn ${side === 'w' ? 'primary' : 'ghost'}" data-a="lib" data-i="${e.i}" data-c="w">As White</button><button class="p-btn ${side === 'b' ? 'primary' : 'ghost'}" data-a="lib" data-i="${e.i}" data-c="b">As Black</button></div>`; };
+    let body;
+    if (T.q.trim() || L.length <= 60) body = `<div class="glist">${L.slice(0, T.libN).map(row).join('')}</div>${L.length > T.libN ? `<div class="acts"><button class="p-btn ghost" data-a="lib-more">Show 40 more (${L.length - T.libN} left)</button></div>` : ''}`;
+    else {
+      const fam = new Map(); L.forEach((e) => { if (!fam.has(e.family)) fam.set(e.family, []); fam.get(e.family).push(e); });
+      body = `<div class="glist">${[...fam.entries()].sort((x, y) => y[1].length - x[1].length).map(([f, list]) => `<button class="grow" data-a="lib-fam" data-v="${esc(f)}"><span><b>${esc(f)}</b></span><span class="res small">${list.length} line${list.length === 1 ? '' : 's'}</span><span class="s">${OX.noteFor(f) ? 'with notes' : ''}</span></button>${T.famOpen === f ? `<div style="padding-left:12px">${list.slice(0, 80).map(row).join('')}${list.length > 80 ? `<p class="small">${list.length - 80} more: use the search to narrow down.</p>` : ''}</div>` : ''}`).join('')}</div>`;
+    }
+    return `<div class="card"><span class="p-micro">Opening library · ${L.length} of ${T.lib.length} lines</span><p class="small">Every named opening line (Lichess opening list). Pick a side to practise it: you play your side's moves, the app plays the others and explains every move. Openings marked "with notes" also have a written guide: idea, plans, strengths, weaknesses and traps.</p>${body}</div>`;
+  }
+  function openingsHome(sets) {
+    if (!T.opts.src) T.opts.src = sets.some((s) => s.playbook) ? 'playbook' : 'builtin';
+    const Pg = O.progress(), o = { ...T.opts, q: T.q };
+    let body = '';
+    if (T.opts.src === 'library') body = libraryHtml();
+    else {
+      const mine = OL.filterSets(sets.filter((s) => srcOf(s) === T.opts.src), o);
+      body = mine.length ? mine.map((s) => setCard(s, Pg)).join('') : `<div class="card"><p class="small">${T.opts.src === 'playbook' ? 'No playbook chapters match. Make or import a playbook in Playbooks, or change the filters.' : T.opts.src === 'import' ? 'No imported lines match. Import a PGN below, or change the filters.' : 'No built-in set matches these filters.'}</p></div>`;
+    }
+    return pickerHtml(sets) + body
       + `<div class="card"><span class="p-micro">Import your own lines</span><p class="small">A PGN file (one game per line, like your Ponziani.pgn) or your old Chess-Trainer.html. They stay on this device only.</p>
       <div class="acts"><label class="p-btn accent-outline" style="cursor:pointer">${icon('download')}Choose a file<input type="file" accept=".pgn,.html,.htm,.json,.txt" data-import hidden></label></div>
       <textarea class="ta" data-paste placeholder="Or paste PGN here" style="margin-top:8px"></textarea><div class="acts"><button class="p-btn ghost" data-a="paste">Import pasted text</button></div>
@@ -227,6 +335,7 @@ export function createTrain(x) {
 
   // ================= EVENTS =================
   el().addEventListener('click', async (e) => {
+    const sb = e.target.closest('[data-src]'); if (sb) { T.opts.src = sb.dataset.src; T.libN = 40; T.famOpen = null; saveOpts(); return show(); }
     const b = e.target.closest('[data-a],[data-tab],[data-masters]'); if (!b) return;
     if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(T.mode.type === 'puzzle' && T.tab === 'puzzles') && !(T.mode.type === 'line' && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes')) T.mode = null; return show(); }
     if (b.hasAttribute('data-masters')) { T.opts.masters = !T.opts.masters; saveOpts(); return show(); }
@@ -239,6 +348,10 @@ export function createTrain(x) {
     if (a === 'pz-solve') return showSolution();
     if (a === 'pz-quit') { T.mode = null; return show(); }
     if (a === 'rush') return startRush(+v);
+    if (a === 'lib') return startLib(+b.dataset.i, b.dataset.c, b.dataset.k);
+    if (a === 'ln-extend') return extendLine(6);
+    if (a === 'lib-fam') { T.famOpen = T.famOpen === v ? null : v; return show(); }
+    if (a === 'lib-more') { T.libN += 40; return show(); }
     if (a === 'ln-start') return startLine(v, null, b.dataset.k);
     if (a === 'ln-next') return startLine(v, null, b.dataset.k);
     if (a === 'ln-drillthis') { const M = T.mode; T.mode = null; return startLine(M.set.id, M.line.id, 'drill'); }
@@ -253,7 +366,13 @@ export function createTrain(x) {
     if (a === 'mk-del') { Drills.remove(T.mode.d.id); T.mode = null; toast('Removed.', 'trash'); return show(); }
     if (a === 'mk-quit') { T.mode = null; return show(); }
   });
+  let qT = null;
+  el().addEventListener('input', (e) => {
+    if (!e.target.hasAttribute('data-oq')) return; T.q = e.target.value; T.libN = 40; clearTimeout(qT);
+    qT = setTimeout(async () => { await show(); const i = el().querySelector('[data-oq]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250);
+  });
   el().addEventListener('change', (e) => {
+    const of = e.target.dataset && e.target.dataset.of; if (of) { T.opts[of] = e.target.value; if (of === 'first') T.opts.reply = 'any'; T.libN = 40; T.famOpen = null; saveOpts(); return show(); }
     if (e.target.hasAttribute('data-theme')) { T.opts.theme = e.target.value; saveOpts(); }
     if (e.target.hasAttribute('data-import')) { const f = e.target.files[0]; if (!f) return; f.text().then((t) => doImport(t, f.name)); }
   });

@@ -63,3 +63,9 @@ Ultra: assets/packs/ultra (8192 backgrounds, 2048 light). Showroom crops: assets
 Helmets (great helm, horned helm, crown, plumed helm), weapons (sword, great axe, war hammer, spear, mace) and shields
 (round, kite, tower), made for this app in code: tools/build_fighter_kit.py (Blender, bpy) and tools/slim_party_props.mjs
 kit. They attach to the bones of the CC0 KayKit fighters. Same licence as the app.
+
+## Opening library and notes (2026-12-17)
+
+data/opening_library.json: every named line of the Lichess chess-openings list (CC0, https://github.com/lichess-org/chess-openings),
+built by tools/build_opening_library.py. data/opening_notes_e4.json and data/opening_notes_d4.json: written for this app from
+standard opening theory; same licence as the app.

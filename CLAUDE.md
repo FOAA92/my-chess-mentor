@@ -139,6 +139,15 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   tools/build_fighter_kit.py. Strength stays with the chess piece.
   Laptop AI 3D pass (ComfyUI + Hunyuan3D) still possible later for richer parts; the Blender connector needs Blender open
   with its MCP server started and enough free memory (eject LM Studio models first).
+- Openings v2 (Remy 2026-12-17): Train > Openings starts with "What do you want to practise?": My playbooks, My imports,
+  Built-in sets, Opening library (all 3,865 named lines of the Lichess list, data/opening_library.json from
+  tools/build_opening_library.py), with filters (side, first move, reply, ECO group, search) in js/opening_lib.js.
+  js/opening_explain.js explains every move: written notes (data/opening_notes_e4.json and _d4.json: idea, plans, strengths,
+  weaknesses, traps, notes on key moves; validated by a script, every move list legal) plus facts worked out in code
+  (development, centre, lines, castling, pins, gambits; costs: tempo, early queen, blocked pieces, king safety, structure,
+  material), plus the masters' share and results and the Lichess cloud engine before and after. Test:
+  node tools/test_opening_explain.mjs (from tools/). Library lines use ids lib:<n> in the same schedule; "Keep going"
+  adds the masters' most played moves after a line ends (practice only).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

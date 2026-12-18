@@ -11,9 +11,12 @@ function fenOf(m) { const rows = []; for (let r = 7; r >= 0; r--) { let row = ''
 const pawnHits = (m) => { const out = new Set(); Object.entries(m).forEach(([s, p]) => { if (p === 'p') { const [f, r] = fr(s); [[f - 1, r - 1], [f + 1, r - 1]].forEach(([a, b]) => { if (a >= 0 && a < 8 && b >= 0) out.add(sq(a, b)); }); } }); return out; };
 
 export const GAMES = [
-  { id: 'coords', name: 'Coordinates', why: 'A square name appears: tap that square. Fast board sight makes every other skill faster.' },
-  { id: 'knight', name: 'Knight route', why: 'Take the knight to the target. Never land on a square a black pawn attacks (red).' },
-  { id: 'forks', name: 'Find the fork', why: 'Tap the square where the white knight attacks two or more of king, queen and rooks at once.' },
+  { id: 'coords', name: 'Coordinates', why: 'A square name appears: tap that square. Fast board sight makes every other skill faster.',
+    steps: ['A square name appears above the board, for example e4.', 'Tap that square on the board. The board is sometimes shown from Black\'s side: read the letters and numbers on the edge.', 'Right: 1 point and the next square comes at once. Wrong: the square you tapped is named, and you try again.'], goal: [15, 25, 35] },
+  { id: 'knight', name: 'Knight route', why: 'Take the knight to the target. Never land on a square a black pawn attacks (red).',
+    steps: ['Your white knight must reach the glowing target square.', 'Tap a dot to jump the knight there. Red squares are attacked by black pawns: you cannot land on them.', 'Reach the target in the fewest moves for 2 points (1 point with extra moves). The clock stops while you read the result; press Next.'], goal: [6, 10, 14] },
+  { id: 'forks', name: 'Find the fork', why: 'Tap the square where the white knight attacks two or more of king, queen and rooks at once.',
+    steps: ['A fork is one move that attacks two pieces at once: the opponent can save only one.', 'Find the square where the white knight would attack two or more of the black king, queen and rooks. That square must not be attacked by a black pawn.', 'Tap it. Right: 1 point. Wrong: try again; after two misses the answer is shown. The clock stops while you read the result; press Next.'], goal: [4, 7, 10] },
 ];
 
 export function createProgressUI(x) {
@@ -41,24 +44,47 @@ export function createProgressUI(x) {
   }
 
   // ---------------- mini-games ----------------
+  // Medals: bronze, silver and gold scores for 60 seconds. Reaching bronze is a win.
+  const MEDAL = ['bronze', 'silver', 'gold'];
+  function medalOf(g, sc) { let m = -1; g.goal.forEach((v, i) => { if (sc >= v) m = i; }); return m; }
   function gameCard() {
-    const G = S.G, left = Math.max(0, Math.ceil((G.end - Date.now()) / 1000));
-    return `<div class="card"><span class="p-micro">${esc(GAMES.find((g) => g.id === G.id).name)} · best ${Pr.bestOf(G.id)}</span>
-      ${G.over ? `<h2>Score ${G.score}${G.record ? ' · new best' : ''}</h2><div class="acts"><button class="p-btn primary" data-a="go" data-v="${G.id}">Play again</button><button class="p-btn ghost" data-a="quit">All mini-games</button></div>`
-        : `<h2 class="mg-ask">${G.id === 'coords' ? `Tap <b>${G.target}</b>` : G.id === 'knight' ? `Knight to <b>${G.target}</b>` : 'Where is the fork?'}</h2><div class="facts"><span>Time <b id="mgT">${left} s</b></span><span>Score <b>${G.score}</b></span>${G.id === 'knight' ? `<span>Moves <b>${G.moves}</b> (fewest ${G.par})</span>` : ''}</div>${G.msg ? `<div class="fb warn">${esc(G.msg)}</div>` : ''}<div class="acts"><button class="p-btn ghost" data-a="quit">Stop</button></div>`}</div>`;
+    const G = S.G, GM = GAMES.find((g) => g.id === G.id), left = Math.max(0, Math.ceil(((G.fb ? G.left : G.end - Date.now())) / 1000));
+    const nextId = GAMES[(GAMES.findIndex((g) => g.id === G.id) + 1) % GAMES.length].id;
+    if (G.intro) return `<div class="card"><span class="p-micro">${esc(GM.name)} · 60 seconds · your best ${Pr.bestOf(G.id)}</span><h2>How to play</h2>
+      <ol class="mg-steps">${GM.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+      <p class="small">Medals: bronze ${GM.goal[0]}, silver ${GM.goal[1]}, gold ${GM.goal[2]} points. Bronze or better is a win.</p>
+      <div class="acts"><button class="p-btn primary" data-a="begin">${icon('play')}Start</button><button class="p-btn ghost" data-a="quit">Back</button></div></div>`;
+    if (G.over) { const m = medalOf(GM, G.score), won = m >= 0;
+      return `<div class="card mg-result ${won ? 'win' : 'lose'}"><span class="p-micro">${esc(GM.name)} · time is up</span>
+        <h2>${won ? `You win: ${MEDAL[m]}` : 'Not this time'}</h2>
+        <p class="lead">Score <b>${G.score}</b>${G.record ? ' · new personal best' : ` · your best ${Pr.bestOf(G.id)}`}.</p>
+        <p class="small">${m < 2 ? `Next medal (${MEDAL[m + 1]}): ${GM.goal[m + 1]} points, ${GM.goal[m + 1] - G.score} more.` : 'Gold: the top medal. Beat your best next time.'}</p>
+        <div class="acts"><button class="p-btn primary" data-a="go" data-v="${nextId}">Next mini-game ${icon('chev')}</button><button class="p-btn accent-outline" data-a="go" data-v="${G.id}">Play again</button><button class="p-btn ghost" data-a="quit">All mini-games</button></div></div>`; }
+    if (G.fb) return `<div class="card mg-result ${G.fb.ok ? 'win' : 'lose'}"><span class="p-micro">${esc(GM.name)} · clock paused · ${left} s left · score ${G.score}</span>
+      <h2>${G.fb.ok ? 'Correct' : 'Missed'}</h2><p class="lead">${esc(G.fb.text)}</p>
+      <div class="acts"><button class="p-btn primary" data-a="next">Next ${icon('chev')}</button><button class="p-btn ghost" data-a="quit">Stop</button></div></div>`;
+    return `<div class="card"><span class="p-micro">${esc(GM.name)} · best ${Pr.bestOf(G.id)}</span>
+      ${`<h2 class="mg-ask">${G.id === 'coords' ? `Tap <b>${G.target}</b>` : G.id === 'knight' ? `Knight to <b>${G.target}</b>` : 'Where is the fork?'}</h2><div class="facts"><span>Time <b id="mgT">${left} s</b></span><span>Score <b>${G.score}</b></span>${G.id === 'knight' ? `<span>Moves <b>${G.moves}</b> (fewest ${G.par})</span>` : ''}</div>${G.ok ? `<div class="fb">${esc(G.ok)}</div>` : ''}${G.msg ? `<div class="fb warn">${esc(G.msg)}</div>` : ''}<div class="acts"><button class="p-btn ghost" data-a="quit">Stop</button></div>`}</div>`;
   }
-  function start(id) {
-    clearInterval(S.tick); S.G = { id, score: 0, end: Date.now() + 60000, over: false, msg: '', flip: id === 'coords' && Math.random() < 0.5 };
+  function start(id) {   // the how-to-play card first; Start begins the clock
+    clearInterval(S.tick); S.G = { id, score: 0, over: false, intro: true, msg: '', flip: id === 'coords' && Math.random() < 0.5 };
+    draw(); board.set({ fen: '8/8/8/8/8/8/8/8 w - - 0 1', flip: false }); caption('');
+  }
+  function begin() {
+    const G = S.G; G.intro = false; G.end = Date.now() + 60000;
     next(); draw(); boardIntoView();
-    S.tick = setInterval(() => { const G = S.G; if (!G || G.over) return clearInterval(S.tick); if (Date.now() >= G.end) return finish(); const t = $('#mgT'); if (t) t.textContent = Math.ceil((G.end - Date.now()) / 1000) + ' s'; }, 250);
+    S.tick = setInterval(() => { const G = S.G; if (!G || G.over || G.fb) return; if (Date.now() >= G.end) return finish(); const t = $('#mgT'); if (t) t.textContent = Math.ceil((G.end - Date.now()) / 1000) + ' s'; }, 250);
   }
   function finish() {
     const G = S.G; clearInterval(S.tick); G.over = true; G.record = Pr.best(G.id, G.score);
     if (G.score) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'mini', n: G.score } }));
     draw(); drawBoard();
   }
+  // Pause the clock and show the result of this round, with a Next button.
+  function feedback(ok, text) { const G = S.G; G.left = G.end - Date.now(); G.fb = { ok, text }; draw(); drawBoard(); }
+  function resume() { const G = S.G; G.end = Date.now() + G.left; G.fb = null; G.tries = 0; next(); draw(); }
   function next() {
-    const G = S.G; G.msg = '';
+    const G = S.G; G.msg = ''; G.tries = 0;
     if (G.id === 'coords') { let t; do { t = sq(rnd(8), rnd(8)); } while (t === G.target); G.target = t; G.m = {}; }
     if (G.id === 'knight') {
       for (;;) { const m = {}; const from = sq(rnd(8), rnd(8)); for (let i = 0; i < 3; i++) { const p = sq(rnd(8), 1 + rnd(6)); if (p !== from) m[p] = 'p'; }
@@ -80,19 +106,25 @@ export function createProgressUI(x) {
     const G = S.G; if (!G) return;
     if (G.id === 'coords') { board.set({ fen: '8/8/8/8/8/8/8/8 w - - 0 1', flip: G.flip, hl: G.over ? [] : [], wrong: G.miss ? [G.miss] : [] }); caption(G.over ? '' : `<span class="k">Tap ${G.target}</span>You see the board from ${G.flip ? 'Black' : 'White'}'s side.`); }
     if (G.id === 'knight') { board.set({ fen: fenOf(G.m), hl: [G.target], wrong: G.bad, dots: G.over ? [] : kn(G.at).filter((s) => !G.m[s] || G.m[s] === 'N') }); caption(G.over ? '' : `<span class="k">Knight to ${G.target}</span>Red squares are attacked by black pawns.`); }
-    if (G.id === 'forks') { board.set({ fen: fenOf(G.m), dots: G.over ? G.good : [], wrong: G.miss ? [G.miss] : [] }); caption(G.over ? '' : '<span class="k">Find the fork</span>Tap where the white knight should jump.'); }
+    if (G.id === 'forks') { board.set({ fen: fenOf(G.m), dots: G.over || G.fb ? G.good : [], wrong: G.miss ? [G.miss] : [] }); caption(G.over ? '' : '<span class="k">Find the fork</span>Tap where the white knight should jump.'); }
   }
   function tap(s) {
-    const G = S.G; if (!G || G.over) return;
-    if (G.id === 'coords') { if (s === G.target) { G.score++; G.miss = null; next(); } else { G.miss = s; G.msg = `That was ${s}.`; drawBoard(); } return draw(), drawBoard(); }
+    const G = S.G; if (!G || G.over || G.intro || G.fb) return;
+    if (G.id === 'coords') { if (s === G.target) { G.score++; G.miss = null; G.ok = `Correct: ${s}.`; next(); } else { G.miss = s; G.ok = ''; G.msg = `That was ${s}. Find ${G.target}.`; drawBoard(); } return draw(), drawBoard(); }
     if (G.id === 'knight') {
       if (!kn(G.at).includes(s) || (G.m[s] && G.m[s] !== 'N')) return;
       if (G.bad.includes(s)) { G.msg = `${s} is attacked by a pawn. Pick another square.`; return draw(), drawBoard(); }
       delete G.m[G.at]; G.m[s] = 'N'; G.at = s; G.moves++;
-      if (s === G.target) { G.score += G.moves <= G.par ? 2 : 1; next(); }
+      if (s === G.target) { const best = G.moves <= G.par; G.score += best ? 2 : 1; return feedback(true, best ? `Target reached in ${G.moves} moves, the fewest possible: +2.` : `Target reached in ${G.moves} moves; the fewest was ${G.par}: +1.`); }
       return draw(), drawBoard();
     }
-    if (G.id === 'forks') { if (G.good.includes(s)) { G.score++; G.miss = null; next(); } else { G.miss = s; G.msg = 'No fork from there. Look for a square that hits two big pieces.'; drawBoard(); } return draw(), drawBoard(); }
+    if (G.id === 'forks') {
+      const big = (z) => kn(z).filter((q) => ['k', 'q', 'r'].includes(G.m[q])).map((q) => ({ k: 'king', q: 'queen', r: 'rook' }[G.m[q]] + ' on ' + q));
+      if (G.good.includes(s)) { G.score++; G.miss = null; return feedback(true, `From ${s} the knight attacks the ${big(s).join(' and the ')}: a fork. +1.`); }
+      G.miss = s; G.tries = (G.tries || 0) + 1;
+      if (G.tries >= 2) return feedback(false, `The fork was on ${G.good.join(' or ')}: from there the knight attacks the ${big(G.good[0]).join(' and the ')}. No point this time.`);
+      G.msg = 'No fork from there. Look for a square that hits two big pieces. One more try.'; drawBoard(); return draw(), drawBoard();
+    }
   }
 
   el().addEventListener('click', (e) => {
@@ -100,6 +132,8 @@ export function createProgressUI(x) {
     if (b.dataset.tab) { S.tab = b.dataset.tab; if (S.G && !S.G.over) { clearInterval(S.tick); } S.G = null; return draw(); }
     const a = b.dataset.a, v = b.dataset.v;
     if (a === 'go') return start(v);
+    if (a === 'begin') return begin();
+    if (a === 'next') return resume();
     if (a === 'quit') { clearInterval(S.tick); S.G = null; return draw(); }
     if (a === 'goal') { Pr.setGoal(+v); return draw(); }
     if (a === 'kids') { Pr.setKids(!Pr.state().kids); applyKids(); return draw(); }

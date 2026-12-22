@@ -76,7 +76,7 @@ export function createFx(scene, { full = true, dust = 0x9a8878 } = {}) {
       if (heavy) for (let i = 0; i < (full ? 5 : 3); i++) puff(x + dir * 0.3, 0.1, dir * 1.6, 1);
     },
     block(x, y, dir, color = 0xa9ccff) { flare(x, y, 0.45, 1.7, color, 0.18); ring(x, y, 0.45, 0.85, color, 0.24); sparks(x, y, 0.42, -dir, full ? 16 : 8, 6, 0xfff3cf, 0.95); },
-    heal(x, color = 0x7dffb4) { ring(x, 0.05, 0, 1.5, color, 0.7, true); flare(x, 1.1, 0.3, 3, color, 0.6); for (let i = 0; i < (full ? 26 : 12); i++) sparks(x + (Math.random() - 0.5) * 1.1, 0.2 + Math.random() * 0.9, 0.2, 0, 1, 0.7, color, 1, -5, 1.5); },
+    heal(x, color = 0x7dffb4) { ring(x, 0.05, 0, 1.5, color, 0.7, true); flare(x, 1.1, -0.7, 3.2, color, 0.6); for (let i = 0; i < (full ? 26 : 12); i++) sparks(x + (Math.random() - 0.5) * 1.1, 0.2 + Math.random() * 0.9, 0.2, 0, 1, 0.7, color, 1, -5, 1.5); },
     cast(x, y, color) { flare(x, y, 0.35, 1.7, color, 0.22); sparks(x, y, 0.3, 0, full ? 10 : 5, 3, color, 1.4, 2, 1.3); },
     slam(x, color = 0xffd9a8) { ring(x, 0.04, 0.1, 2.1, color, 0.42, true); for (let i = 0; i < (full ? 9 : 5); i++) puff(x, 0.2, (i % 2 ? 1 : -1) * (1 + Math.random() * 1.6), 1.25, 0.5); },
     burn(x, y, color) { sparks(x + (Math.random() - 0.5) * 0.7, y, 0.15, 0, full ? 3 : 1, 0.9, color, 1.3, -3.2, 1.5); },

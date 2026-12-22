@@ -12,6 +12,7 @@ import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyLook, loadKit } from './fighter_kit.js';
 import { dress } from './fighter_look.js';
 import { createMotion } from './fighter_motion.js';
+import { createCloth } from './fighter_cloth.js';
 import { createFx, weaponTip } from './fight_fx.js';
 import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
 
@@ -116,6 +117,7 @@ export async function runDuel(opts) {
   const MAGIC = { w: 0xb46cff, b: 0x4dff7a }, magic = (i) => MAGIC[base(i ? duel.def : duel.att)] || MAGIC.w, CHIPS = { w: 0xf4e6c8, b: 0xd9ccb0 };
   const tips = F.map((V) => weaponTip(V.root) || weaponTip(V.root, 'Left'));
   F.forEach((V, i) => { V.motion = V.champ ? createMotion(V.obj, V.root, V.type, tips[i]) : null; });   // Champions: own moves per piece (js/fighter_motion.js)
+  F.forEach((V) => { V.cloth = V.motion ? createCloth(V.obj, V.root, V.type) : null; });   // capes and skirts that swing (js/fighter_cloth.js)
   const va = new THREE.Vector3(), vb = new THREE.Vector3();
   function trails() {   // the ribbon shows only while the weapon is really swinging
     F.forEach((V, i) => { const T = tips[i], st = S.f[i]; if (!T) return; let on = 0; const C = st.C;
@@ -177,6 +179,7 @@ export async function runDuel(opts) {
     if (V.look) V.look.flash(Math.max(0, st.flash / 0.18)); else V.mats.forEach((m) => { m.emissiveIntensity = st.flash > 0 ? 0.55 * st.flash / 0.18 : m.userData.rest; });
     if (!V.motion) V.mixer.update(dt);
     if (V.motion) { V.motion.update(dt, Object.assign(V.seen ||= {}, st, { x: sx }, hail === i ? { act: 'hail' } : S.over && S.winner !== (i ? 'def' : 'att') && st.act !== 'dead' ? { act: 'stun' } : null), cheer && S.winner === (i ? 'def' : 'att')); V.motion.steps().forEach(([x, z]) => { if (Math.abs(st.vx) > 1) fx.puff(x, z, -Math.sign(st.vx) * 0.3, 0.45, 0.22); }); }
+    if (V.cloth) V.cloth.update(dt, st.act === 'dead');
   }
   function hud() {
     S.f.forEach((st, i) => { const p = Math.max(0, st.hp / st.max); $('#bt-hp' + i).style.width = (p * 100).toFixed(2) + '%'; $('#bt-n' + i).textContent = `${st.hp.toFixed(2)} / ${st.max.toFixed(2)}`; });
@@ -223,7 +226,7 @@ export async function runDuel(opts) {
   return await new Promise((resolve) => {
     function finish() {
       ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', onTap);
-      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); fx.dispose(); F.forEach((V) => V.look && V.look.dispose()); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
+      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); fx.dispose(); F.forEach((V) => { if (V.cloth) V.cloth.dispose(); if (V.look) V.look.dispose(); }); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
       const W = S.f[S.winner === 'att' ? 0 : 1];
       resolve({ winner: S.winner, left: Math.min(1, W.hp / W.C.hp) });
     }

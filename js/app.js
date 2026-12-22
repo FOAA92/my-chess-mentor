@@ -109,7 +109,8 @@ const legalTo = (fen, from) => new Chess(fen).moves({ square: from, verbose: tru
 const ownPiece = (fen, s) => { const g = new Chess(fen), p = g.get(s); return p && p.color === g.turn(); };
 
 function show(s) {
-  sec = s; stopSay(); $('#sharepop').classList.remove('on'); $('#keyspop').classList.remove('on'); setBars('', ''); lastTaken = null;
+  sec = s; stopSay(); $('#sharepop').classList.remove('on'); $('#keyspop').classList.remove('on'); if ($('#bookpop')) $('#bookpop').classList.remove('on'); setBars('', ''); lastTaken = null;
+  document.body.dataset.sec = s;   // lets the style sheet give Review room for its move buttons
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   if (innerWidth <= 640) { const b = $(`.p-rail-btn[data-sec="${s}"]`), r = $('.p-rail'); if (b) r.scrollTo({ left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s)); setTimeout(() => sectionShown($('#s-' + s)), 0);
@@ -137,7 +138,7 @@ document.addEventListener('keydown', (e) => {
   if (k === '?') return showKeys();
   if (/^[1-9]$/.test(k)) return show(['play', 'review', 'train', 'academy', 'playbook', 'progress', 'arena', 'patterns', 'games'][+k - 1]);
   if (sec === 'play') { if (K === 'f') click('#pflip'); if (K === 'u') click('#undo'); if (K === 'n') click('#newgame'); if (K === 'c') click('[data-c="cands"]'); if (K === 'h') click('[data-c="hint"]'); return; }
-  if (sec === 'train') { if (k === 'ArrowRight') click('[data-a="tut-next"]'); if (k === 'ArrowLeft') click('[data-a="tut-back"]'); if (K === 'h') click('#s-train [data-a$="-hint"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
+  if (sec === 'train') { if (k === 'ArrowRight') click('[data-a="tut-next"], [data-a="tut-end"], [data-a="tr-next"], [data-a="cm-next"]'); if (k === 'ArrowLeft') click('[data-a="tut-back"], [data-a="tr-back"]'); if (K === 'h') click('#s-train [data-a$="-hint"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
   if (sec === 'playbook') { if (playbookUI.key(k)) e.preventDefault(); return; }
   if (sec === 'academy') { if (k === 'ArrowRight') click('[data-a="pg"][data-v="1"]'); if (k === 'ArrowLeft') click('[data-a="pg"][data-v="-1"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
   if (sec === 'review' && rev.rv) {
@@ -827,9 +828,9 @@ function openFromLink() {
   catch (e) { toast('That link could not be read.', 'warn'); return false; }
 }
 // Play any position from Review against the computer (the opponent you picked in Play).
-function playFrom(fen) {
-  const g = new Chess(fen); play.game = g; play.me = g.turn(); play.over = false; play.result = null; play.pick = null; play.userFlip = false; play.note = 'Started from a position in Review.';
-  resetCoachTurn(); cst.last = null; cst.verdict = null; show('play'); status(`From the review position. You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.`);
+function playFrom(fen, me, name) {
+  const g = new Chess(fen); play.game = g; play.me = me || g.turn(); play.book = null; play.btlOn = false; play.over = false; play.result = null; play.pick = null; play.userFlip = false; play.note = name ? `Started from the opening: ${name}.` : 'Started from a position in Review.';
+  resetCoachTurn(); cst.last = null; cst.verdict = null; show('play'); status(`${name ? 'From the end of the line' : 'From the review position'}. You are ${play.me === 'w' ? 'White' : 'Black'}. ${g.turn() === play.me ? 'Your move.' : 'The computer moves.'}`); if (g.turn() !== play.me) engineMove();
 }
 
 // ----- read aloud: you start it, you stop it -----
@@ -874,7 +875,7 @@ const playbookUI = createPlaybookUI({ board, $, esc, icon, toast, caption, legal
   openTrain: (setId) => { show('train'); trainer.openSet(setId); }, practice: (lines, color, name) => practiceBook(lines, color, name),
   getUser: () => store.user || '', loadRecs: (u) => PD.load(u).catch(() => []) });
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
-const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
+const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), engine, playFrom: (fen, me, name) => playFrom(fen, me, name), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
 const dataPanel = createDataPanel({ $, esc, icon, toast });
 { const m = profileMeta(), p = m.list.find((x) => x.id === m.active); const b = $('#dataBtn'); if (b && p) b.dataset.tip = 'Profile: ' + p.name; }

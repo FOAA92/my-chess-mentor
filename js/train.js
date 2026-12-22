@@ -6,13 +6,15 @@ import * as O from './openings.js';
 import * as OX from './opening_explain.js';
 import * as OL from './opening_lib.js';
 import * as TU from './opening_tutorial.js';
+import * as TR from './opening_traps.js';
+import * as PB from './playbooks.js';
 
 export function createTrain(x) {
-  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy } = x;
+  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy, engine, playFrom } = x;
   const focus = () => setTimeout(() => boardIntoView && boardIntoView(), 50);
   const el = () => $('#s-train');
   const T = { tab: 'today', sets: null, mode: null, pick: null, lib: null, q: '', libN: 40, famOpen: null, opts: { theme: 'mix', masters: true, src: '', side: 'any', first: 'any', reply: 'any', eco: 'any' } };
-  OX.load().then(() => OL.library()).then((l) => { T.lib = l; return TU.courses(); }).then(() => { if (T.tab === 'openings' && !T.mode) show(); });
+  OX.load().then(() => OL.library()).then((l) => { T.lib = l; return Promise.all([TU.courses(), TR.load()]); }).then(() => { if ((T.tab === 'openings' || T.tab === 'today') && !T.mode && !el().hidden) show(); });
   try { Object.assign(T.opts, JSON.parse(localStorage.getItem('mcm.train.v1') || '{}')); } catch (e) { /* defaults */ }
   const saveOpts = () => { try { localStorage.setItem('mcm.train.v1', JSON.stringify(T.opts)); } catch (e) { /* ignore */ } };
   const r2 = (n) => n.toFixed(2), sign = (n) => (n >= 0 ? '+' : '') + r2(n);
@@ -28,7 +30,7 @@ export function createTrain(x) {
     const from = T.pick; T.pick = null; onMove(from, s);
   }
   const later = (ms, f) => setTimeout(f, ms);
-  let TUT = null;   // made below, once show() exists
+  let TUT = null, TRP = null;   // made below, once show() exists
 
   // ================= PUZZLES =================
   async function startPuzzle(kind, opts = {}) {
@@ -229,7 +231,7 @@ export function createTrain(x) {
       } else body = puzzlesHome();
     }
     if (T.tab === 'openings') {
-      if (M && M.type === 'tut') { const r = TUT.view(); body = r.body; bd = r.bd; cap = r.cap; }
+      if (M && ['tut', 'trap', 'club'].includes(M.type)) { const r = M.type === 'tut' ? TUT.view() : TRP.view(); body = r.body; bd = r.bd; cap = r.cap; }
       else if (M && M.type === 'line') {
         const g = M.g, mine = !M.done && g.turn() === M.me && M.i < M.line.moves.length, want = M.line.moves[M.i];
         let arrow = [];
@@ -243,7 +245,7 @@ export function createTrain(x) {
           ${M.msg ? `<div class="fb ${M.done ? '' : 'warn'}">${esc(M.msg)}</div>` : ''}
           ${whyHtml(M, mine, want)}
           <div class="masters" id="masters">${T.opts.masters && M.masters ? mastersHtml(M.masters) : ''}</div>
-          <div class="acts">${M.done && M.set.id === 'lib' ? `<button class="p-btn primary" data-a="lib" data-i="${M.lib}" data-c="${M.me}" data-k="drill">Drill it again</button><button class="p-btn ghost" data-a="lib" data-i="${M.lib}" data-c="${M.me === 'w' ? 'b' : 'w'}" data-k="learn">Learn the other side</button>` : ''}${M.done && M.kind !== 'watch' && M.set.id !== 'lib' ? `<button class="p-btn primary" data-a="ln-next" data-v="${esc(M.set.id)}" data-k="${M.kind}">${M.kind === 'learn' ? 'Learn the next line' : 'Next due line'} ${icon('chev')}</button>${M.kind === 'learn' ? `<button class="p-btn accent-outline" data-a="ln-drillthis">Drill it now</button>` : ''}` : ''}${M.done && M.kind !== 'watch' ? `<button class="p-btn accent-outline" data-a="ln-extend">Keep going: the masters' main line (up to 6 more moves)</button>` : ''}<button class="p-btn ghost" data-a="ln-quit">Back to ${M.set.id === 'lib' ? 'the library' : 'sets'}</button></div></div>${aboutHtml(M)}`;
+          <div class="acts">${M.done && M.set.id === 'lib' ? `<button class="p-btn primary" data-a="lib" data-i="${M.lib}" data-c="${M.me}" data-k="drill">Drill it again</button><button class="p-btn ghost" data-a="lib" data-i="${M.lib}" data-c="${M.me === 'w' ? 'b' : 'w'}" data-k="learn">Learn the other side</button>` : ''}${M.done && M.kind !== 'watch' && M.set.id !== 'lib' ? `<button class="p-btn primary" data-a="ln-next" data-v="${esc(M.set.id)}" data-k="${M.kind}">${M.kind === 'learn' ? 'Learn the next line' : 'Next due line'} ${icon('chev')}</button>${M.kind === 'learn' ? `<button class="p-btn accent-outline" data-a="ln-drillthis">Drill it now</button>` : ''}` : ''}${M.done && M.kind !== 'watch' ? `<button class="p-btn accent-outline" data-a="ln-extend">Keep going: the masters' main line (up to 6 more moves)</button><button class="p-btn accent-outline" data-a="ln-play">${icon('play')}Play on from here</button>${M.set.playbook ? '' : '<button class="p-btn ghost" data-a="ln-book">Add to a playbook</button>'}` : ''}<button class="p-btn ghost" data-a="ln-quit">Back to ${M.set.id === 'lib' ? 'the library' : 'sets'}</button></div></div>${aboutHtml(M)}`;
       } else body = openingsHome(sets);
     }
     if (T.tab === 'mistakes') {
@@ -266,6 +268,7 @@ export function createTrain(x) {
         <div class="trow"><span class="ic">${icon('target')}</span><div><b>Mistakes</b><span class="small">${md} due · ${Drills.all().length} in your deck</span></div><button class="p-btn ${md ? 'primary' : 'ghost'}" data-a="mk-start" ${md ? '' : 'disabled'}>Start</button></div>
         <div class="trow"><span class="ic">${icon('knight')}</span><div><b>Opening lines</b><span class="small">${od} due${firstDue ? ' · first: ' + esc(firstDue.name) : ''}</span></div><button class="p-btn ${od ? 'primary' : 'ghost'}" data-a="ln-start" data-v="${firstDue ? esc(firstDue.id) : ''}" data-k="drill" ${od ? '' : 'disabled'}>Start</button></div>
         ${academy ? (() => { const a = academy.summary(); return `<div class="trow"><span class="ic">${icon('book')}</span><div><b>Academy</b><span class="small">${a.due} review${a.due === 1 ? '' : 's'} due · ${a.done} of ${a.total} lessons${a.next ? ' · next: ' + esc(a.next.title) : ''}</span></div><button class="p-btn ${a.due ? 'primary' : 'ghost'}" data-a="ac-open">Open</button></div>`; })() : ''}
+        ${(() => { const all = TU.coursesSync(), go = all.find((c) => { const s = TU.courseStats(c); return s.done && s.done < s.total; }) || all.find((c) => c.name === 'Ponziani Opening' && !TU.courseStats(c).done); if (!go) return ''; const s = TU.courseStats(go); return `<div class="trow"><span class="ic">${icon('flag')}</span><div><b>Opening tutorial</b><span class="small">${esc(go.name)} · ${s.done} of ${s.total} chapters</span></div><button class="p-btn ghost" data-a="tut-open" data-v="${esc(go.name)}">${s.done ? 'Continue' : 'Start'}</button></div>`; })()}
         <div class="trow"><span class="ic">${icon('bulb')}</span><div><b>Puzzles</b><span class="small">Rating ${r2(st.rating)} · ${td.length} today (${td.filter((x) => x.won).length} solved)</span></div><button class="p-btn primary" data-a="pz-rated">Start</button></div>
         <div class="trow"><span class="ic">${icon('eye')}</span><div><b>Puzzle of the day</b><span class="small">From Lichess (needs the internet)</span></div><button class="p-btn ghost" data-a="pz-daily">Open</button></div>
       </div></div>`;
@@ -279,14 +282,14 @@ export function createTrain(x) {
       ${rec.length ? `<div class="card"><span class="p-micro">Recent</span><div class="glist" style="margin-top:8px">${rec.map((r) => `<div class="grow"><span>Puzzle ${esc(r.id)} · ${r.r}</span><span class="res" style="color:${r.won ? 'var(--ui-ok)' : 'var(--ui-bad)'}">${r.won ? 'solved' : 'missed'}</span><span class="s mono">${sign(r.d)}</span></div>`).join('')}</div></div>` : ''}`;
   }
   // ---------- Openings home (Remy 2026-12-17): choose what to practise first, then filter ----------
-  const SRC = [['tutorial', 'Tutorials'], ['playbook', 'My playbooks'], ['import', 'My imports'], ['builtin', 'Built-in sets'], ['library', 'Opening library']];
+  const SRC = [['tutorial', 'Tutorials'], ['traps', 'Traps'], ['playbook', 'My playbooks'], ['import', 'My imports'], ['builtin', 'Built-in sets'], ['library', 'Opening library']];
   const srcOf = (s) => (s.playbook ? 'playbook' : s.source === 'import' ? 'import' : 'builtin');
   function pickerHtml(sets) {
     const o = T.opts, n = { playbook: 0, import: 0, builtin: 0 }; sets.forEach((s) => { n[srcOf(s)]++; });
     if (!o.src) o.src = n.playbook ? 'playbook' : 'builtin';
     const sel = (k, obj) => `<select class="sel" data-of="${k}" aria-label="${k}">${Object.entries(obj).map(([v, t]) => `<option value="${v}" ${o[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
     return `<div class="card"><span class="p-micro">What do you want to practise?</span>
-      <div class="p-tabs" role="tablist" aria-label="Source" style="margin-top:8px;flex-wrap:wrap">${SRC.map(([k, t]) => `<button role="tab" data-src="${k}" aria-selected="${o.src === k}">${t} (${k === 'library' ? (T.lib ? T.lib.length : '...') : k === 'tutorial' ? TU.coursesSync().length : n[k]})</button>`).join('')}</div>
+      <div class="p-tabs" role="tablist" aria-label="Source" style="margin-top:8px;flex-wrap:wrap">${SRC.map(([k, t]) => `<button role="tab" data-src="${k}" aria-selected="${o.src === k}">${t} (${k === 'library' ? (T.lib ? T.lib.length : '...') : k === 'tutorial' ? TU.coursesSync().length : k === 'traps' ? TR.all().length : n[k]})</button>`).join('')}</div>
       <div class="fields" style="margin-top:10px;flex-wrap:wrap;gap:8px">${sel('side', { any: 'White and Black', w: 'I play White', b: 'I play Black' })}${sel('first', OL.FIRST)}${OL.REPLIES[o.first] ? sel('reply', OL.REPLIES[o.first]) : ''}${o.src === 'library' ? sel('eco', OL.ECO) : ''}
         <label class="p-input" style="flex:1 1 100%">${icon('search')}<input data-oq value="${esc(T.q)}" placeholder="Search: name, ECO code or moves (e4 e5 Nf3)" aria-label="Search openings"></label></div></div>`;
   }
@@ -320,6 +323,7 @@ export function createTrain(x) {
     let body = '';
     if (T.opts.src === 'library') body = libraryHtml();
     else if (T.opts.src === 'tutorial') body = tutorialsHtml();
+    else if (T.opts.src === 'traps') body = TRP.listHtml();
     else {
       const mine = OL.filterSets(sets.filter((s) => srcOf(s) === T.opts.src), o);
       body = mine.length ? mine.map((s) => setCard(s, Pg)).join('') : `<div class="card"><p class="small">${T.opts.src === 'playbook' ? 'No playbook chapters match. Make or import a playbook in Playbooks, or change the filters.' : T.opts.src === 'import' ? 'No imported lines match. Import a PGN below, or change the filters.' : 'No built-in set matches these filters.'}</p></div>`;
@@ -338,6 +342,24 @@ export function createTrain(x) {
       ${up.length ? `<div class="card"><span class="p-micro">Coming up</span><div class="glist" style="margin-top:8px">${up.slice(0, 12).map((d) => `<div class="grow"><span>${esc(d.mv)}</span><span class="res small">${esc(d.motif)}</span><span class="s">${Drills.dueText(d)}</span></div>`).join('')}</div></div>` : ''}`;
   }
 
+  // ================= ADD A LINE TO A PLAYBOOK =================
+  // Asks which chapter (same colour), or makes a new chapter or playbook. The line then drills with the rest of the book.
+  function addToBook(line) {
+    const books = PB.all(), opts = books.flatMap((p) => p.chapters.filter((c) => c.color === line.color).map((c) => ({ v: `${p.id}|${c.id}`, t: `${p.name}: ${c.name}` })));
+    T.book = line; const d = $('#bookpop') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'bookpop', className: 'kpop' }));
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Add to a playbook');
+    d.innerHTML = `<div class="kp-h"><b>Add to a playbook</b><button class="p-icon-btn" data-a="bk-x" aria-label="Close">${icon('x')}</button></div><p class="small">${esc(line.name)} (${line.moves.length} half-moves)</p>
+      <div class="glist">${opts.map((o) => `<button class="grow" data-a="bk-in" data-v="${esc(o.v)}">${esc(o.t)}</button>`).join('')}${books.map((p) => `<button class="grow" data-a="bk-new" data-v="${esc(p.id)}">New chapter in ${esc(p.name)}</button>`).join('')}<button class="grow" data-a="bk-new" data-v="">New playbook with this line</button></div>`;
+    d.onclick = (e) => { const b = e.target.closest('[data-a]'); if (b) bookPick(b.dataset.a, b.dataset.v); }; d.classList.add('on');
+  }
+  function bookPick(a, v) {
+    const L = T.book; $('#bookpop').classList.remove('on'); if (a === 'bk-x' || !L) return;
+    const ln = { name: L.name, moves: L.moves, note: '' }, chName = L.name.split(/[:(]/)[0].trim();
+    if (a === 'bk-in') { const [p, c] = v.split('|'); toast(PB.addLine(p, c, ln) ? 'Line added to your playbook.' : 'That line is already in this chapter.', 'check'); }
+    else { const p = v ? PB.get(v) : PB.create(L.color === 'w' ? 'My White openings' : 'My Black openings'); PB.addChapter(p.id, { name: chName, color: L.color, lines: [ln] }); toast(`Added to ${p.name}, new chapter ${chName}.`, 'check'); }
+    T.sets = null;
+  }
+
   // ================= TUTORIALS (js/opening_tutorial.js) =================
   function scheduleTut(c, ch) {   // the chapter's line goes into a set under My imports, so it is drilled at growing gaps
     const C = c.chapters[ch], id = 'tut-' + c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -352,7 +374,7 @@ export function createTrain(x) {
     const all = TU.coursesSync ? TU.coursesSync() : [], q = T.q.trim().toLowerCase(), o = T.opts;
     const L = all.filter((c) => (o.side === 'any' || c.side === o.side) && (!q || c.name.toLowerCase().includes(q)) && (o.first === 'any' || (c.chapters[0].moves[0] || '') === o.first));
     if (!L.length) return '<div class="card"><p class="small">No tutorial matches these filters.</p></div>';
-    return `<div class="card"><span class="p-micro">Step-by-step tutorials · ${L.length} of ${all.length}</span><p class="small">Every move of the main line and the main sideline, explained: the idea, what it does, what it costs, what masters play there and how it scores. You find your own moves.</p>
+    return `<div class="card"><span class="p-micro">Step-by-step tutorials · ${L.length} of ${all.length}</span><p class="small">The main line plus the most common other replies, one chapter each. Every move is explained: the idea, what it does, what it costs, what masters play there and how it scores. You find your own moves.</p>
       <div class="glist" style="margin-top:8px">${L.map((c) => { const st = TU.courseStats(c);
         return `<div class="grow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:200px"><b>${esc(c.name)}</b> <span class="small">you play ${sideName(c.side)}</span><br><span class="s mono">${esc(c.chapters[0].moves.slice(0, 8).join(' '))} ...</span></span>
           <span class="small" style="color:${st.done === st.total ? 'var(--ui-ok)' : 'var(--ui-t3)'}">${st.done} of ${st.total} chapters</span><button class="p-btn ${st.done ? 'ghost' : 'primary'}" data-a="tut-open" data-v="${esc(c.name)}">${st.done ? 'Continue' : 'Start'}</button></div>`; }).join('')}</div></div>`;
@@ -362,10 +384,14 @@ export function createTrain(x) {
   el().addEventListener('click', async (e) => {
     const sb = e.target.closest('[data-src]'); if (sb) { T.opts.src = sb.dataset.src; T.libN = 40; T.famOpen = null; saveOpts(); return show(); }
     const b = e.target.closest('[data-a],[data-tab],[data-masters]'); if (!b) return;
-    if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(T.mode.type === 'puzzle' && T.tab === 'puzzles') && !((T.mode.type === 'line' || T.mode.type === 'tut') && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes')) T.mode = null; return show(); }
+    if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(T.mode.type === 'puzzle' && T.tab === 'puzzles') && !(['line', 'tut', 'trap', 'club'].includes(T.mode.type) && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes')) T.mode = null; return show(); }
     if (b.hasAttribute('data-masters')) { T.opts.masters = !T.opts.masters; saveOpts(); return show(); }
     const a = b.dataset.a, v = b.dataset.v;
     if (a && a.startsWith('tut-') && TUT.click(a, v)) return;
+    if (a && /^(tr|cm)-/.test(a) && TRP.click(a, v, b)) return;
+    if (a === 'ln-book') { const M = T.mode; return addToBook({ name: M.line.name, moves: M.line.moves, color: M.me }); }
+    if (a === 'ln-play') { const M = T.mode; return playFrom(M.g.fen(), M.me, M.line.name); }
+    if (a === 'bk-new' || a === 'bk-in' || a === 'bk-x') return bookPick(a, v);
     if (a === 'ac-open') return academy && academy.open();
     if (a === 'pz-rated') return startPuzzle('rated');
     if (a === 'pz-daily') return startPuzzle('daily');
@@ -407,7 +433,8 @@ export function createTrain(x) {
     catch (err) { toast('Could not read that: ' + err.message, 'warn'); }
   }
 
-  TUT = TU.createTutorial({ T, show, esc, icon, toast, later, plain, sideName, focus, legalTo, kingOf, tapMove, schedule: scheduleTut });
+  TUT = TU.createTutorial({ T, show, esc, icon, toast, later, plain, sideName, focus, legalTo, kingOf, tapMove, schedule: scheduleTut, extras: (name) => TRP.forCourse(name), addToBook, playFrom });
+  TRP = TR.createTraps({ T, show, esc, icon, toast, later, sideName, focus, legalTo, kingOf, tapMove, engine, openTutorial: (n) => TUT.open(n) });
   return {
     draw: () => show(),
     tap(s) {
@@ -416,6 +443,7 @@ export function createTrain(x) {
       else if (M.type === 'line' && !M.done && M.g.turn() === M.me) tapMove(M.g.fen(), s, lineMove);
       else if (M.type === 'mistake' && !M.done) tapMove(M.d.fen, s, mistakeMove);
       else if (M.type === 'tut') TUT.tap(s);
+      else if (M.type === 'trap' || M.type === 'club') TRP.tap(s);
     },
     badge: () => { ensureSets().then(badge); },
     open(tab) { T.tab = tab; T.mode = null; T.pick = null; T.sets = null; show(); },

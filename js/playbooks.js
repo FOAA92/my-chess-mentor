@@ -108,3 +108,32 @@ export function checkGames(lines, color, recs) {
   return out;
 }
 export const rootOf = (lines) => checkGames(lines, 'w', [])?.root || [];
+
+// ----- holes: opponent replies that masters often play and the chapter has no answer to -----
+// masters(fen): js/openings.js masters(). Walks every position of the chapter where the opponent moves, most likely first.
+export async function findHoles(lines, color, masters, { minShare = 8, minGames = 25, maxPos = 40, onStep } = {}) {
+  const L = lines.filter((m) => m.length), root = rootOf(L).length; if (!L.length) return null;
+  const nodes = new Map();   // position (as moves) -> your book's next moves
+  L.forEach((m) => { for (let i = root; i < m.length; i++) if ((i % 2 === 0) !== (color === 'w')) { const k = m.slice(0, i).join(' '); (nodes.get(k) || nodes.set(k, new Set()).get(k)).add(m[i]); } });
+  const reach = new Map(), out = []; let looked = 0, offline = false;
+  const queue = [...nodes.keys()].sort((a, b) => a.split(' ').length - b.split(' ').length);
+  const plain = (s) => s.replace(/[+#!?]/g, '');
+  for (const k of queue) {
+    if (looked >= maxPos) break;
+    const mv = k ? k.split(' ') : [], c = new Chess(); mv.forEach((m) => c.move(m, { sloppy: true }));
+    let p = 100; for (const [pre, r] of reach) if ((k + ' ').startsWith(pre + ' ')) p = Math.min(p, r);   // how often a game gets here
+    if (p < 2) continue;
+    const d = await masters(c.fen()); if (!d) { offline = true; break; } looked++; if (onStep) onStep(looked, Math.min(queue.length, maxPos));
+    if (d.total < minGames) continue; const book = new Set([...nodes.get(k)].map(plain));
+    d.moves.forEach((x) => { const at = [...mv, x.san].join(' '); if (book.has(plain(x.san))) reach.set(at, p * x.share / 100); else if (x.share >= minShare) out.push({ before: mv, san: x.san, share: x.share, games: x.games, often: p * x.share / 100 }); });
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  out.sort((a, b) => b.often - a.often); return { holes: out, looked, total: queue.length, offline, root: L[0].slice(0, root) };
+}
+// A line that answers a hole: your side and his follow the masters' most played moves, and it ends on your move.
+export async function fillHole(h, color, masters, plies = 7) {
+  const c = new Chess(), moves = []; [...h.before, h.san].forEach((m) => { moves.push(c.move(m, { sloppy: true }).san); });
+  for (let i = 0; i < plies; i++) { const d = await masters(c.fen()); if (!d || !d.moves.length || d.total < 5) break; moves.push(c.move(d.moves[0].san, { sloppy: true }).san); }
+  while (moves.length > h.before.length + 1 && (moves.length % 2 === 1) !== (color === 'w')) moves.pop();
+  return moves.length > h.before.length + 1 ? moves : null;
+}

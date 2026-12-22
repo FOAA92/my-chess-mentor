@@ -21,3 +21,13 @@ Scripts used to build the files in assets/. They run on a developer machine, not
 - test_battle.mjs: node test for Battle mode rules, plus the attacker win rate table for every piece pairing.
 
 - test_party.mjs: party minigame checks (no errors, sane scores, skill matters, even matches close). Run: node tools/test_party.mjs
+
+- explorer.py: Lichess masters explorer with a disk cache, used by the opening builders (one request at a time).
+- build_tutorials.py, build_opening_sets.py: tutorials and starter sets from the masters explorer (see the notes at the top of each).
+- build_traps.py: opening traps, each move order and every "mistake" checked with the engine in vendor/stockfish.
+- build_club_mistakes.mjs: mistakes club players make in each tutorial's lines (Maia-3 for how people play, Stockfish for what loses). Run after build_tutorials.py.
+- academy_more.py: lessons added on 2026-12-22; run through build_academy.py. Run after build_club_mistakes.mjs, because three lessons use its data.
+- build_glossary.py: the glossary. Run after build_academy.py (it checks the lesson links).
+- maia_node.mjs: runs the app's human-like model in node.
+- test_content.mjs: checks all teaching data offline: node tools/test_content.mjs
+- test_coach_50.mjs now uses the engine that ships with the app. Result on 2026-12-22: 0 false alarms, 50 of 50 wrong moves flagged, 0 claim failures.

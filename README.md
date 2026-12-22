@@ -36,15 +36,20 @@ Operations/Live/Claude/My-Chess-Mentor.
   - Today: what is due (mistakes, opening lines, puzzles, puzzle of the day).
   - Puzzles: 9,177 Lichess puzzles (CC0) built in and offline, your own puzzle rating, 24 themes, Rush (3 or 5
     minutes), and the Lichess puzzle of the day. Missed puzzles go to Mistakes.
-  - Openings: Learn (follow the arrows, read the note) and Drill (the app plays the other side; spaced repetition
-    1, 3, 7, 14, 30, 60 days; mastered after two clean runs in a row), with masters' move stats. Six starter sets
-    from master games; Import your own PGN or Chess-Trainer.html (stays on your device).
+  - Openings: 92 step-by-step tutorials (every move explained, several chapters each), 29 opening traps to set and to
+    avoid, club mistakes (the moves a model of 1200-rated players, Maia-3, expects to go wrong in an
+    opening, checked with the engine, and how to punish them), 31 starter
+    sets from master games with spaced repetition, your imports, and a library of all 3,865 named lines.
   - Mistakes: key positions from your reviews come back at growing gaps.
-- **Academy:** 29 short lessons in 7 units, endgame first: the basic mates, king and pawn, tactics, mate patterns,
-  rook endings (Lucena, Philidor), defence (the blunder check) and the Ponziani. Each lesson ends with tasks on the
-  board: play an ending against perfect play (Lichess tablebase; a move that throws the result away is caught and
-  can be taken back), puzzles from the built-in set, quick questions and opening lines. Finished lessons come back
-  for review at 1, 3, 7, 14, 30 and 60 days; Train Today shows what is due.
+- **Academy:** 119 short lessons in 18 units, in a deliberate order: the pieces, opening principles, endgames, tactics and
+  mates, calculation, strategy, pawn structures, attack, defence, the mind, classic games, and your openings. Each lesson
+  ends with tasks on the board: teaching pages, tap the squares, find the move (checked with the engine), endings
+  against perfect play (Lichess tablebase; a move that throws the result away is caught and can be taken back), puzzles
+  and opening lines. Finished lessons come back at 1, 3, 7, 14, 30 and 60 days. Search, test out of a unit you already
+  know, and a glossary of 104 chess words (30 with a board).
+- **Playbooks:** your own opening books, as many as you like, each with chapters, plans and traps. Start from a template,
+  record lines on the board, or import a PGN. Drill them, practise against the computer, check where your real games left
+  the book, and find the holes: common master replies your lines do not answer yet, with one tap to add an answer.
 - **My patterns:** downloads all your public chess.com games once (one month at a time) and keeps them in this
   browser. One filter bar drives every panel: last 100 or 500 games, date presets or custom dates, compare with the
   period before, time control, rated, colour, opponent strength. Panels: score cards (with the 95% likely range and
@@ -62,7 +67,8 @@ language model writes the explanations, so nothing is invented. A live talking c
 ## Privacy
 
 No accounts, no tracking. Games and reviews are stored only in the browser of the device you use
-(localStorage). The only outside call is to chess.com's public games API when you press "Load my latest games".
+(localStorage). Outside calls go only to chess.com and Lichess: public games when you ask for
+them, and Lichess for master statistics, cloud evaluations, endgame tables and the puzzle of the day.
 
 ## How the labels work
 

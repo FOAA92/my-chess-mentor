@@ -10,8 +10,14 @@
 import * as OX from './opening_explain.js';
 
 let DATA = null;
+// The file keeps steps short: [move, games, [[move, share, w, d, b]...]], and a sideline only from its branch on.
+function unpack(c) {
+  const full = (st) => ({ san: st[0], total: st[1], alt: st[2].map(([san, share, w, d, b]) => ({ san, share, w, d, b })) });
+  c.chapters.forEach((ch) => { ch.steps = ch.steps.map(full); if (ch.from) ch.steps = c.chapters[0].steps.slice(0, ch.from).concat(ch.steps); });
+  return c;
+}
 export async function courses() {
-  if (!DATA) DATA = await fetch('data/opening_tutorials.json').then((r) => r.json()).then((d) => d.courses).catch(() => []);
+  if (!DATA) DATA = await fetch('data/opening_tutorials.json').then((r) => r.json()).then((d) => d.courses.map(unpack)).catch(() => []);
   return DATA;
 }
 export const coursesSync = () => DATA || [];
@@ -19,10 +25,12 @@ export const courseFor = (name) => (DATA || []).find((c) => c.name === name) || 
 
 const KEY = 'mcm.tutorials.v1';
 export function progress() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }
+// Progress of one chapter. When a course gets a new main line ("rev" in the data), progress on the old line is not shown.
+const chProg = (P, c, i) => { const p = P[c.name] && P[c.name][i]; return p && (p.rev || 1) === (c.rev || 1) ? p : null; };
 function saveProgress(p) { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* storage full */ } }
 export function courseStats(c) {
-  const p = progress()[c.name] || {}, done = c.chapters.filter((_, i) => p[i] && p[i].done).length;
-  return { done, total: c.chapters.length, recalled: c.chapters.filter((_, i) => p[i] && p[i].recall).length };
+  const P = progress(), L = c.chapters.map((_, i) => chProg(P, c, i) || {});
+  return { done: L.filter((p) => p.done).length, total: L.length, recalled: L.filter((p) => p.recall).length };
 }
 
 export function createTutorial(x) {
@@ -47,7 +55,7 @@ export function createTutorial(x) {
   function step(silent) {
     const M = T.mode, before = M.g.fen(), mv = M.g.move(M.C.moves[M.i], { sloppy: true }); if (!mv) return;
     if (moverOf(M.i) !== M.me) M.msg = ''; M.hist.push({ fen: before, san: mv.san, i: M.i }); M.last = mv.from + mv.to; M.i++; M.shown = !silent; M.wrong = null; M.hint = false; M.miss = 0;
-    if (!silent && M.i >= M.C.moves.length) later(silent ? 0 : 1200, endChapter);
+    if (!silent && M.recall && M.i >= M.C.moves.length) later(700, endChapter);   // in the lesson you read the last note first, then press Finish
   }
   const yourTurn = (M) => M.stage === 'play' && M.i < M.C.moves.length && moverOf(M.i) === M.me;
   // in a recall run the other side moves by itself; in the lesson you press Next to see each of his moves
@@ -72,7 +80,8 @@ export function createTutorial(x) {
   function endChapter() {
     const M = T.mode; if (!M || M.type !== 'tut' || M.stage !== 'play') return;
     M.stage = 'end';
-    const P = progress(), p = (P[M.c.name] ||= {}), cur = (p[M.ch] ||= {});
+    const P = progress(), p = (P[M.c.name] ||= {}); if (!chProg(P, M.c, M.ch)) p[M.ch] = {};
+    const cur = p[M.ch]; if (M.c.rev) cur.rev = M.c.rev;
     if (M.recall) { cur.recall = M.first === M.asked; cur.recallScore = [M.first, M.asked]; }
     else { cur.done = true; cur.first = M.first; cur.total = M.asked; }
     saveProgress(P);
@@ -115,7 +124,7 @@ export function createTutorial(x) {
 
   // ---------- views ----------
   function overview(M) {
-    const c = M.c, n = OX.noteFor(c.name) || {}, P = progress()[c.name] || {};
+    const c = M.c, n = OX.noteFor(c.name) || {}, P = progress();
     return `<div class="card"><span class="p-micro">Tutorial · you play ${sideName(c.side)}</span><h2>${esc(c.name)}</h2>
       <p class="lead">${esc(n.idea || '')}</p>
       <span class="p-micro">Plans for White</span><p class="small">${esc(n.white || '')}</p>
@@ -123,18 +132,18 @@ export function createTutorial(x) {
       <span class="p-micro" style="color:var(--ui-ok)">Strengths</span>${li(n.pros || [])}
       <span class="p-micro" style="color:var(--ui-warn)">Weaknesses</span>${li(n.cons || [])}
       <p class="small">How it works: you find every ${sideName(c.side)} move yourself (Hint gives a clue, the arrow comes after two misses). For each ${c.side === 'w' ? 'Black' : 'White'} move you see it coming, then press Next. Every move is explained: the idea, what it does, what it costs, what masters play there and how it scores.</p></div>
-      <div class="card"><span class="p-micro">Chapters</span><div class="glist" style="margin-top:8px">${c.chapters.map((ch, i) => { const p = P[i] || {};
+      <div class="card"><span class="p-micro">Chapters</span><div class="glist" style="margin-top:8px">${c.chapters.map((ch, i) => { const p = chProg(P, c, i) || {};
         return `<div class="grow" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:180px"><b>${i + 1}. ${esc(ch.name)}</b><br><span class="s mono">${esc(ch.moves.slice(ch.from, ch.from + 10).join(' '))}${ch.moves.length > ch.from + 10 ? ' ...' : ''}</span></span>
-          <span class="small" style="color:${p.recall ? 'var(--ui-ok)' : p.done ? 'var(--ui-t2)' : 'var(--ui-t3)'}">${p.recall ? 'recalled clean' : p.done ? `done · ${p.first} of ${p.total} first try` : 'new'}</span>
+          <span class="small" style="color:${p.recall ? 'var(--ui-ok)' : p.done ? 'var(--ui-t2)' : 'var(--ui-t3)'}">${i && ch.p ? `<span title="How often the main line reaches this reply in master games">${pct(ch.p)} of games · </span>` : ''}${p.recall ? 'recalled clean' : p.done ? `done · ${p.first} of ${p.total} first try` : 'new'}</span>
           <button class="p-btn ${p.done ? 'ghost' : 'primary'}" data-a="tut-ch" data-v="${i}">${p.done ? 'Again' : 'Start'}</button>${p.done ? `<button class="p-btn accent-outline" data-a="tut-recall" data-v="${i}">Recall run</button>` : ''}</div>`; }).join('')}</div>
-      ${n.traps && n.traps.length ? `<span class="p-micro" style="display:block;margin-top:10px">Traps to know</span>${li(n.traps)}` : ''}
-      <div class="acts"><button class="p-btn ghost" data-a="tut-lib">All library lines of this opening</button><button class="p-btn ghost" data-a="tut-quit">Back</button></div></div>`;
+      ${n.traps && n.traps.length ? `<span class="p-micro" style="display:block;margin-top:10px">Know this</span>${li(n.traps)}` : ''}
+      <div class="acts"><button class="p-btn ghost" data-a="tut-lib">All library lines of this opening</button><button class="p-btn ghost" data-a="tut-quit">Back</button></div></div>${x.extras(c.name)}`;
   }
   function playView(M) {
     const total = M.C.moves.length, mine = yourTurn(M), last = M.hist[M.hist.length - 1];
     const list = M.C.moves.slice(0, M.i).map((m, k) => (k % 2 === 0 ? `<span class="n">${k / 2 + 1}.</span>` : '') + `<span>${esc(m)}</span>`).join(' ');
     let prompt;
-    if (M.i >= total) prompt = 'End of the chapter.';
+    if (M.i >= total) prompt = 'Last move of the chapter. Read why, then finish.';
     else if (mine) prompt = `Your move as ${sideName(M.me)}. ${M.recall ? 'Recall run: no arrows, no notes.' : 'What would you play?'}`;
     else prompt = `${sideName(moverOf(M.i))} plays ${M.C.moves[M.i]} (the arrow). Press Next to see it played.`;
     return `<div class="card"><span class="p-micro">${esc(M.c.name)} · chapter ${M.ch + 1}: ${esc(M.C.name)}${M.recall ? ' · recall run' : ''} · move ${Math.min(Math.floor(M.i / 2) + 1, Math.ceil(total / 2))} of ${Math.ceil(total / 2)}</span>
@@ -142,7 +151,7 @@ export function createTutorial(x) {
       <div class="oline">${list || '<span class="small">Start position</span>'}</div>
       ${M.msg ? `<div class="fb ${M.wrong ? 'warn' : ''}">${esc(M.msg)}</div>` : ''}
       ${mine && M.hint && !M.recall ? `<div class="hintbox"><span class="p-micro">${icon('bulb')} Hint</span><div style="margin-top:4px">${esc(hintText(M))}</div></div>` : ''}
-      <div class="acts">${!mine && M.i < total && !M.recall ? `<button class="p-btn primary" data-a="tut-next">Next ${icon('chev')}</button>` : ''}${mine && !M.recall ? `<button class="p-btn accent-outline" data-a="tut-hint">${icon('bulb')}Hint</button><button class="p-btn ghost" data-a="tut-show">Show the move</button>` : ''}${M.hist.length && !M.recall ? '<button class="p-btn ghost" data-a="tut-back">Back one move</button>' : ''}<button class="p-btn ghost" data-a="tut-over">Chapters</button></div></div>
+      <div class="acts">${M.i >= total && !M.recall ? `<button class="p-btn primary" data-a="tut-end">Finish the chapter ${icon('chev')}</button>` : ''}${!mine && M.i < total && !M.recall ? `<button class="p-btn primary" data-a="tut-next">Next ${icon('chev')}</button>` : ''}${mine && !M.recall ? `<button class="p-btn accent-outline" data-a="tut-hint">${icon('bulb')}Hint</button><button class="p-btn ghost" data-a="tut-show">Show the move</button>` : ''}${M.hist.length && !M.recall ? '<button class="p-btn ghost" data-a="tut-back">Back one move</button>' : ''}<button class="p-btn ghost" data-a="tut-over">Chapters</button></div></div>
       ${M.recall ? '' : wrongCard(M)}${!M.recall && last && M.shown ? whyCard(last, M) : ''}`;
   }
   function endView(M) {
@@ -153,7 +162,7 @@ export function createTutorial(x) {
       <p class="lead">You found ${M.first} of ${M.asked} of your moves on the first try${M.asked ? ` (${(M.first / M.asked * 100).toFixed(2)}%)` : ''}.</p>
       <p class="small">${M.recall ? (clean ? 'The line is in your head. Put it in your schedule so it comes back at growing gaps.' : 'Do the chapter again or another recall run; a clean recall shows it stuck.') : 'Next: a recall run, the same line without arrows or notes.'}</p>
       <div class="acts">${M.recall ? '' : `<button class="p-btn primary" data-a="tut-recall" data-v="${M.ch}">Recall run</button>`}${M.recall && !clean ? `<button class="p-btn primary" data-a="tut-recall" data-v="${M.ch}">Try the recall again</button>` : ''}
-        <button class="p-btn accent-outline" data-a="tut-sched">Add this line to my schedule</button>
+        <button class="p-btn accent-outline" data-a="tut-sched">Add this line to my schedule</button><button class="p-btn accent-outline" data-a="tut-book">Add to a playbook</button><button class="p-btn accent-outline" data-a="tut-play">${icon('play')}Play on from here</button>
         ${next ? `<button class="p-btn ${M.recall && clean ? 'primary' : 'ghost'}" data-a="tut-ch" data-v="${M.ch + 1}">Next chapter: ${esc(M.c.chapters[M.ch + 1].name)} ${icon('chev')}</button>` : ''}
         <button class="p-btn ghost" data-a="tut-over">Chapters</button></div></div>`;
   }
@@ -173,7 +182,10 @@ export function createTutorial(x) {
     if (a === 'tut-ch') { startChapter(+v, false); return true; }
     if (a === 'tut-recall') { startChapter(+v, true); return true; }
     if (a === 'tut-next') { step(); show(); return true; }
+    if (a === 'tut-end') { endChapter(); return true; }
     if (a === 'tut-back') { back(); return true; }
+    if (a === 'tut-book') { x.addToBook({ name: `${M.c.name}: ${M.C.name}`, moves: M.C.moves, color: M.c.side }); return true; }
+    if (a === 'tut-play') { x.playFrom(M.g.fen(), M.me, `${M.c.name}: ${M.C.name}`); return true; }
     if (a === 'tut-hint') { M.hint = true; show(); return true; }
     if (a === 'tut-show') { M.miss = 2; M.hint = true; M.msg = `The book move is ${M.C.moves[M.i]}: follow the arrow.`; show(); return true; }
     if (a === 'tut-over') { M.stage = 'overview'; show(); return true; }

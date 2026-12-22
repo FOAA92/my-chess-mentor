@@ -1,3 +1,9 @@
 assets/party/props_raw.glb
 assets/battle/kit_raw.glb
 tools/.tutorial_cache.json
+tools/.explorer_cache.json
+tools/.trap_evals.json
+tools/.academy_evals.json
+tools/.academy_tb.json
+tools/.mistake_evals.json
+__pycache__/

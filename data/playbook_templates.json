@@ -1,24 +1,282 @@
 [
- {"id": "ponziani-caro", "name": "Ponziani and the Caro-Kann (White)", "note": "White with 1.e4: the Ponziani against 1...e5 and two tries against the Caro-Kann. Lines are the masters' most played moves.",
+ {
+  "id": "ponziani-caro",
+  "name": "Ponziani and the Caro-Kann (White)",
+  "note": "White with 1.e4: the Ponziani against 1...e5 and two tries against the Caro-Kann. Lines are the masters' most played moves.",
   "chapters": [
-   {"name": "Ponziani", "color": "w", "set": "ponziani",
+   {
+    "name": "Ponziani",
+    "color": "w",
+    "set": "ponziani",
     "plan": "3.c3 prepares d4 for a two-pawn centre (e4 and d4) and frees a4 for the queen. Against 3...Nf6 play 4.d4, and after 4...exd4 push 5.e5 rather than taking back. Against 3...d5 play 4.Qa4, pinning the c6 knight. Against slow replies (3...Bc5, 3...d6, 3...Be7) take the full centre with d4. Castle short and use the space.",
-    "traps": "After 3...Nf6 4.d4 exd4, 5.cxd4 lets Black take e4 for free: play 5.e5. Watch the Fraser Defence after 4...Nxe4 5.d5 Bc5: Black sacrifices on f2. Qa4 and Qb3 are the signature queen moves: they pin c6 or hit b7."},
-   {"name": "Caro-Kann: Advance", "color": "w", "set": "caro-adv",
+    "traps": "After 3...Nf6 4.d4 exd4, 5.cxd4 lets Black take e4 for free: play 5.e5. Watch the Fraser Defence after 4...Nxe4 5.d5 Bc5: Black sacrifices on f2. Qa4 and Qb3 are the signature queen moves: they pin c6 or hit b7."
+   },
+   {
+    "name": "Caro-Kann: Advance",
+    "color": "w",
+    "set": "caro-adv",
     "plan": "1.e4 c6 2.d4 d5 3.e5: take space at once. The calm set-up (Nf3, Be2, O-O, c3) keeps the centre and develops before any attack. Black's light bishop usually comes to f5 or g4; later c4 or a kingside space gain are the main ideas.",
-    "traps": "Do not overextend: if the e5 pawn becomes weak, Black's c5 and Nc6 hit d4. Keep d4 protected."},
-   {"name": "Caro-Kann: Two Knights", "color": "w", "set": "caro-2n",
+    "traps": "Do not overextend: if the e5 pawn becomes weak, Black's c5 and Nc6 hit d4. Keep d4 protected."
+   },
+   {
+    "name": "Caro-Kann: Two Knights",
+    "color": "w",
+    "set": "caro-2n",
     "plan": "1.e4 c6 2.Nc3 d5 3.Nf3: fast development and no early commitments. After 3...Bg4, h3 asks the bishop: Bxf3 Qxf3 gives you the bishop pair. After 3...dxe4 4.Nxe4 develop normally and castle.",
-    "traps": "Black often wants ...e5 or ...Nf6 with an easy game: keep pieces active and the centre open."}
-  ]},
- {"id": "white-e4", "name": "White with 1.e4: one c3 plan", "note": "The same c3 and d4 idea in three openings, plus the Scandinavian.",
+    "traps": "Black often wants ...e5 or ...Nf6 with an easy game: keep pieces active and the centre open."
+   }
+  ]
+ },
+ {
+  "id": "white-e4",
+  "name": "White with 1.e4: one c3 plan",
+  "note": "The same c3 and d4 idea in three openings, plus the Scandinavian.",
   "chapters": [
-   {"name": "Ponziani", "color": "w", "set": "ponziani", "plan": "c3 prepares d4 for a two-pawn centre and frees a4 for the queen.", "traps": ""},
-   {"name": "Sicilian: Alapin", "color": "w", "set": "alapin", "plan": "1.e4 c5 2.c3 prepares d4, the same c3 idea as the Ponziani, with little theory.", "traps": ""},
-   {"name": "Scandinavian: 3.Nc3", "color": "w", "set": "scandi", "plan": "1.e4 d5 2.exd5 Qxd5 3.Nc3 gains time on the queen. Develop and castle.", "traps": ""}
-  ]},
- {"id": "black-slav", "name": "Solid Black: 1.d4 d5 Slav", "note": "A calm answer to 1.d4.",
+   {
+    "name": "Ponziani",
+    "color": "w",
+    "set": "ponziani",
+    "plan": "c3 prepares d4 for a two-pawn centre and frees a4 for the queen.",
+    "traps": ""
+   },
+   {
+    "name": "Sicilian: Alapin",
+    "color": "w",
+    "set": "alapin",
+    "plan": "1.e4 c5 2.c3 prepares d4, the same c3 idea as the Ponziani, with little theory.",
+    "traps": ""
+   },
+   {
+    "name": "Scandinavian: 3.Nc3",
+    "color": "w",
+    "set": "scandi",
+    "plan": "1.e4 d5 2.exd5 Qxd5 3.Nc3 gains time on the queen. Develop and castle.",
+    "traps": ""
+   }
+  ]
+ },
+ {
+  "id": "black-slav",
+  "name": "Solid Black: 1.d4 d5 Slav",
+  "note": "A calm answer to 1.d4.",
   "chapters": [
-   {"name": "1.d4 d5: Slav", "color": "b", "set": "qgd", "plan": "1.d4 d5 and ...c6 keeps the centre firm and the light bishop free to come out to f5 or g4 before ...e6.", "traps": ""}
-  ]}
+   {
+    "name": "1.d4 d5: Slav",
+    "color": "b",
+    "set": "qgd",
+    "plan": "1.d4 d5 and ...c6 keeps the centre firm and the light bishop free to come out to f5 or g4 before ...e6.",
+    "traps": ""
+   }
+  ]
+ },
+ {
+  "id": "white-e4-full",
+  "name": "White: a full 1.e4 repertoire",
+  "note": "An answer to everything Black plays against 1.e4, with the Ponziani as the main weapon.",
+  "chapters": [
+   {
+    "name": "Ponziani",
+    "color": "w",
+    "set": "ponziani",
+    "plan": "White plays 3.c3 to follow with d4 and build two centre pawns (e4 and d4). It is one of the oldest openings and still rare at club level, so opponents often know little about it. Play d4 next. If Black lets you keep pawns on e4 and d4, you have the ideal centre. Qa4 pins or attacks the c6 knight in many lines, and d5 kicks the knight away.",
+    "traps": "The two lessons on club mistakes in the Academy show what you will really meet. Watch out: 3.c3 does not develop a piece and takes c3 from the b1 knight. If Black counters fast (3...Nf6 or 3...d5), White must know the lines or e4 falls."
+   },
+   {
+    "name": "Sicilian: Alapin",
+    "color": "w",
+    "set": "alapin",
+    "plan": "2.c3 prepares d4 so that cxd4 can be met by cxd4, keeping a full pawn centre. It avoids the big Open Sicilian theory. Build d4, develop simply; isolated queen pawn positions are common.",
+    "traps": "Watch out: Black equalises with accurate play."
+   },
+   {
+    "name": "Caro-Kann: Advance",
+    "color": "w",
+    "set": "caro-adv",
+    "plan": "3.e5 gains space. Black's bishop comes to f5 first, then ...e6 and ...c5 hit d4. Short system: Nf3, Be2, O-O, c3 (calm and solid), or sharp lines with Nc3, g4 and h4 to chase the f5 bishop.",
+    "traps": "Watch out: Black's position is very solid; d4 needs care."
+   },
+   {
+    "name": "French: Advance",
+    "color": "w",
+    "set": "french-w",
+    "plan": "3.e5 locks the centre and gains space. The battle is about d4, the base of White's chain. c3, Nf3 to hold d4; then space on the kingside.",
+    "traps": "Do not lose d4: count its attackers after every move. Watch out: d4 needs constant protection."
+   },
+   {
+    "name": "Scandinavian",
+    "color": "w",
+    "set": "scandi",
+    "plan": "1...d5 opens the centre at once. After 2.exd5 Qxd5 3.Nc3, the queen moves again (to a5, d6 or d8). Gain time on the queen, develop, take space.",
+    "traps": "Watch out: Black's queen gets chased."
+   },
+   {
+    "name": "Petrov",
+    "color": "w",
+    "set": "petrov-w",
+    "plan": "2...Nf6 answers the attack on e5 with an attack on e4. Very solid; the symmetrical pawn structure gives few weaknesses. 3.Nxe5 d6 4.Nf3 Nxe4 5.d4 with a small space edge, or 3.d4 for open play.",
+    "traps": "After 3.Nxe5 Nxe4 play 4.Qe2: the copycat trap. Watch out: Hard to win with Black against an equally strong player."
+   },
+   {
+    "name": "Philidor",
+    "color": "w",
+    "set": "philidor-w",
+    "plan": "2...d6 defends e5 with a pawn. Solid but cramped: the f8 bishop is shut in behind d6. d4 at once, quick development and the space edge.",
+    "traps": "Watch out: Passive: Black has less space. The c8 and f8 bishops have little room."
+   },
+   {
+    "name": "Pirc and Modern",
+    "color": "w",
+    "set": "pirc-w",
+    "plan": "1...d6, 2...Nf6, 3...g6: Black lets White build a big centre, then attacks it from the sides. The Austrian Attack (f4) or the 150 Attack (Be3, Qd2, Bh6).",
+    "traps": "Watch out: White gets space for free."
+   },
+   {
+    "name": "Alekhine",
+    "color": "w",
+    "set": "alekhine-w",
+    "plan": "1...Nf6 provokes White's pawns forward (e5, c4, d4, f4) to attack them later. Take space but keep the pawns protected (the Modern line 4.Nf3 is calm).",
+    "traps": "Watch out: Black's knight gets kicked around."
+   }
+  ]
+ },
+ {
+  "id": "white-london",
+  "name": "White: the London and the Queen's Gambit",
+  "note": "A quiet system and a classical weapon after 1.d4.",
+  "chapters": [
+   {
+    "name": "London System",
+    "color": "w",
+    "set": "london-w",
+    "plan": "Bf4 early, then e3, Nf3, c3, Bd3, Nbd2: the same set-up against almost anything. A solid pyramid, then Ne5 and a kingside attack, or e4 when ready.",
+    "traps": "Keep the bishop: h3 gives it a square against ...Nh5. Watch out: Black can equalise easily."
+   },
+   {
+    "name": "Queen's Gambit",
+    "color": "w",
+    "set": "qg-w",
+    "plan": "2.c4 offers the c-pawn to pull Black's d-pawn away from the centre. It is not a real gambit: White can usually win the pawn back. Nc3, Nf3, Bg5, e3: pressure on d5, then the minority attack (b4-b5) in many lines.",
+    "traps": "Watch out: Solid defences are hard to break."
+   }
+  ]
+ },
+ {
+  "id": "black-e5",
+  "name": "Black: 1...e5 and an answer to the rest",
+  "note": "Classical answers: 1...e5 against 1.e4, the Slav against 1.d4, 1...e5 against the English.",
+  "chapters": [
+   {
+    "name": "Ruy Lopez",
+    "color": "b",
+    "set": "spanish-b",
+    "plan": "3.Bb5 attacks the knight that defends e5. It is not a real threat yet (Bxc6 and Nxe5 can be met by Qd4), but it builds long-lasting pressure. 3...a6 asks the bishop at once; then Nf6, Be7, b5 and d6 make a solid camp. 3...Nf6 is the Berlin.",
+    "traps": "Noah's Ark: ...c5 and ...c4 can trap the b3 bishop. Watch out: Huge theory. Black has several solid set-ups (Berlin, Marshall)."
+   },
+   {
+    "name": "Italian Game",
+    "color": "b",
+    "set": "italian-b",
+    "plan": "White puts the bishop on c4, aimed at f7 (the weakest square near Black's king, defended only by the king), and builds slowly with c3 and d3 or d4. Develop the same way (Bc5 or Nf6), castle, and watch f7.",
+    "traps": "After 4.Ng5 d5 5.exd5 play 5...Na5, not 5...Nxd5. Watch out: Black can copy the set-up and reach equality. Bc4 can be hit by d5 or Na5 ideas."
+   },
+   {
+    "name": "Scotch Game",
+    "color": "b",
+    "set": "scotch-b",
+    "plan": "3.d4 opens the centre straight away. After 3...exd4 4.Nxd4, White has a free game and a knight in the centre. Hit the d4 knight (Bc5 or Nf6), develop fast, break with d5.",
+    "traps": "Watch out: Opening the centre early also frees Black's pieces."
+   },
+   {
+    "name": "King's Gambit",
+    "color": "b",
+    "set": "gambits-b",
+    "plan": "2.f4 offers a pawn to pull Black's e-pawn away from the centre, open the f-file and play d4. Take and keep the pawn with ...g5, or give it back with ...d5 for free development.",
+    "traps": "Watch out: 2.f4 weakens White's own king (the e1-h4 diagonal opens: Qh4+ ideas). Engines rate it as risky."
+   },
+   {
+    "name": "Vienna Game",
+    "color": "b",
+    "set": "vienna-b",
+    "plan": "2.Nc3 develops and controls d5, keeping f4 in reserve (the Vienna Gambit). 2...Nf6 and ...d5 at the right moment; 2...Nc6 is solid too.",
+    "traps": "Against 3.f4 play 3...d5. Watch out: Black's ...d5 break comes quickly if White is slow."
+   },
+   {
+    "name": "Ponziani",
+    "color": "b",
+    "set": "ponziani-b",
+    "plan": "White plays 3.c3 to follow with d4 and build two centre pawns (e4 and d4). It is one of the oldest openings and still rare at club level, so opponents often know little about it. Hit back in the centre at once: 3...Nf6 (the Jaenisch Counterattack, attacking e4) or 3...d5. Both use the fact that White's knight cannot go to c3 any more.",
+    "traps": "Watch out: 3.c3 does not develop a piece and takes c3 from the b1 knight. If Black counters fast (3...Nf6 or 3...d5), White must know the lines or e4 falls."
+   },
+   {
+    "name": "1.d4 d5: Slav",
+    "color": "b",
+    "set": "qgd",
+    "plan": "2...c6 defends d5 with a pawn but keeps the c8 bishop free (it goes to f5 or g4 before ...e6). ...dxc4 and ...Bf5, or ...a6 (the Chebanenko).",
+    "traps": "Watch out: The b8 knight loses c6."
+   },
+   {
+    "name": "London System",
+    "color": "b",
+    "set": "london-b",
+    "plan": "Bf4 early, then e3, Nf3, c3, Bd3, Nbd2: the same set-up against almost anything. ...c5 and ...Qb6 against b2, or ...Bd6 to trade the f4 bishop.",
+    "traps": "Watch out: Black can equalise easily."
+   },
+   {
+    "name": "English Opening",
+    "color": "b",
+    "set": "english-b",
+    "plan": "A Sicilian with colours reversed: Black takes the centre with ...e5 and White has a move more. Develop with ...Nf6 and ...Nc6, then choose ...d5 for an open game or ...Bb4 against the c3 knight.",
+    "traps": "Watch out: White is a tempo ahead of a normal Sicilian."
+   },
+   {
+    "name": "1.Nf3",
+    "color": "b",
+    "set": "reti-b",
+    "plan": "1.Nf3 and 2.c4: fight for the centre with pieces from a distance. Take the centre with pawns.",
+    "traps": "Watch out: Black gets the centre."
+   }
+  ]
+ },
+ {
+  "id": "black-caro",
+  "name": "Black: the solid pair, Caro-Kann and Slav",
+  "note": "The same ...c6 and ...d5 idea against both 1.e4 and 1.d4.",
+  "chapters": [
+   {
+    "name": "Caro-Kann",
+    "color": "b",
+    "set": "caro-b",
+    "plan": "1...c6 prepares ...d5 with a pawn behind it, like the French, but keeps the c8 bishop free to come out before ...e6. Get the c8 bishop out (to f5 or g4) before playing ...e6; then ...c5 or ...Nd7 and ...Ngf6.",
+    "traps": "Against 3.e5 Bf5 4.h4 play 4...h5, not 4...e6. Watch out: A bit passive. Black's development is slower in some lines."
+   },
+   {
+    "name": "1.d4 d5: Slav",
+    "color": "b",
+    "set": "qgd",
+    "plan": "2...c6 defends d5 with a pawn but keeps the c8 bishop free (it goes to f5 or g4 before ...e6). ...dxc4 and ...Bf5, or ...a6 (the Chebanenko).",
+    "traps": "Watch out: The b8 knight loses c6."
+   },
+   {
+    "name": "London System",
+    "color": "b",
+    "set": "london-b",
+    "plan": "Bf4 early, then e3, Nf3, c3, Bd3, Nbd2: the same set-up against almost anything. ...c5 and ...Qb6 against b2, or ...Bd6 to trade the f4 bishop.",
+    "traps": "Watch out: Black can equalise easily."
+   },
+   {
+    "name": "English Opening",
+    "color": "b",
+    "set": "english-b",
+    "plan": "A Sicilian with colours reversed: Black takes the centre with ...e5 and White has a move more. Develop with ...Nf6 and ...Nc6, then choose ...d5 for an open game or ...Bb4 against the c3 knight.",
+    "traps": "Watch out: White is a tempo ahead of a normal Sicilian."
+   },
+   {
+    "name": "1.Nf3",
+    "color": "b",
+    "set": "reti-b",
+    "plan": "1.Nf3 and 2.c4: fight for the centre with pieces from a distance. Take the centre with pawns.",
+    "traps": "Watch out: Black gets the centre."
+   }
+  ]
+ }
 ]

@@ -6,7 +6,7 @@ import * as O from './openings.js';
 
 export function createPlaybookUI(x) {
   const { board, $, esc, icon, toast, caption, legalTo, ownPiece, kingOf, openTrain, practice, getUser, loadRecs, boardIntoView } = x;
-  const S = { pb: null, ch: null, line: -1, step: 0, rec: null, pick: null, check: null, mst: null };
+  const S = { pb: null, ch: null, line: -1, step: 0, rec: null, pick: null, check: null, mst: null, holes: null };
   const el = () => $('#s-playbook');
   const side = (c) => (c === 'b' ? 'Black' : 'White');
   const mv = (moves, upto = moves.length) => moves.slice(0, upto).map((m, k) => (k % 2 === 0 ? `<span class="n">${k / 2 + 1}.</span>` : '') + `<span>${esc(m)}</span>`).join(' ');
@@ -59,8 +59,8 @@ export function createPlaybookUI(x) {
     const set = PB.setOf(c), lines = set ? set.lines : [], st = stats(set), R = S.check;
     el().innerHTML = `<div class="pbtop"><button class="p-btn ghost" data-a="back">${icon('chevron')}<span>${esc(p.name)}</span></button></div>
       <div class="card"><span class="p-micro">Chapter · ${side(c.color)} · ${st.total} lines · ${st.mastered} mastered · ${st.due} due</span><input class="inp h2inp" id="chTitle" value="${esc(c.name)}" maxlength="60" aria-label="Chapter name">
-        <div class="acts"><button class="p-btn primary" data-a="drill" data-v="${c.id}">${icon('target')}Drill in Train</button><button class="p-btn accent-outline" data-a="practice" data-v="${c.id}">${icon('play')}Practise against the computer</button><button class="p-btn ghost" data-a="check">${icon('search')}Check my games</button></div></div>
-      ${R ? checkHtml(R, c) : ''}
+        <div class="acts"><button class="p-btn primary" data-a="drill" data-v="${c.id}">${icon('target')}Drill in Train</button><button class="p-btn accent-outline" data-a="practice" data-v="${c.id}">${icon('play')}Practise against the computer</button><button class="p-btn ghost" data-a="check">${icon('search')}Check my games</button><button class="p-btn ghost" data-a="holes" ${st.total ? '' : 'disabled'}>${icon('target')}Find the holes</button></div></div>
+      ${S.holes && S.holes.ch === c.id ? holesHtml(S.holes) : ''}${R ? checkHtml(R, c) : ''}
       <div class="card"><span class="p-micro">The plan</span><textarea class="ta pbta" id="chPlan" placeholder="What you aim for: the pawn centre, where the pieces go, the typical plan">${esc(c.plan || '')}</textarea>
         <span class="p-micro">Traps and things to watch</span><textarea class="ta pbta" id="chTraps" placeholder="Traps you set, traps to avoid">${esc(c.traps || '')}</textarea>
         <div class="acts"><button class="p-btn ghost" data-a="savech">Save</button><button class="p-btn ghost" data-a="delch">${icon('trash')}Delete chapter</button></div></div>
@@ -73,6 +73,18 @@ export function createPlaybookUI(x) {
         <div class="acts"><button class="p-btn primary" data-a="recsave" ${S.rec.g.history().length ? '' : 'disabled'}>Save line</button><button class="p-btn ghost" data-a="recundo">Undo a move</button><button class="p-btn ghost" data-a="recstop">Cancel</button></div>`
         : `<div class="acts"><button class="p-btn primary" data-a="rec">${icon('edit')}Record a line on the board</button><button class="p-btn ghost" data-a="recfrom" ${S.line >= 0 ? '' : 'disabled'}>Start from the line shown</button></div><textarea class="ta" id="lnPaste" placeholder="Or paste moves or PGN, for example 1.e4 e5 2.Nf3 Nc6 3.c3"></textarea><div class="acts"><button class="p-btn ghost" data-a="paste">Add pasted moves</button></div>`}</div>`;
     drawBoard();
+  }
+  function holesHtml(H) {
+    if (H.msg) return `<div class="card"><span class="p-micro">Holes in this chapter</span><p class="small">${esc(H.msg)}</p></div>`;
+    const no = (h) => `${Math.floor(h.before.length / 2) + 1}${h.before.length % 2 ? '...' : '.'}${h.san}`;
+    return `<div class="card"><span class="p-micro">Holes in this chapter · ${H.looked} position${H.looked === 1 ? '' : 's'} checked</span>
+      <p class="small">${H.holes.length ? 'Replies that masters often play and your lines do not answer, most likely first. "Often" is how many of 100 games from the start of the chapter reach that move.' : 'No holes: every common master reply has an answer in this chapter.'}${H.offline ? ' The masters database stopped answering, so this list may be incomplete.' : ''}</p>
+      <div class="glist">${H.holes.slice(0, 10).map((h, i) => `<div class="grow" style="flex-wrap:wrap"><span style="flex:1;min-width:180px"><b>${esc(no(h))}</b> <span class="small">after</span> <span class="oline">${mv(h.before)}</span></span><span class="small">often ${h.often.toFixed(2)} · ${h.share.toFixed(2)}% here</span>${h.added ? '<span class="small" style="color:var(--ui-ok)">line added</span>' : `<button class="p-btn accent-outline" data-a="hole-see" data-v="${i}">Show</button><button class="p-btn primary" data-a="hole-add" data-v="${i}">Add an answer</button>`}</div>`).join('')}</div></div>`;
+  }
+  async function runHoles(c) {
+    const set = PB.setOf(c); S.holes = { ch: c.id, msg: 'Looking at the masters database...' }; await draw();
+    const r = await PB.findHoles(set.lines.map((l) => l.moves), c.color, O.masters, { onStep: (n, t) => { if (S.ch !== c.id || !S.holes || !S.holes.msg) return; S.holes.msg = `Checked ${n} of up to ${t} positions...`; const p = [...el().querySelectorAll('.card')].find((x) => /Holes in this chapter/.test(x.textContent)); if (p) p.querySelector('p').textContent = S.holes.msg; } });
+    if (S.ch !== c.id) return; S.holes = r && r.looked ? { ch: c.id, ...r } : { ch: c.id, msg: r && r.offline ? 'This needs the internet (Lichess masters database).' : 'Nothing to check in this chapter yet.' }; draw();
   }
   function checkHtml(R, c) {
     if (R.msg) return `<div class="card"><span class="p-micro">Your games</span><p class="small">${esc(R.msg)}</p></div>`;
@@ -110,6 +122,9 @@ export function createPlaybookUI(x) {
     if (a === 'drill') { const cc = p.chapters.find((z) => z.id === v); return openTrain(cc.setId); }
     if (a === 'practice') { const cc = p.chapters.find((z) => z.id === v), s = PB.setOf(cc); if (!s || !s.lines.length) return toast('Add some lines first.', 'warn'); return practice(s.lines.map((l) => l.moves), cc.color, cc.name); }
     if (a === 'check') { S.check = { msg: 'Checking your games...' }; draw(); return runCheck(c); }
+    if (a === 'holes') return runHoles(c);
+    if (a === 'hole-see') { const h = S.holes.holes[+v], g = fenAfter([...h.before, h.san]), z = g.history({ verbose: true }).pop(); board.set({ fen: g.fen(), last: z.from + z.to, flip: c.color === 'b' }); caption(`<span class="k">Hole</span>${esc(h.san)}: what is your answer?`); return boardIntoView(); }
+    if (a === 'hole-add') { const h = S.holes.holes[+v]; b.disabled = true; const m = await PB.fillHole(h, c.color, O.masters); if (!m) return toast('No master moves to build an answer from.', 'warn'); const n = h.before.length, nm = `${Math.floor(n / 2) + 1}${n % 2 ? '...' : '.'}${h.san} ${m.slice(n + 1, n + 4).join(' ')}`; PB.addLine(p.id, c.id, { name: nm, moves: m, note: `Answer to ${h.san}, from the most played master moves.` }); h.added = true; toast('Answer added to this chapter.', 'check'); return draw(); }
     if (a === 'savech') { PB.editChapter(p.id, c.id, { name: $('#chTitle').value.trim(), plan: $('#chPlan').value, traps: $('#chTraps').value }); toast('Saved.', 'check'); return draw(); }
     if (a === 'delch') { if (!confirmDel(b)) return; PB.removeChapter(p.id, c.id); S.ch = null; return draw(); }
     if (a === 'line') { S.line = +v; const s = PB.setOf(c); S.step = s.lines[S.line].moves.length; draw(); return boardIntoView(); }

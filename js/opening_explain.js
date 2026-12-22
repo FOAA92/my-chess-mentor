@@ -26,7 +26,7 @@ export function nameOf(moves) {
 // The written note for a name: the longest note key that the name starts with.
 export function noteFor(name) {
   if (!notes || !name) return null; let best = null;
-  for (const k of Object.keys(notes)) if ((name === k || name.startsWith(k + ':') || name.startsWith(k + ',') || name.startsWith(k + ' ')) && (!best || k.length > best.length)) best = k;
+  for (const k of Object.keys(notes)) if ((name === k || name.startsWith(k + ':') || name.startsWith(k + ',') || name.startsWith(k + ' ') || name.endsWith(': ' + k) || name.includes(': ' + k + ',')) && (!best || k.length > best.length)) best = k;
   return best ? { key: best, ...notes[best] } : null;
 }
 // A written note on this exact move, from any opening's key moves.

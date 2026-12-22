@@ -581,3 +581,11 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin: 0 2px; 
   .p-rail .p-rail-btn::after { content: attr(data-short); font: 500 10.5px/14px var(--ui-sans); letter-spacing: 0; white-space: nowrap; }
   .rail-badge { right: 8px; }
 }
+/* Academy: folding units and the glossary */
+.ac-uh > span:first-child { flex: 1; } .ac-uh .p-meter { display: block; margin-top: 6px; } .ac-uh.on { border-color: var(--ui-accent-line); }
+.ac-unit > .ac-uh + .ac-uh, .ac-ub + .ac-uh { margin-top: 6px; }
+.ac-ub { padding: 8px 0 10px; } .ac-ub .glist { margin-top: 8px; }
+.ac-st { text-align: right; line-height: 1.5; }
+.gl p { margin: 0 0 6px; padding: 0 4px; color: var(--ui-t2); }
+@media (max-width: 1279px) { .task-first .dock-l { order: 0; } }
+@media (max-width: 640px) { .p-toast { bottom: calc(78px + env(safe-area-inset-bottom)); } }

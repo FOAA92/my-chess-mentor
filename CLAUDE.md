@@ -156,7 +156,7 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Balanced, All right, All left, Board focus, Reset; saved per page in mcm.layout.v1). Cards with data-nowin stay plain; a card
   can name its window with data-win-title. Phones keep one column with the board first.
   Opening tutorials (js/opening_tutorial.js, data/opening_tutorials.json from tools/build_tutorials.py, masters explorer,
-  cached in tools/.tutorial_cache.json): one course per opening with notes; chapters = main line (most played master moves)
+  cached in tools/.explorer_cache.json): one course per opening with notes; chapters = main line (most played master moves)
   plus the opponent's main sideline; you find your own moves (hint, arrow after two misses), every move explained (note,
   what it does and costs, master share and score, the other master moves and why not the main alternative); recall run;
   "Add this line to my schedule" makes a My imports set. Progress in mcm.tutorials.v1. Train > Openings > Tutorials.
@@ -173,6 +173,26 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   FLOW My-Chess-Mentor/Fighters-Pilot). They use the KayKit clips through js/fighter_retarget.js (runtime retarget, done in the
   fighter's own frame). Minigames use them too (party3d.js, same retarget; standard fighters if they cannot load).
   Queens' long gowns follow the hips (Edit_Rig.py in FLOW) so they do not split when walking.
+- Teaching and openings round (2026-12-22, "make the app better, on your own"):
+  Data bugs fixed: importing a PGN into a playbook deleted a same-named set in My imports (openings.js parseText does not
+  save); deleting a playbook line moved the drill progress of the lines after it (dropLineProgress); two lessons shared the
+  id "plans", so the strategy one could not be opened (now making-plan; test_content.mjs checks ids).
+  Phones: the section bar has a name under each icon and slides sideways (data-short in index.html).
+  Layout: always give a card data-win-title when its first line changes (questions, counts), or each title makes a new
+  saved window in mcm.layout.v1.
+  Academy v3: 119 lessons in 18 units (new: 6 minor pieces and queens, 9 calculation, 11 pawn structures, 16 how to study
+  openings, 18 Caro-Kann). tools/build_academy.py runs tools/academy_more.py. New task type find (moves accepted within
+  0.35 pawns of the engine's best, checked in the build). Quiz answers are shown in random order. Units fold, lesson
+  search, "I know this: test out" (6 tasks, one miss allowed), Glossary tab (data/glossary.json, tools/build_glossary.py).
+  Tutorials v2: 92 courses, 452 chapters; compact file format, unpacked in opening_tutorial.js; "rev" hides progress made
+  on an older main line. Builder: tools/build_tutorials.py with tools/explorer.py (shared cache tools/.explorer_cache.json).
+  Traps (js/opening_traps.js, data/opening_traps.json, tools/build_traps.py): watch, set, avoid; every trap checked with
+  the engine. Club mistakes (data/opening_mistakes.json, tools/build_club_mistakes.mjs): Maia-3 at 1200 says what people
+  play, Stockfish says what loses; misses go to the Mistakes deck. Progress for both in mcm.traps.v1.
+  tools/maia_node.mjs runs the app's Maia in node. The Lichess player database needs a login since 2026, so it is not used.
+  Playbooks: Find the holes (playbooks.js findHoles, fillHole), Add to a playbook from any line or tutorial, 7 templates.
+  Built-in sets: 31 (new ids are appended; never reorder lines inside a set, progress is stored by index).
+  Tests: node tools/test_content.mjs checks every lesson, line, trap, set and link offline. Run it after any data change.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

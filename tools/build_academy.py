@@ -7,7 +7,12 @@ import json, time, urllib.request, urllib.parse, chess, sys, datetime
 TODAY = datetime.date.today().isoformat()
 UA = {'User-Agent': 'MyChessMentor-builder/1.0 (github.com/FOAA92/my-chess-mentor)'}
 
+TBC = 'tools/.academy_tb.json'
+TBCACHE = json.load(open(TBC)) if __import__('os').path.exists(TBC) else {}
 def tb(fen):
+    if fen in TBCACHE: return TBCACHE[fen]
+    d = tb_live(fen); TBCACHE[fen] = {'category': d['category'], 'dtm': d.get('dtm')}; json.dump(TBCACHE, open(TBC, 'w')); return d
+def tb_live(fen):
     url = 'https://tablebase.lichess.ovh/standard?fen=' + urllib.parse.quote(fen)
     for _ in range(5):
         try:
@@ -19,6 +24,7 @@ def tb(fen):
 # result for the side named "me" ('w' or 'b'), from a tablebase answer for the side to move
 def result_for(fen, me):
     d = tb(fen); cat = d['category']; stm = fen.split()[1]
+    if cat in ('unknown', None): raise SystemExit('tablebase does not know ' + fen)
     if cat in ('draw', 'cursed-win', 'blessed-loss'): return 'draw', d
     win_stm = cat == 'win'
     return ('win' if win_stm == (stm == me) else 'loss'), d
@@ -119,14 +125,19 @@ UNITS = [
     {'id': 'mates', 'name': '3. Endgame: the basic mates', 'why': 'Endgame next, as Capablanca and Waitzkin both taught. With few pieces on the board you see what each piece can really do.'},
     {'id': 'pawns', 'name': '4. Endgame: king and pawn', 'why': 'Every pawn ending comes down to these few ideas, and so do many endings with more pieces once they are traded.'},
     {'id': 'rooks', 'name': '5. Endgame: rook endings', 'why': 'Rook endings are the most common endings. Two positions, the Lucena and the Philidor, decide most of them.'},
-    {'id': 'tactics', 'name': '6. Arsenal: the tactics', 'why': 'Most games at club level are decided by a short tactic. Naming the pattern is what lets you see it fast.'},
-    {'id': 'mating', 'name': '7. Arsenal: checkmate patterns', 'why': 'Many club games end in a direct attack on the king. Know these pictures for both sides: to deliver them, and to see them coming.'},
-    {'id': 'strategy', 'name': '8. Strategy: plans and good pieces', 'why': 'When there is no tactic, strategy tells you what to do: better pawns, better pieces, better squares. Most products skip this; it is what wins slow games.'},
-    {'id': 'attack', 'name': '9. Middlegame: the attack', 'why': 'How a real attack is built: bring more pieces than the defender, open lines, and the quiet move that makes it work.'},
-    {'id': 'defence', 'name': '10. Defence: the blunder check', 'why': 'Removing your own mistakes gains more than learning new things. Defence is half of tactics.'},
-    {'id': 'mind', 'name': '11. The mind: learning and competing', 'why': 'Ideas from Waitzkin\'s The Art of Learning, in our own words: how to learn from losses, stay present, and play your best under pressure.'},
-    {'id': 'games', 'name': '12. Classic games', 'why': 'Watch the ideas from every unit come together in famous games, move by move, with notes.'},
-    {'id': 'ponziani', 'name': '13. Your opening: the Ponziani', 'why': 'Your White opening, 1.e4 e5 2.Nf3 Nc6 3.c3. The plan is c3, then d4 for a two-pawn centre.'},
+    {'id': 'minor', 'name': '6. Endgame: queens, bishops and knights', 'why': 'Queen against pawn, the wrong bishop, and the two harder mates. A few exact positions that save or win half points for life.'},
+    {'id': 'tactics', 'name': '7. Arsenal: the tactics', 'why': 'Most games at club level are decided by a short tactic. Naming the pattern is what lets you see it fast.'},
+    {'id': 'mating', 'name': '8. Arsenal: checkmate patterns', 'why': 'Many club games end in a direct attack on the king. Know these pictures for both sides: to deliver them, and to see them coming.'},
+    {'id': 'calc', 'name': '9. Calculation: see it before you play it', 'why': 'Tactics tell you what to look for; calculation is how you check that it works. Short lists, counted captures, and lines followed to the end.'},
+    {'id': 'strategy', 'name': '10. Strategy: plans and good pieces', 'why': 'When there is no tactic, strategy tells you what to do: better pawns, better pieces, better squares. Most products skip this; it is what wins slow games.'},
+    {'id': 'structures', 'name': '11. Pawn structures: what your opening gives you', 'why': 'The opening decides the pawns, and the pawns decide the plan. Eight structures cover most of your games: learn the breaks and the good squares once, use them in every opening.'},
+    {'id': 'attack', 'name': '12. Middlegame: the attack', 'why': 'How a real attack is built: bring more pieces than the defender, open lines, and the quiet move that makes it work.'},
+    {'id': 'defence', 'name': '13. Defence: the blunder check', 'why': 'Removing your own mistakes gains more than learning new things. Defence is half of tactics.'},
+    {'id': 'mind', 'name': '14. The mind: learning and competing', 'why': 'Ideas from Waitzkin\'s The Art of Learning, in our own words: how to learn from losses, stay present, and play your best under pressure.'},
+    {'id': 'games', 'name': '15. Classic games', 'why': 'Watch the ideas from every unit come together in famous games, move by move, with notes.'},
+    {'id': 'openings', 'name': '16. How to study openings', 'why': 'How to learn an opening, what to do when he leaves the book, and how to meet gambits. The lines themselves are in Train, Openings.'},
+    {'id': 'ponziani', 'name': '17. Your opening: the Ponziani', 'why': 'Your White opening, 1.e4 e5 2.Nf3 Nc6 3.c3. The plan is c3, then d4 for a two-pawn centre.'},
+    {'id': 'caro', 'name': '18. Your opening: against the Caro-Kann', 'why': 'Your two systems against 1.e4 c6: the Advance and the Two Knights. Plans first, then the mistakes a player around 1200 is expected to make.'},
 ]
 
 L = []
@@ -351,8 +362,8 @@ lesson('pieces', 'knight', 'The knight', 'An L-shape: two squares one way, one s
     [show('What the knight does', [
         page('8/8/8/8/4N3/8/8/8 w - - 0 1', 'From e4 the knight reaches 8 squares. Notice: all of them are dark, and e4 is light.', dots_of='e4'),
         page('8/8/8/8/8/8/8/N7 w - - 0 1', 'From the corner a1, only 2 squares. Knights belong near the centre.', dots_of='a1'),
-        page('3qk3/8/8/8/4N3/8/8/4K3 w - - 0 1', 'The famous knight fork: Nf6+ attacks the king and the queen. He must save the king; the queen falls.', arrows=['e4f6'], hl=['e8', 'd8']),
-        page('8/8/8/8/8/8/n7/2B5 w - - 0 1', 'Knight against bishop: on the rim, the knight on a2 has no safe square. The bishop covers b4 and c3, so the knight is trapped.', dots_of='a2')]),
+        page('4k3/3q4/8/8/4N3/8/8/4K3 w - - 0 1', 'The famous knight fork: Nf6+ attacks the king on e8 and the queen on d7. He must save the king; the queen falls.', arrows=['e4f6'], hl=['e8', 'd7']),
+        page('8/8/8/n2B4/8/8/8/8 w - - 0 1', 'Knight against bishop: on the rim, the knight on a5 has no safe square. The bishop on d5 covers all four: b3, c4, c6 and b7.', dots_of='a5')]),
      tapset('8/8/8/8/4N3/8/8/8 w - - 0 1', 'Tap every square the knight on e4 can jump to.', attacks_of('8/8/8/8/4N3/8/8/8 w - - 0 1', 'e4'), 'c3, c5, d2, d6, f2, f6, g3, g5: eight squares, all dark.'),
      reach('8/8/8/8/8/8/8/6N1 w - - 0 1', 'g1', 'g8', 'Jump the knight from g1 to g8 in as few moves as you can.'),
      reach('8/8/2p1p3/8/8/8/8/6N1 w - - 0 1', 'g1', 'e5', 'Now reach e5, without ever landing on a square a black pawn attacks: b5, d5 and f5 are forbidden.', avoid=['b5', 'd5', 'f5'])],
@@ -462,7 +473,7 @@ lesson('principles', 'purpose', 'Develop towards the centre, with a purpose', 'E
 lesson('principles', 'once', 'Move each piece once before moving one twice', 'Every move in the opening should bring a new piece into play.',
     ['Each time you move a piece that is already out, another piece stays at home. Before about move 10, move a developed piece again only for a concrete reason: to escape an attack, to win material, or to answer a threat.',
      'Count it: if he has four pieces out and you have two, he is two moves ahead, and the side ahead in development is the one who can open the game and attack.'],
-    [quiz('r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 4', 'Four knights are out. Which move follows the principle?', ['4.Bb5', '4.Nd5', '4.Ng5'], 0, 'Bb5 brings a new piece out (and pins the c6 knight\'s defence of e5). Nd5 and Ng5 move a knight a second time while the bishops are still at home.')],
+    [quiz('r1bqkb1r/pppp1ppp/2n2n2/4p3/4P3/2N2N2/PPPP1PPP/R1BQKB1R w KQkq - 4 4', 'Four knights are out. Which move follows the principle?', ['4.Bb5', '4.Nd5', '4.Ng5'], 0, 'Bb5 brings a new piece out and puts pressure on the c6 knight, the defender of e5. Nd5 and Ng5 move a knight a second time while the bishops are still at home.')],
     ['Our own text', 'chess.com, Daniel Rensch, The Principles of the Opening (rule 4)'])
 lesson('principles', 'pawns', 'Only the pawn moves you need', 'One or two centre pawns, then pieces. A pawn move is not development.',
     ['Pawn moves free your pieces and fight for the centre, but they do not bring a piece into play. In most openings one or two pawn moves are enough before the pieces come out.',
@@ -549,7 +560,7 @@ lesson('strategy', 'open-files', 'Rooks: open files and the 7th rank', 'Put rook
     ['Rooks need open files (no pawns) or half-open files (only enemy pawns). Put them there early.',
      'A rook that reaches the 7th rank attacks the pawns that have not moved and boxes in the king. Two rooks there are called "pigs": they eat everything. Waitzkin gives this a whole chapter.'],
     [show('Rooks at work', [
-        page('6k1/1R3ppp/p7/8/8/8/5PPP/6K1 w - - 0 1', 'The rook on the 7th rank attacks f7 and the queenside pawns, and keeps the king on the back rank.', dots_of='b7'),
+        page('6k1/1R3ppp/p7/8/8/8/5PPP/6K1 w - - 0 1', 'The rook on the 7th rank attacks f7, can go behind the a-pawn at any time, and keeps the king on the back rank.', dots_of='b7'),
         page('6k1/RR3ppp/8/8/8/8/5PPP/6K1 w - - 0 1', 'Two rooks on the 7th: the pigs. Rxf7 and Rxg7 are coming, with mate threats.', hl=['a7', 'b7'])]),
      quiz('r5k1/5ppp/8/8/2p5/8/5PPP/R5K1 w - - 0 1', 'Which rook move follows the plan?', ['Rd1, taking the open d-file', 'Rb1', 'Stay on a1 and wait'], 0, 'The d-file has no pawns: from d1 the rook goes to d7 next move, onto the 7th rank.')],
     ['Our own text', 'Waitzkin, Attacking Chess (1995): The Seventh Rank and the Pig'])
@@ -570,7 +581,7 @@ lesson('strategy', 'trades', 'When to trade', 'Ahead: trade pieces, not pawns. B
     [quiz(None, 'You are a knight up. What should you trade?', ['Pieces, not pawns', 'Pawns, not pieces', 'Nothing at all'], 0, 'With fewer pieces, your extra knight matters more. Keep pawns: they become queens in the endgame.'),
      quiz(None, 'You are two pawns down in a sharp middlegame. What do you do?', ['Keep pieces on and create threats', 'Trade queens at once', 'Offer a draw immediately'], 0, 'An endgame two pawns down is usually lost. Keep pieces on and play for an attack or complications.')],
     ['Our own text'])
-lesson('strategy', 'plans', 'Making a plan', 'Read the position: pawns, pieces, king safety, then pick one target.',
+lesson('strategy', 'making-plan', 'Making a plan', 'Read the position: pawns, pieces, king safety, then pick one target.',
     ['A plan starts with a look at the differences: who has the better pawns, the better pieces, the safer king, more space? Then pick one target: a weak pawn, a hole, the king.',
      'A simple plan you follow beats a brilliant plan you keep changing. Write one line in Review before the game ("solid e5, castle fast"); afterwards check it.'],
     [quiz('r4rk1/pp3ppp/2p5/3p4/3P4/4P3/PP3PPP/R4RK1 w - - 0 1', 'Pawn structure only: what is a good plan for White?', ['Minority attack: b4-b5 against Black\'s c6 pawn', 'Push the kingside pawns at once', 'Do nothing'], 0, 'This is the classic Carlsbad structure. White uses two queenside pawns against three to create a weak black pawn on c6 or d5.')],
@@ -673,10 +684,14 @@ lesson('games', 'century', 'Fischer, age 13: the Game of the Century (New York, 
         len(CENTURY): 'Rc2 mate. Pieces working together beat the queen.'}, me='b')],
     ['Byrne vs Fischer, New York 1956 (game score: historical record)', 'Our own notes'])
 
+exec(compile(open('tools/academy_more.py').read(), 'tools/academy_more.py', 'exec'))
+fill_club()
+if _eng[0]: _eng[0].quit()
+
 # Lessons in unit order: the next lesson to start follows the order of the units.
 ORDER = [u['id'] for u in UNITS]
 L.sort(key=lambda l: ORDER.index(l['unit']))
-out = {'version': 2, 'built': TODAY, 'units': UNITS, 'lessons': L}
+out = {'version': 3, 'built': TODAY, 'units': UNITS, 'lessons': L}
 for l in L: assert l['unit'] in [u['id'] for u in UNITS], l['id']
 json.dump(out, open('data/academy.json', 'w'), separators=(',', ':'))
 txt = json.dumps(out)

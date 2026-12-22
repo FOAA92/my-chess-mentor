@@ -31,3 +31,4 @@ Scripts used to build the files in assets/. They run on a developer machine, not
 - maia_node.mjs: runs the app's human-like model in node.
 - test_content.mjs: checks all teaching data offline: node tools/test_content.mjs
 - test_coach_50.mjs now uses the engine that ships with the app. Result on 2026-12-22: 0 false alarms, 50 of 50 wrong moves flagged, 0 claim failures.
+- test_data_safety.mjs: saved progress cannot be lost (profiles, restore, replaced sets), with a small fake storage: node tools/test_data_safety.mjs

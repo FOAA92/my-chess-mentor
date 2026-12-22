@@ -74,7 +74,7 @@ export function explain(fen, san) {
   const g = new Chess(fen), mv = g.move(san, { sloppy: true }); if (!mv) return null;
   const me = mv.color, them = opp(me), B = boardMap(fen), A = boardMap(g.fen()), pros = [], cons = [];
   const moveNo = +fen.split(' ')[5] || 1, early = moveNo <= 12, piece = NAME[mv.piece];
-  const castledBefore = !/[KQkq]/.test(fen.split(' ')[2]) ? null : fen.split(' ')[2];
+  const rights = fen.split(' ')[2], mine = (side) => rights.includes(me === 'w' ? side : side.toLowerCase());   // your own castling rights
   // ---- what it does ----
   if (mv.flags.includes('k') || mv.flags.includes('q')) pros.push(`Castles ${mv.flags.includes('k') ? 'kingside' : 'queenside'}: the king goes to safety and the rook comes towards the centre files.`);
   if (mv.captured) {
@@ -91,7 +91,6 @@ export function explain(fen, san) {
   Object.entries(A).forEach(([s, p]) => { if (p.c === me && 'bqr'.includes(p.t) && s !== mv.to && B[s] && B[s].t === p.t) { const d = mobility(A, s) - mobility(B, s); if (d >= 2) opened.push(`the ${NAME[p.t]} on ${s} (${d} more squares)`); } });
   if (opened.length) pros.push(`Opens lines for ${opened.join(' and ')}.`);
   // castling preparation
-  const rights = fen.split(' ')[2];
   const kRight = me === 'w' ? rights.includes('K') : rights.includes('k'), r1 = homeRank(me);
   if (kRight && !mv.flags.includes('k') && ['f', 'g'].every((f) => !A[f + r1]) && ['f', 'g'].some((f) => B[f + r1])) pros.push('Clears the way to castle kingside next.');
   // supports a central pawn advance (the Ponziani and Alapin idea: c3 prepares d4)
@@ -132,7 +131,7 @@ export function explain(fen, san) {
   if (early && !'kp'.includes(mv.piece) && mv.from[1] !== homeRank(me) && !mv.captured && !mv.san.includes('+') && minorsOut(B, me) < 4) cons.push(`Moves the ${piece} a second time while other pieces are still at home: it costs a tempo (a move of development).`);
   if (early && mv.piece === 'q' && minorsOut(B, me) < 2 && !mv.captured) cons.push('Brings the queen out early: the opponent can attack it with developing moves and win time.');
   const knightSq = { c3: 'b1', f3: 'g1', c6: 'b8', f6: 'g8' };
-  if (mv.piece === 'p' && knightSq[mv.to] && B[knightSq[mv.to]] && B[knightSq[mv.to]].t === 'n' && B[knightSq[mv.to]].c === me) cons.push(`Takes ${mv.to} from the knight on ${knightSq[mv.to]}: that knight needs another square (often ${mv.to[0] === 'c' ? 'd' : 'd'}${me === 'w' ? '2' : '7'}).`);
+  if (mv.piece === 'p' && knightSq[mv.to] && B[knightSq[mv.to]] && B[knightSq[mv.to]].t === 'n' && B[knightSq[mv.to]].c === me) cons.push(`Takes ${mv.to} from the knight on ${knightSq[mv.to]}: that knight needs another square (often ${mv.to[0] === 'c' ? 'd' : 'e'}${me === 'w' ? '2' : '7'}).`);
   if (mv.piece === 'n' && ['c3', 'c6'].includes(mv.to)) { const cp = mv.to[0] + (me === 'w' ? '2' : '7'); if (A[cp] && A[cp].t === 'p') cons.push(`Stands in front of the c-pawn, so the ${me === 'w' ? 'c2-c4' : '...c7-c5'} push is not possible for now.`); }
   const shut = [];
   Object.entries(A).forEach(([s, p]) => { if (p.c === me && p.t === 'b' && s !== mv.to && B[s] && B[s].t === 'b') { const d = mobility(B, s) - mobility(A, s); if (d >= 2 && mv.piece === 'p') shut.push(s); } });
@@ -142,8 +141,8 @@ export function explain(fen, san) {
   const castled = kSq && ['g', 'c', 'b', 'h'].includes(kSq[0]) && kSq[1] === homeRank(me);
   if (mv.piece === 'p' && mv.from[0] === 'f' && !castled) cons.push(`Opens the diagonal towards your king (${me === 'w' ? 'e1-h4' : 'e8-h5'}): checks like ${me === 'w' ? '...Qh4+' : 'Qh5+'} become possible while the king is in the centre.`);
   if (mv.piece === 'p' && ['g', 'h'].includes(mv.from[0]) && early && !['g3', 'g6'].includes(mv.to)) cons.push('Loosens the pawns in front of the kingside, where the king usually castles.');
-  if (mv.piece === 'k' && !mv.flags.includes('k') && !mv.flags.includes('q') && castledBefore) cons.push('Moves the king without castling: castling is no longer possible.');
-  if (mv.piece === 'r' && castledBefore && mv.from[1] === homeRank(me)) cons.push(`Moves the rook from ${mv.from}: castling on that side is no longer possible.`);
+  if (mv.piece === 'k' && !mv.flags.includes('k') && !mv.flags.includes('q') && (mine('K') || mine('Q'))) cons.push('Moves the king without castling: castling is no longer possible.');
+  if (mv.piece === 'r' && mv.from[1] === String(homeRank(me)) && ((mv.from[0] === 'h' && mine('K')) || (mv.from[0] === 'a' && mine('Q')))) cons.push(`Moves the rook from ${mv.from}: castling on that side is no longer possible.`);
   if (mv.piece === 'p' && ['a', 'h'].includes(mv.from[0]) && early && !mv.captured && !pros.length) cons.push('A quiet edge move: no new piece joins the game.');
   const lzNew = lzA.filter((s) => !lzB.includes(s) && s !== mv.to);
   if (lzNew.length) cons.push(`Leaves the ${NAME[A[lzNew[0]].t]} on ${lzNew[0]} without a defender while it is attacked.`);

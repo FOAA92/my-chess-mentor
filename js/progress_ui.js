@@ -137,7 +137,7 @@ export function createProgressUI(x) {
     if (a === 'quit') { clearInterval(S.tick); S.G = null; return draw(); }
     if (a === 'goal') { Pr.setGoal(+v); return draw(); }
     if (a === 'kids') { Pr.setKids(!Pr.state().kids); applyKids(); return draw(); }
-    if (a === 'prof') return switchProfile(v);
+    if (a === 'prof') return switchProfile(v, (t) => toast(t, 'warn'));
   });
   return { draw, tap, stop() { clearInterval(S.tick); S.G = null; }, state: () => S };
 }

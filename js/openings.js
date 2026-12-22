@@ -69,14 +69,21 @@ export function parseText(text) {
 }
 export function importText(text) {
   const mine = read(USER, []), added = parseText(text);
-  added.forEach((s) => { const i = mine.findIndex((m) => m.id === s.id); if (i >= 0) mine[i] = s; else mine.unshift(s); });
+  added.forEach((s) => { const i = mine.findIndex((m) => m.id === s.id); moveProgress(s.id, i >= 0 ? mine[i].lines : [], s.lines); if (i >= 0) mine[i] = s; else mine.unshift(s); });
   write(USER, mine); return added;
 }
-// Line ids are set:index. When one line is deleted, the progress of the lines after it moves up with them.
+// Line ids are set:index. When a set is replaced, progress follows the moves: a line that is still there keeps its boxes
+// wherever it now stands, a new or changed line starts fresh.
+function moveProgress(setId, before, after) {
+  const P = progress(), old = {}; before.forEach((l, i) => { const st = P[`${setId}:${i}`]; if (st) old[l.moves.join(' ')] = st; });
+  clearProgress(P, setId); after.forEach((l, i) => { const st = old[l.moves.join(' ')]; if (st) P[`${setId}:${i}`] = st; }); write(PROG, P);
+}
+function clearProgress(P, setId) { Object.keys(P).forEach((k) => { if (k.slice(0, k.lastIndexOf(':')) === setId) delete P[k]; }); }
+// When one line is deleted, the progress of the lines after it moves up with them.
 export function dropLineProgress(setId, idx, count) {
   const P = progress(); for (let i = idx; i < count; i++) { const nx = P[`${setId}:${i + 1}`]; if (i + 1 < count && nx) P[`${setId}:${i}`] = nx; else delete P[`${setId}:${i}`]; } write(PROG, P);
 }
-export function removeSet(id) { write(USER, read(USER, []).filter((s) => s.id !== id)); }
+export function removeSet(id) { write(USER, read(USER, []).filter((s) => s.id !== id)); const P = progress(); clearProgress(P, id); write(PROG, P); }
 
 // Masters' moves at a position (Lichess explorer). Returns [{san, share, score}] or null when offline.
 const exCache = {};

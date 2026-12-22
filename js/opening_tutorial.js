@@ -46,7 +46,7 @@ export function createTutorial(x) {
   }
   function startChapter(ch, recall) {
     const M = T.mode, C = M.c.chapters[ch];
-    Object.assign(M, { stage: 'play', ch, C, i: 0, g: new Chess(), me: M.c.side, miss: 0, first: 0, asked: 0, wrong: null, hint: false, recall: !!recall, shown: false, last: null, hist: [] });
+    Object.assign(M, { run: (M.run || 0) + 1, stage: 'play', ch, C, i: 0, g: new Chess(), me: M.c.side, miss: 0, first: 0, asked: 0, wrong: null, hint: false, recall: !!recall, shown: false, last: null, hist: [] });
     // In a sideline, the shared moves before the branch are played at once (they were taught in the main line).
     if (!recall && C.from > 0) { for (let k = 0; k < C.from; k++) step(true); M.msg = `This chapter branches off after ${C.from} moves of the main line: ${C.moves.slice(0, C.from).join(' ')}.`; }
     show(); focus(); later(300, auto);

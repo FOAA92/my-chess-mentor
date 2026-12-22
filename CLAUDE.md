@@ -193,6 +193,19 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Playbooks: Find the holes (playbooks.js findHoles, fillHole), Add to a playbook from any line or tutorial, 7 templates.
   Built-in sets: 31 (new ids are appended; never reorder lines inside a set, progress is stored by index).
   Tests: node tools/test_content.mjs checks every lesson, line, trap, set and link offline. Run it after any data change.
+- Fixes after an outside review (2026-12-22, second round; Gemini reviewed, each claim was tested before fixing):
+  Data safety: js/storage_guard.js (imported first in app.js) announces a failed save (event mcm:storagefull, warning in app.js)
+  and holds replaceAll(): swap the personal storage all or nothing, used by profile switch and restore. Always use it when
+  replacing many keys. Downloaded games are shared between profiles: remove them only through onlyUsedBy(id) in data_panel.js.
+  New profiles start without a username. Profiles and data > Free up space removes saved engine reviews.
+  Opening progress follows the moves when a set is replaced (openings.js moveProgress) and goes when a set is removed.
+  Delayed steps in Train and Academy use later(), which stops when the task changed (T.mode.run for tutorial chapters).
+  Ranked games survive a reload. Review adds a mistake to the deck when its explanation is seen; the switch shows the truth.
+  Playbook chapters with one line start after 5 half-moves; chapters with different first moves start at move one.
+  Trap notes: a key must mean one move ('Nxd5@10' when a move is played twice). puzzles(..., every=True) = all themes.
+  Tests: node tools/test_data_safety.mjs (run after any change to storage, profiles, openings or playbooks);
+  test_content.mjs now also checks that text, puzzles and positions fit each other. Never take a replacement position from
+  a reviewer without the tablebase or engine: one suggested "fix" was a draw.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

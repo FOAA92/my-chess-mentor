@@ -18,7 +18,7 @@ function put(pb) { const list = all(), i = list.findIndex((p) => p.id === pb.id)
 const userSets = () => read(USER, []);
 export const setOf = (ch) => userSets().find((s) => s.id === ch.setId) || null;
 function writeSet(set) { const L = userSets(), i = L.findIndex((s) => s.id === set.id); if (i >= 0) L[i] = set; else L.unshift(set); write(USER, L); }
-function dropSet(id) { write(USER, userSets().filter((s) => s.id !== id)); }
+const dropSet = (id) => O.removeSet(id);
 
 export function create(name, note = '') { return put({ id: 'pb-' + uid(), name: name || 'My playbook', note, created: Date.now(), chapters: [] }); }
 export function rename(id, name, note) { const pb = get(id); if (!pb) return; pb.name = name || pb.name; if (note !== undefined) pb.note = note; put(pb); }
@@ -84,8 +84,7 @@ export function importFile(text, fallbackName = 'Imported playbook') {
 export function checkGames(lines, color, recs) {
   const L = lines.map((m) => m.slice()).filter((m) => m.length);
   if (!L.length) return null;
-  let root = L[0].length; L.forEach((m) => { let k = 0; while (k < root && k < m.length && m[k] === L[0][k]) k++; root = k; });
-  root = Math.max(1, Math.min(root, 16));
+  const root = rootLen(L);
   const rootKey = L[0].slice(0, root).join(' ');
   const games = recs.filter((r) => r.col === color && r.first && r.first.split(' ').slice(0, root).join(' ') === rootKey);
   const out = { root: L[0].slice(0, root), games: games.length, score: 0, followed: 0, mine: {}, theirs: {} };
@@ -107,7 +106,14 @@ export function checkGames(lines, color, recs) {
   out.mine = top(out.mine); out.theirs = top(out.theirs);
   return out;
 }
-export const rootOf = (lines) => checkGames(lines, 'w', [])?.root || [];
+export const rootOf = (lines) => { const L = lines.filter((m) => m.length); return L.length ? L[0].slice(0, rootLen(L)) : []; };
+// Where a chapter starts: the moves all its lines share (none, when the lines start with different moves). A chapter with
+// one line has nothing to compare with, so it starts after 5 half-moves, where most openings have their name.
+function rootLen(L) {
+  let n = L[0].length; L.forEach((m) => { let k = 0; while (k < n && k < m.length && m[k] === L[0][k]) k++; n = k; });
+  if (L.every((m) => m.join(' ') === L[0].join(' '))) n = Math.max(0, Math.min(5, n - 2));
+  return Math.min(n, 16);
+}
 
 // ----- holes: opponent replies that masters often play and the chapter has no answer to -----
 // masters(fen): js/openings.js masters(). Walks every position of the chapter where the opponent moves, most likely first.

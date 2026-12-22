@@ -34,9 +34,9 @@ IDX = json.load(open('data/puzzles/index.json')); BANDS = {}
 def band(b):
     if b not in BANDS: BANDS[b] = json.load(open(f'data/puzzles/band_{b}.json'))
     return BANDS[b]
-def puzzles(themes, bands, n=3, max_len=6):
+def puzzles(themes, bands, n=3, max_len=6, every=False):   # every=True: a puzzle must have all the themes, not just one
     ti = [IDX['themes'].index(t) for t in themes]
-    cand = [r for b in bands for r in band(b) if any(t in r[4] for t in ti) and len(r[2].split()) <= max_len]
+    cand = [r for b in bands for r in band(b) if (all if every else any)(t in r[4] for t in ti) and len(r[2].split()) <= max_len]
     cand.sort(key=lambda r: (r[3], r[0]))
     if len(cand) < n: raise SystemExit(f'not enough puzzles for {themes}: {len(cand)}')
     picks = [cand[round(i * (len(cand) - 1) / (n - 1))] for i in range(n)] if n > 1 else [cand[0]]
@@ -409,14 +409,14 @@ lesson('pieces', 'values', 'What the pieces are worth', 'Pawn 1, knight 3, bisho
     ['The usual values: pawn 1, knight 3, bishop 3, rook 5, queen 9. The king is beyond value: lose it and the game is over.',
      'Before every capture, count: what do I take, what can he take back? Giving a knight (3) for a rook (5) wins 2 points; giving a bishop for a pawn loses 2.',
      'A piece that is attacked and not defended is "hanging". Spot them on both sides, every move.'],
-    [quiz('r5k1/8/8/4n3/8/3N4/8/6K1 w - - 0 1', 'Your knight can take a rook, but then his knight takes your knight. Is the trade good for you?', ['Yes: you win 2 points (5 for 3)', 'No: you lose 2 points', 'It is even'], 0, 'You take a rook (5) and lose a knight (3): you are 2 points up. That is called winning the exchange.'),
+    [quiz('6k1/8/4n3/2r5/8/3N4/8/6K1 w - - 0 1', 'Your knight can take a rook, but then his knight takes your knight. Is the trade good for you?', ['Yes: you win 2 points (5 for 3)', 'No: you lose 2 points', 'It is even'], 0, 'You take a rook (5) and lose a knight (3): you are 2 points up. That is called winning the exchange.'),
      tapset(QV, 'Tap every black piece the queen attacks that has no defender.', undefended_attacked(QV, 'd4'), 'Attacked and undefended means free to take. Count the defenders of each target before you grab it.'),
      quiz(None, 'You can give your bishop for three pawns. In points, the trade is:', ['About even (3 for 3)', 'A big win', 'A big loss'], 0, 'Bishop 3, three pawns 3: about even. Then the position decides: three connected passed pawns in an endgame can be stronger than the bishop.')],
     ['Our own text'])
 
 TW = '8/8/8/8/8/8/1B6/R7 w - - 0 1'
-QN = '5rk1/5ppp/5N2/8/8/8/8/6KQ w - - 0 1'
-_b = chess.Board(QN); _b.push_san('Qxh7'); assert _b.is_checkmate()
+QN = '5rk1/5ppp/8/6N1/8/8/8/6KQ w - - 0 1'
+_b = chess.Board(QN); assert _b.is_valid(); _b.push_san('Qxh7'); assert _b.is_checkmate()
 both = sorted(set(attacks_of(TW, 'a1')) & set(attacks_of(TW, 'b2')))
 lesson('pieces', 'teamwork', 'Teamwork: pieces that help each other', 'Two pieces on one line form a battery; pieces guarding each other cannot be taken for free.',
     ['Pieces are strongest together. A queen behind a bishop on one diagonal (a battery) hits the target twice. Two rooks on one file (doubled rooks) push through an open file.',
@@ -425,7 +425,7 @@ lesson('pieces', 'teamwork', 'Teamwork: pieces that help each other', 'Two piece
     [show('Pieces together', [
         page('6k1/5ppp/8/8/8/3B4/2Q5/6K1 w - - 0 1', 'A battery: queen c2 behind bishop d3, both aiming at h7. Here h7 is defended, but with one more attacker it would fall.', arrows=['c2h7']),
         page('6k1/5ppp/8/8/8/8/4R3/4R1K1 w - - 0 1', 'Doubled rooks: both on the open e-file, one behind the other. They back each other up and push into the enemy camp.', hl=[f'e{i}' for i in range(1, 9)]),
-        page(QN, 'Knight and queen: the knight on f6 guards h7. Qxh7 is mate: the queen is protected, and the king\'s own rook and pawns take its escape squares.', arrows=['h1h7'], dots_of='f6')]),
+        page(QN, 'Knight and queen: the knight on g5 guards h7. Qxh7 is mate: the queen is protected, and the king\'s own rook and pawns take its escape squares.', arrows=['h1h7'], dots_of='g5')]),
      tapset(TW, 'Tap every square that both the rook on a1 and the bishop on b2 attack.', both, 'Where their lines cross. Squares two pieces control together are the ones you can safely land on or attack.' if both else 'They share no square here: a rook and a bishop rarely overlap, which is why they complement each other.')],
     ['Our own text'])
 
@@ -595,11 +595,11 @@ lesson('attack', 'more-attackers', 'Bring more attackers than defenders', 'Count
 lesson('attack', 'quiet-moves', 'Quiet moves in attack', 'Sometimes the winning move is not a check or a capture.',
     ['In an attack we look at checks and captures first. But sometimes the killer is a quiet move: it takes away an escape square or adds an attacker, and the defence cannot cope. Waitzkin gives this a chapter of its own.',
      'Each puzzle below has a quiet move in the solution.'],
-    puzzles(['quietMove'], [1000, 1200, 1400], n=3), ['Lichess puzzle database (CC0)', 'Waitzkin, Attacking Chess (1995): Quiet Moves in Attack'])
+    puzzles(['quietMove', 'middlegame'], [800, 1000, 1200, 1400, 1600], n=3, max_len=8, every=True), ['Lichess puzzle database (CC0)', 'Waitzkin, Attacking Chess (1995): Quiet Moves in Attack'])
 lesson('attack', 'sac-for-mate', 'Sacrifice for mate', 'Give material if it forces mate: count only the checks.',
     ['A sacrifice gives up material to rip open the king. Before you play it, follow every check and capture to the end. If it ends in mate, the material does not matter.',
      'The puzzles are mates in two that start with a sacrifice.'],
-    puzzles(['sacrifice', 'mateIn2'], [800, 1000, 1200], n=3), ['Lichess puzzle database (CC0)', 'Waitzkin, Attacking Chess (1995): Sac for Mate'])
+    puzzles(['sacrifice', 'mateIn2'], [800, 1000, 1200], n=3, every=True), ['Lichess puzzle database (CC0)', 'Waitzkin, Attacking Chess (1995): Sac for Mate'])
 lesson('attack', 'double-check', 'Double check and the exposed king', 'Two checks at once: only the king can move.',
     ['In a double check two pieces give check together. Blocking or capturing one is not enough: the king must move. That makes it the strongest discovered attack.',
      'An exposed king (pawns gone, no defenders) loses to repeated checks. The puzzles use both ideas.'],

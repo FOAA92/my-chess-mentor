@@ -91,7 +91,7 @@ export function filter(recs, f, win, withDrill = true) {
 export function matchDrill(r, d) {
   if (d.dim === 'first') return (r.col === d.col) && (r.first + ' ').startsWith(d.value + ' ');
   if (d.dim === 'scan') return d.ids.includes(r.id);
-  const D = DIMS[d.dim]; return D && D.key(r) === d.value;
+  const D = DIMS[d.dim]; return D && (!d.col || r.col === d.col) && D.key(r) === d.value;
 }
 
 // ---------- aggregates ----------
@@ -161,7 +161,7 @@ export function leaks(rs, scan) {
   ['w', 'b'].forEach((col) => {
     const mine = rs.filter((r) => r.col === col), base = agg(mine);
     openings(rs, col).filter((o) => o.n >= R.openingMin && o.hi < base.score).slice(0, 2).forEach((o) => {
-      out.push({ id: 'open-' + col + o.key, weight: o.n, title: `${o.key} as ${col === 'w' ? 'White' : 'Black'}`, evidence: `${o.n} games, score ${pct(o.score)} (likely ${pct(o.lo)} to ${pct(o.hi)}) against ${pct(base.score)} in all your ${col === 'w' ? 'White' : 'Black'} games; ${o.vsExp >= 0 ? '+' : ''}${(o.vsExp * 100).toFixed(2)} points against what the ratings predicted.`, advice: 'Learn the main lines and plans of this opening, or switch to a line you know.', drill: { dim: 'family', value: o.key }, fix: /Ponziani/.test(o.key) ? [{ kind: 'lesson', id: 'ponz-idea', label: 'Lesson: The Ponziani idea' }, { kind: 'train', tab: 'openings', label: 'Drill your opening lines' }] : [{ kind: 'train', tab: 'openings', label: 'Drill or import your lines' }] });
+      out.push({ id: 'open-' + col + o.key, weight: o.n, title: `${o.key} as ${col === 'w' ? 'White' : 'Black'}`, evidence: `${o.n} games, score ${pct(o.score)} (likely ${pct(o.lo)} to ${pct(o.hi)}) against ${pct(base.score)} in all your ${col === 'w' ? 'White' : 'Black'} games; ${o.vsExp >= 0 ? '+' : ''}${(o.vsExp * 100).toFixed(2)} points against what the ratings predicted.`, advice: 'Learn the main lines and plans of this opening, or switch to a line you know.', drill: { dim: 'family', col, value: o.key }, fix: /Ponziani/.test(o.key) ? [{ kind: 'lesson', id: 'ponz-idea', label: 'Lesson: The Ponziani idea' }, { kind: 'train', tab: 'openings', label: 'Drill your opening lines' }] : [{ kind: 'train', tab: 'openings', label: 'Drill or import your lines' }] });
     });
   });
   const gap = (dim, a, b, id, title, advice, fix) => {

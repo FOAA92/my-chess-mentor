@@ -89,7 +89,7 @@ export function createPlaybookUI(x) {
   function checkHtml(R, c) {
     if (R.msg) return `<div class="card"><span class="p-micro">Your games</span><p class="small">${esc(R.msg)}</p></div>`;
     const row = (d, mine) => `<div class="grow"><span class="oline">${mv(d.before.concat([d.played]))}</span><span class="res small">${d.n} game${d.n === 1 ? '' : 's'} · ${(100 * d.pts / d.n).toFixed(2)}%</span><span class="s">${mine ? 'book: ' : 'not in book; you know: '}${esc(d.book.join(', '))}</span></div>`;
-    return `<div class="card"><span class="p-micro">Your games in this chapter · from My patterns</span><h3>${R.games} game${R.games === 1 ? '' : 's'} start with ${esc(R.root.join(' '))}</h3>
+    return `<div class="card"><span class="p-micro">Your games in this chapter · from My patterns</span><h3>${R.games} game${R.games === 1 ? '' : 's'} ${R.root.length ? `start with ${esc(R.root.join(' '))}` : 'with this colour'}</h3>
       <p class="small">Score ${R.games ? (100 * R.score / R.games).toFixed(2) : '0.00'}%. Stayed in the book to its end: ${R.followed}. Below: where the game left the book, most frequent first.</p>
       ${R.mine.length ? `<span class="p-micro">You left the book (fix these first)</span><div class="glist">${R.mine.slice(0, 8).map((d) => row(d, true)).join('')}</div>` : '<p class="small">You never left the book first. Well done.</p>'}
       ${R.theirs.length ? `<span class="p-micro" style="margin-top:10px;display:block">Your opponent left the book (lines to add)</span><div class="glist">${R.theirs.slice(0, 8).map((d) => row(d, false)).join('')}</div>` : ''}</div>`;

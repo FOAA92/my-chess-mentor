@@ -29,7 +29,8 @@ export function createTrain(x) {
     if (!legalTo(fen, T.pick).includes(s)) { T.pick = ownPiece(fen, s) ? s : null; return show(); }
     const from = T.pick; T.pick = null; onMove(from, s);
   }
-  const later = (ms, f) => setTimeout(f, ms);
+  // A delayed step belongs to the task that started it: if you have moved on to another line, chapter or tab, it does nothing.
+  const later = (ms, f) => { const M = T.mode, run = M && M.run; setTimeout(() => { if (T.mode === M && (M && M.run) === run) f(); }, ms); };
   let TUT = null, TRP = null;   // made below, once show() exists
 
   // ================= PUZZLES =================
@@ -361,9 +362,9 @@ export function createTrain(x) {
   }
 
   // ================= TUTORIALS (js/opening_tutorial.js) =================
-  function scheduleTut(c, ch) {   // the chapter's line goes into a set under My imports, so it is drilled at growing gaps
+  async function scheduleTut(c, ch) {   // the chapter's line goes into a set under My imports, so it is drilled at growing gaps
     const C = c.chapters[ch], id = 'tut-' + c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const old = (T.sets || []).find((s) => s.id === 'my-' + id), lines = old ? old.lines.map((l) => ({ name: l.name, moves: l.moves, note: l.note || '' })) : [];
+    const old = (await O.sets()).find((s) => s.id === 'my-' + id), lines = old ? old.lines.map((l) => ({ name: l.name, moves: l.moves, note: l.note || '' })) : [];
     const name = `${c.name}: ${C.name}`;
     if (lines.some((l) => l.name === name)) return toast('This line is already in your schedule (My imports).', 'check');
     lines.push({ name, moves: C.moves, note: 'From the step-by-step tutorial.' });

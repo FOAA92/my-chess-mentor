@@ -1,4 +1,5 @@
 // My Chess Mentor: app shell. Play, Review (your take, key moments, debrief, full report), Train, My games.
+import './storage_guard.js';
 import { Engine, winPct } from './engine.js';
 import { GLYPH } from './board.js';
 import { BoardView, isPhone } from './boardview.js';
@@ -14,7 +15,7 @@ import { createPatterns } from './patterns.js';
 import { importText as importOpeningText, sets as openingSets } from './openings.js';
 import { Maia } from './maia.js';
 import * as Personas from './personas.js';
-import { createDataPanel, meta as profileMeta, switchTo as switchProfile } from './data_panel.js';
+import { createDataPanel, meta as profileMeta, switchTo as switchProfile, FIRST_USER } from './data_panel.js';
 import * as Progress from './progress.js';
 import { createProgressUI } from './progress_ui.js';
 import { createArena, recordRanked } from './arena.js';
@@ -54,7 +55,7 @@ const fmtT = (s) => (s == null ? 'no clock' : s >= 60 ? `${Math.floor(s / 60)} m
 
 // ---------- storage (this device only) ----------
 const KEY = 'mcm.v1';
-let store = { games: [], user: 'foaa' };
+let store = { games: [], user: profileMeta().active === 'p1' ? FIRST_USER : '' };   // a new profile starts without a username
 try { store = Object.assign(store, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* private mode */ }
 function save() {
   store.games.forEach((g, i) => { if (i >= 20) delete g.rv; });   // keep reviews for the 20 latest games (storage limit)
@@ -101,7 +102,7 @@ function trays() {
 const setBars = (w, b) => { bars.w = w || ''; bars.b = b || ''; };
 
 // ---------- shared UI ----------
-let tt; function toast(msg, ic = 'info') { const t = $('#toast'); t.innerHTML = `${icon(ic)}<span>${esc(msg)}</span>`; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+let tt; function toast(msg, ic = 'info', ms = 2600) { const t = $('#toast'); t.innerHTML = `${icon(ic)}<span>${esc(msg)}</span>`; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
 function caption(html, ask) { const c = $('#cap'); c.innerHTML = html || ''; c.classList.toggle('ask', !!ask); }
 function evalBar(w, txt) { const show = w != null; $('#ebar').hidden = !show; if (!show) return; const flip = board.o.flip; const f = $('#efill'); f.style.height = w + '%'; f.style.top = flip ? 0 : 'auto'; f.style.bottom = flip ? 'auto' : 0; $('#etxt').textContent = txt || ''; }
 function boardIntoView() { const b = $('.bbox').getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight) $('.bbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -163,8 +164,8 @@ document.addEventListener('keydown', (e) => {
 const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '', btlOn: false, btl: { hp: {}, log: [] } };
 // The game in progress survives a reload (phones reload tabs that use a lot of memory): saved after every move.
 const PLAY_KEY = 'mcm.play_current.v1';
-function savePlay() { try { if (play.over || (!play.game.history().length && !play.btlOn)) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), fen: play.game.fen(), me: play.me, level: play.level, userFlip: play.userFlip, btlOn: !!play.btlOn, btl: play.btl })); } catch (e) { /* not saved */ } }
-(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; let g = new Chess(); if (!g.load_pgn(d.pgn)) { g = new Chess(); if (!d.fen || !g.load(d.fen)) return; } Object.assign(play, { btlOn: !!d.btlOn, btl: d.btl || { hp: {}, log: [] }, game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, msg: 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
+function savePlay() { try { if (play.over || (!play.game.history().length && !play.btlOn)) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), fen: play.game.fen(), me: play.me, level: play.level, userFlip: play.userFlip, btlOn: !!play.btlOn, btl: play.btl, ranked: play.ranked || null })); } catch (e) { /* not saved */ } }
+(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; let g = new Chess(); if (!g.load_pgn(d.pgn)) { g = new Chess(); if (!d.fen || !g.load(d.fen)) return; } Object.assign(play, { btlOn: !!d.btlOn, btl: d.btl || { hp: {}, log: [] }, game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, ranked: d.ranked || null, msg: d.ranked ? 'Your ranked game is back where you left it.' : 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
 // Opponent settings: Stockfish levels, or the human-like opponent (Maia-3) at a rating. Kept on this device.
 const opp = Object.assign({ kind: 'engine', elo: 1200, variety: true, htime: true, start: 'std', persona: 'steady', great: 'great-capablanca', gelo: 2600 }, (() => { try { return JSON.parse(localStorage.getItem('mcm.opponent_play.v1') || '{}'); } catch (e) { return {}; } })());
 const saveOpp = () => { try { localStorage.setItem('mcm.opponent_play.v1', JSON.stringify(opp)); } catch (e) { /* ignore */ } };
@@ -184,6 +185,7 @@ function greatsHtml() {
 const pc = createPlayCoach(engine);
 const coach = { on: true, check: true, speak: false };
 try { Object.assign(coach, JSON.parse(localStorage.getItem('mcm.coach.v1') || '{}')); } catch (e) { /* defaults */ }
+if (play.ranked) { opp.kind = 'human'; opp.elo = play.ranked.elo; opp.start = 'std'; coach.on = false; }   // a ranked game that comes back after a reload stays ranked
 const saveCoach = () => { try { localStorage.setItem('mcm.coach.v1', JSON.stringify(coach)); } catch (e) { /* ignore */ } };
 const cst = { last: null, cands: null, hint: null, verdict: null, checking: false, busy: false, arrow: null, uses: { cands: 0, hints: 0, saves: 0 } };
 function speak(t) { if (!coach.speak) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-CA'; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* no voice */ } }
@@ -464,7 +466,7 @@ function pgnOf(g, result) {
 }
 
 // ================= REVIEW =================
-const rev = { game: null, pgn: '', rv: null, my: 'w', id: null, sub: '', opening: '', allNotes: {}, showBest: false, lineAt: null, labIdx: {}, labSel: null, step: 'take', ply: -1, mode: 'free', mom: 0, km: [], notes: {}, flagged: new Set(), revealed: false, note: '', tries: {}, solved: {}, phase: {}, line: null, lstep: 0, pick: null, hl: [], drillOn: new Set(), flip: false, depth: 12, busy: false };
+const rev = { game: null, pgn: '', rv: null, my: 'w', id: null, sub: '', opening: '', allNotes: {}, showBest: false, lineAt: null, labIdx: {}, labSel: null, step: 'take', ply: -1, mode: 'free', mom: 0, km: [], notes: {}, flagged: new Set(), revealed: false, note: '', tries: {}, solved: {}, phase: {}, line: null, lstep: 0, pick: null, hl: [], drillOn: new Set(), drillSeen: new Set(), flip: false, depth: 12, busy: false };
 const tidy = (p) => p.replace(/\r\n?/g, '\n').trim().replace(/(\][ \t]*)\n(?!\s*\[)(?!\n)/, '$1\n\n');
 // 1858.??.?? reads as 1858
 const gameDate = (d) => (d || '').split('.').filter((x) => /^\d+$/.test(x)).join('-');
@@ -478,7 +480,7 @@ function openReview(pgn, my, id) {
   rev.my = my || saved.my || guessSide(hdr);
   rev.rv = saved.rv && saved.rv.v === VERSION ? saved.rv : null;
   const take = saved.take || {};
-  Object.assign(rev, { step: 'take', ply: -1, mode: 'free', mom: 0, flagged: new Set(take.flagged || []), revealed: !!take.revealed, note: take.note || '', tries: {}, solved: take.solved || {}, phase: take.phase || {}, line: null, lstep: 0, pick: null, hl: [] });
+  Object.assign(rev, { step: 'take', ply: -1, mode: 'free', mom: 0, flagged: new Set(take.flagged || []), revealed: !!take.revealed, note: take.note || '', tries: {}, solved: take.solved || {}, phase: take.phase || {}, drillSeen: new Set(take.drillSeen || []), line: null, lstep: 0, pick: null, hl: [] });
   rev.sub = `${hdr.White || 'White'} vs ${hdr.Black || 'Black'}${gameDate(hdr.Date) ? ' · ' + gameDate(hdr.Date) : ''}${hdr.Result ? ' · ' + hdr.Result : ''}`;
   rev.flip = rev.my === 'b'; rev.allNotes = {}; rev.showBest = false; rev.lineAt = null; rev.labSel = null; rev.labIdx = {};
   const nm = (c) => `${hdr[c] || c}${hdr[c + 'Elo'] ? ' (' + hdr[c + 'Elo'] + ')' : ''}`; rev.names = { w: nm('White'), b: nm('Black') };
@@ -504,11 +506,13 @@ function prepNotes() {
   rev.km = keyMoments(rev.rv, rev.my);
   rev.km = rev.km.filter((i) => { try { rev.notes[i] = noteFor(rev.rv.rows[i]); return true; } catch (e) { console.error('coach note failed', i, e); return false; } });
   rev.km.forEach((i) => { if (rev.phase[i] == null) rev.phase[i] = 'think'; rev.tries[i] = rev.tries[i] || 0; });
-  rev.drillOn = new Set(rev.km.filter((i) => isError(rev.rv.rows[i])));
+  // The switch "Add this position to Train" tells the truth: on when it is in the deck, or when you have not seen it yet
+  // (it is added the moment you see the explanation, see drawMoment).
+  rev.drillOn = new Set(rev.km.filter((i) => isError(rev.rv.rows[i]) && (Drills.has(rev.id + ':' + i) || !rev.drillSeen.has(i))));
 }
 function persist() {
   const g = store.games.find((x) => x.id === rev.id); if (!g) return;
-  g.rv = rev.rv; g.my = rev.my; g.take = { flagged: [...rev.flagged], revealed: rev.revealed, note: rev.note, solved: rev.solved, phase: rev.phase };
+  g.rv = rev.rv; g.my = rev.my; g.take = { flagged: [...rev.flagged], revealed: rev.revealed, note: rev.note, solved: rev.solved, phase: rev.phase, drillSeen: [...rev.drillSeen] };
   if (store.games.indexOf(g) > 0) { store.games.splice(store.games.indexOf(g), 1); store.games.unshift(g); }
   save();
 }
@@ -620,9 +624,9 @@ $('#s-review').addEventListener('click', (e) => {
   if (t.dataset.l !== undefined) { rev.line = rev.notes[m].opts[+t.dataset.l]; rev.lstep = 0; drawBoard(); drawLineActs(); return boardIntoView(); }
   if (t.id === 'lnext') { if (rev.lstep < rev.line.steps.length) rev.lstep++; drawBoard(); return; }
   if (t.id === 'lstop') { rev.line = null; drawBoard(); drawLineActs(); return; }
-  if (t.id === 'drillT') { rev.drillOn.has(m) ? rev.drillOn.delete(m) : rev.drillOn.add(m); t.setAttribute('aria-checked', rev.drillOn.has(m)); syncDrill(m); return toast(rev.drillOn.has(m) ? 'Added to Train.' : 'Removed from Train.', 'check'); }
+  if (t.id === 'drillT') { rev.drillOn.has(m) ? rev.drillOn.delete(m) : rev.drillOn.add(m); t.setAttribute('aria-checked', rev.drillOn.has(m)); rev.drillSeen.add(m); syncDrill(m); persist(); return toast(rev.drillOn.has(m) ? 'Added to Train.' : 'Removed from Train.', 'check'); }
   // debrief
-  if (t.id === 'saveDeb') { rev.km.forEach(syncDrill); persist(); toast('Saved. Drills are in Train.', 'check'); updateBadge(); return; }
+  if (t.id === 'saveDeb') { rev.km.forEach((i) => { rev.drillSeen.add(i); syncDrill(i); }); persist(); toast('Saved. Drills are in Train.', 'check'); updateBadge(); return; }
   if (t.id === 'toReport') return setStep('report');
 });
 $('#s-review').addEventListener('input', (e) => { if (e.target.id === 'plan') { rev.note = e.target.value; persist(); } });
@@ -715,6 +719,7 @@ function drawMoment() {
       <div class="hintbox" id="hintbox" ${rev.tries[m] ? '' : 'hidden'}></div><div class="fb" id="fb" aria-live="polite"></div>
       <div class="acts"><button class="p-btn ghost" id="hintBtn">${icon('bulb')}${rev.tries[m] ? 'Another hint' : 'Hint'}</button><button class="p-btn accent-outline" id="showMe">${icon('eye')}Show the solution</button></div>`;
   } else {
+    if (isError(r) && !rev.drillSeen.has(m)) { rev.drillSeen.add(m); if (rev.drillOn.has(m)) syncDrill(m); persist(); }
     h += `<span class="p-micro">Moment ${rev.mom + 1} of ${rev.km.length}${rev.solved[m] ? ' · you found it' : ''}</span>
       <div class="verdict" style="margin-top:6px">${lab(r.key)}</div><h2>${esc(n.title)}</h2>
       <div class="facts"><span>${esc(moveNo(m) + r.san)}</span><span>Eval <b>${r.eb}</b> to <b>${r.ea}</b></span><span>Your chance <b>${pct(r.before)}</b> to <b>${pct(r.after)}</b></span>${r.spent != null ? `<span>Time <b>${fmtT(r.spent)}</b></span>` : ''}</div>
@@ -860,7 +865,7 @@ window.addEventListener('mcm:gameover', (e) => {
 });
 // Progress: points, daily goal, streak, badges, mini-games, family (js/progress.js, js/progress_ui.js)
 const applyKids = () => document.body.classList.toggle('kids', !!Progress.state().kids);
-const progressUI = createProgressUI({ board, $, esc, icon, toast, caption, boardIntoView: () => boardIntoView(), profiles: () => profileMeta(), switchProfile: (id) => switchProfile(id), applyKids });
+const progressUI = createProgressUI({ board, $, esc, icon, toast, caption, boardIntoView: () => boardIntoView(), profiles: () => profileMeta(), switchProfile: (id, fail) => switchProfile(id, fail), applyKids });
 applyKids();
 function streakBadge() { const b = $('#prBadge'); if (!b) return; const n = Progress.streak(); b.hidden = !n; b.textContent = n; }
 window.addEventListener('mcm:xp', (e) => {
@@ -877,7 +882,9 @@ const playbookUI = createPlaybookUI({ board, $, esc, icon, toast, caption, legal
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
 const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), engine, playFrom: (fen, me, name) => playFrom(fen, me, name), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
-const dataPanel = createDataPanel({ $, esc, icon, toast });
+const dataPanel = createDataPanel({ $, esc, icon, toast,
+  freeSpace: () => { const was = JSON.stringify(store).length; store.games.forEach((g) => { if (g.id !== rev.id) delete g.rv; }); save(); return was - JSON.stringify(store).length; } });
+window.addEventListener('mcm:storagefull', () => setTimeout(() => toast('Storage on this device is full: new progress is NOT being saved. Open Profiles and data, make a backup, then free up space.', 'warn', 12000), 0));
 { const m = profileMeta(), p = m.list.find((x) => x.id === m.active); const b = $('#dataBtn'); if (b && p) b.dataset.tip = 'Profile: ' + p.name; }
 const patterns = createPatterns({ board, $, esc, icon, caption, toast, evalBar, engine, getUser: () => store.user, setUser: (u) => { store.user = u; save(); }, openReview: (pgn, col) => openReview(pgn, col), openLesson: (id) => { show('academy'); academy.open(id); }, openTrain: (tab) => { show('train'); trainer.open(tab); }, playPersona: (p) => { Personas.save(p); opp.kind = 'persona'; opp.persona = p.id; saveOpp(); show('play'); toast(`${p.name} is ready. Pick your colour and press New game.`, 'check'); }, engine, importLines: (text) => importOpeningText(text) });
 function updateBadge() { trainer.badge(); }

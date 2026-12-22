@@ -3,6 +3,7 @@
 // games in IndexedDB. Each profile has its own copy of the personal settings and progress; switching swaps them.
 // Backup writes one file you keep; restore reads it back; reset wipes a profile or the whole app on this device.
 import * as Data from './patterns_data.js';
+import { replaceAll, freeze, isFull } from './storage_guard.js';
 
 const META = 'mcm.profiles.v1', BUNDLE = 'mcm.bundle.';
 const personal = (k) => (k.startsWith('mcm.') && k !== META && !k.startsWith(BUNDLE)) || k === 'ui-appearance';
@@ -20,18 +21,33 @@ export function meta() {
 const saveMeta = (m) => localStorage.setItem(META, JSON.stringify(m));
 const snapshot = () => { const o = {}; keys().forEach((k) => { o[k] = localStorage.getItem(k); }); return o; };
 const clearPersonal = () => keys().forEach((k) => localStorage.removeItem(k));
-const restore = (o) => Object.entries(o || {}).forEach(([k, v]) => { if (personal(k)) localStorage.setItem(k, v); });
+const entries = (o) => Object.entries(o || {}).filter(([k, v]) => personal(k) && typeof v === 'string');
+const FULL = 'There is not enough room on this device for that. Nothing was changed. Free up space in Profiles and data, then try again.';
 const usersOf = (o) => { const u = new Set(); try { const s = JSON.parse(o['mcm.v1'] || '{}'); if (s.user) u.add(s.user.toLowerCase()); } catch (e) { /* none */ } try { (JSON.parse(o['mcm.opponent.v1'] || '{}').recent || []).forEach((x) => u.add(x)); } catch (e) { /* none */ } return [...u]; };
 const bytes = (s) => (s ? new Blob([s]).size : 0);
+const textSize = () => Object.keys(localStorage).reduce((n, k) => n + k.length + (localStorage.getItem(k) || '').length, 0);
 const kb = (n) => (n / 1024).toFixed(2) + ' KB', mb = (n) => (n / 1048576).toFixed(2) + ' MB';
 
-export function switchTo(id) {
-  const m = meta(); if (id === m.active) return;
-  localStorage.setItem(BUNDLE + m.active, JSON.stringify(snapshot()));
-  clearPersonal();
-  try { restore(JSON.parse(localStorage.getItem(BUNDLE + id) || '{}')); } catch (e) { /* empty profile */ }
-  localStorage.removeItem(BUNDLE + id);
-  m.active = id; saveMeta(m); location.reload();
+// Usernames each other profile uses. Downloaded games are shared on the device, so they may only be removed with the last
+// profile that uses them. The first profile starts with FIRST_USER in app.js before it has saved anything.
+export const FIRST_USER = 'foaa';
+const bundleOf = (id) => { try { return JSON.parse(localStorage.getItem(BUNDLE + id) || '{}'); } catch (e) { return null; } };
+function usersOfProfile(id, m = meta()) {
+  const o = id === m.active ? snapshot() : bundleOf(id); if (!o) return [];
+  const u = usersOf(o); if (id === 'p1' && !(o['mcm.v1'] || '').includes('"user"')) u.push(FIRST_USER); return u;
+}
+export function onlyUsedBy(id) {
+  const m = meta(), others = new Set(m.list.filter((p) => p.id !== id).flatMap((p) => usersOfProfile(p.id, m)));
+  if (m.list.some((p) => p.id !== id && p.id !== m.active && bundleOf(p.id) === null)) return [];   // a profile that cannot be read: keep every game
+  return usersOfProfile(id, m).filter((u) => !others.has(u));
+}
+// Switching is all or nothing: if the other profile does not fit, this one stays exactly as it was. Returns false then.
+export function switchTo(id, fail = () => {}) {
+  const m = meta(); if (id === m.active) return true;
+  const next = bundleOf(id); if (!next) { fail('That profile could not be read, so nothing was changed.'); return false; }
+  try { replaceAll([...keys(), BUNDLE + id], [[BUNDLE + m.active, JSON.stringify(snapshot())], ...entries(next), [META, JSON.stringify({ ...m, active: id })]]); }
+  catch (e) { fail(isFull(e) ? FULL : 'Switching did not work, so nothing was changed.'); return false; }
+  freeze(); location.reload(); return true;
 }
 
 export function createDataPanel(x) {
@@ -56,8 +72,9 @@ export function createDataPanel(x) {
 
       <div class="card"><span class="p-micro">What this profile has stored on this device</span>
       <div class="glist" style="margin-top:8px">${rows || '<p class="small">Nothing yet.</p>'}</div>
-      <p class="small" style="margin-top:10px">Downloaded games (shared by all profiles on this device, removed with the profile that downloaded them):</p>
+      <p class="small" style="margin-top:10px">Downloaded games (shared by all profiles on this device, removed with the last profile that uses them):</p>
       <div class="glist" style="margin-top:6px">${pl.length ? pl.map(([u, n]) => `<div class="grow"><span>${esc(u)}${mine.includes(u) ? '' : ' <span class="small">(other profile)</span>'}</span><span class="res small">${n} games</span><button class="p-btn ghost" data-d="delplayer" data-v="${esc(u)}">${S.arm === 'pl' + u ? 'Tap again to remove' : 'Remove'}</button></div>`).join('') : '<p class="small">None.</p>'}</div>
+      <p class="small" style="margin-top:10px">Progress and settings of all profiles together: ${mb(textSize())}. The browser stops saving at about 5 MB.</p><div class="acts"><button class="p-btn ghost" data-d="freeup">Free up space: remove saved engine reviews</button></div>
       ${S.est ? `<p class="small" style="margin-top:10px">This app uses ${mb(S.est.usage || 0)} of ${mb(S.est.quota || 0)} the browser allows here, including the cached opponent model.${S.persisted === true ? ' Storage is protected from automatic clean-up.' : ''}</p>` : ''}
       ${S.persisted === false ? `<div class="acts"><button class="p-btn accent-outline" data-d="persist">${icon('shield')}Protect my data from automatic clean-up</button></div><p class="small">Browsers may clear site data when the device runs low on space. This asks the browser to keep it.</p>` : ''}</div>
 
@@ -68,7 +85,7 @@ export function createDataPanel(x) {
       ${S.pending ? `<div class="fb warn">Restore "${esc(S.pending.name)}" (made ${esc(S.pending.date)}) into the profile ${esc(cur.name)}? Its current progress and settings are replaced.</div><div class="acts"><button class="p-btn primary" data-d="dorestore">Replace and restore</button><button class="p-btn ghost" data-d="cancel">Cancel</button></div>` : ''}</div>
 
       <div class="card"><span class="p-micro">Reset</span>
-      <p class="small">Reset this profile: clears its progress, settings and the games it downloaded. Reset everything: the app goes back to how it is for someone opening it the first time, all profiles included.</p>
+      <p class="small">Reset this profile: clears its progress, its settings and the downloaded games no other profile uses. Reset everything: the app goes back to how it is for someone opening it the first time, all profiles included.</p>
       <div class="acts"><button class="p-btn ghost" data-d="resetprof">${S.arm === 'rp' ? 'Tap again to reset ' + esc(cur.name) : 'Reset this profile'}</button><button class="p-btn danger" data-d="resetall">${S.arm === 'ra' ? 'Tap again: erase everything' : 'Reset everything'}</button></div></div>`;
   }
   function download(obj, name) {
@@ -86,17 +103,18 @@ export function createDataPanel(x) {
   el().addEventListener('click', async (e) => {
     const b = e.target.closest('[data-d]'); if (!b) return;
     const a = b.dataset.d, v = b.dataset.v, m = meta();
-    if (a === 'switch') return switchTo(v);
+    if (a === 'switch') return switchTo(v, (t) => toast(t, 'warn'));
     if (a === 'addprof') { const n = (el().querySelector('#newprof').value || '').trim(); if (!n) return toast('Type a name first.', 'warn'); const id = 'p' + Date.now().toString(36); m.list.push({ id, name: n.slice(0, 40), created: Date.now() }); saveMeta(m); toast(`Profile ${n} added. Switch to it to start fresh.`, 'check'); return draw(); }
     if (a === 'rename') { const inp = el().querySelector('#newprof'), n = (inp.value || '').trim(); if (!n) { inp.focus(); return toast('Type the new name in the box, then press Rename.', 'info'); } m.list.find((p) => p.id === v).name = n.slice(0, 40); saveMeta(m); return draw(); }
-    if (a === 'delprof') { if (!arm('del' + v)) return; let bundle = {}; try { bundle = JSON.parse(localStorage.getItem(BUNDLE + v) || '{}'); } catch (er) { /* empty */ } for (const u of usersOf(bundle)) await Data.clear(u); localStorage.removeItem(BUNDLE + v); m.list = m.list.filter((p) => p.id !== v); saveMeta(m); toast('Profile deleted.', 'trash'); return refresh(); }
+    if (a === 'delprof') { if (!arm('del' + v)) return; for (const u of onlyUsedBy(v)) await Data.clear(u); localStorage.removeItem(BUNDLE + v); m.list = m.list.filter((p) => p.id !== v); saveMeta(m); toast('Profile deleted.', 'trash'); return refresh(); }
     if (a === 'delplayer') { if (!arm('pl' + v)) return; await Data.clear(v); toast(`${v}'s games removed from this device.`, 'trash'); return refresh(); }
+    if (a === 'freeup') { const n = x.freeSpace ? x.freeSpace() : 0; toast(n > 0 ? `Freed ${kb(n)}. Reviews are worked out again when you open them.` : 'No saved engine reviews to remove.', n > 0 ? 'check' : 'info'); return refresh(); }
     if (a === 'persist') { const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; toast(ok ? 'Protected.' : 'The browser said no (it often grants this after you use the app for a while, or once it is installed).', ok ? 'check' : 'warn'); return refresh(); }
     if (a === 'export') return exportNow(false);
     if (a === 'exportall') return exportNow(true);
     if (a === 'cancel') { S.pending = null; return draw(); }
-    if (a === 'dorestore') { const p = S.pending.data; clearPersonal(); restore(p.storage); for (const pl of p.players || []) await Data.importPlayer(pl); S.pending = null; toast('Restored. Reloading.', 'check'); return setTimeout(() => location.reload(), 600); }
-    if (a === 'resetprof') { if (!arm('rp')) return; for (const u of usersOf(snapshot())) await Data.clear(u); clearPersonal(); return location.reload(); }
+    if (a === 'dorestore') { const p = S.pending.data; try { replaceAll(keys(), entries(p.storage)); } catch (er) { S.pending = null; draw(); return toast(isFull(er) ? FULL : 'That backup could not be restored, so nothing was changed.', 'warn'); } freeze(); for (const pl of p.players || []) await Data.importPlayer(pl); S.pending = null; toast('Restored. Reloading.', 'check'); return setTimeout(() => location.reload(), 600); }
+    if (a === 'resetprof') { if (!arm('rp')) return; for (const u of onlyUsedBy(m.active)) await Data.clear(u); clearPersonal(); freeze(); return location.reload(); }
     if (a === 'resetall') { if (!arm('ra')) return; Object.keys(localStorage).filter((k) => k.startsWith('mcm.') || k === 'ui-appearance').forEach((k) => localStorage.removeItem(k)); await Data.deleteAll(); try { (await caches.keys()).filter((k) => k.startsWith('mcm-')).forEach((k) => caches.delete(k)); } catch (er) { /* none */ } return setTimeout(() => location.reload(), 300); }
   });
   el().addEventListener('change', async (e) => {

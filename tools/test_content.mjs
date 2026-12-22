@@ -38,6 +38,20 @@ for (const s of sets) { ok(s.lines.length >= 4, `set ${s.id}: ${s.lines.length} 
 J('playbook_templates.json').forEach((p) => p.chapters.forEach((c) => ok(sid.has(c.set) && sets.find((s) => s.id === c.set).color === c.color, `template ${p.id}: ${c.set}`)));
 // ---- glossary ----
 const gl = J('glossary.json').terms; gl.forEach((t) => { ok(t.text, `glossary ${t.term}`); if (t.lesson) ok(ids.has(t.lesson), `glossary ${t.term}: lesson ${t.lesson}`); });
+// ---- does the text fit the position? (added after an outside review on 2026-12-22 found errors that legal moves alone do not show) ----
+// 1. The side to move may not be able to take the king. 2. Nothing big is free on move one of an ending. 3. Puzzles have the
+// themes their lesson promises. 4. A piece named on a square is there. 5. A trap note belongs to one move only.
+const flip = (fen) => { const p = fen.split(' '); p[1] = p[1] === 'w' ? 'b' : 'w'; p[3] = '-'; return p.join(' '); };
+const legalPos = (fen) => { const c = new Chess(); return !c.load(flip(fen)) || !c.in_check(); };
+const fens = (o, out = []) => { if (Array.isArray(o)) o.forEach((x) => fens(x, out)); else if (o && typeof o === 'object') { if (typeof o.fen === 'string') out.push(o.fen); Object.values(o).forEach((x) => fens(x, out)); } return out; };
+ac.lessons.forEach((l) => fens(l).filter((f) => /k/.test(f.split(' ')[0]) && /K/.test(f.split(' ')[0])).forEach((f) => ok(legalPos(f), `${l.id}: impossible position ${f}`)));
+const guarded = (fen, from, to) => { const c = new Chess(fen); c.move({ from, to, promotion: 'q' }); return c.moves({ verbose: true }).some((m) => m.to === to); };
+ac.lessons.forEach((l) => l.tasks.filter((t) => t.type === 'tb').forEach((t) => new Chess(t.fen).moves({ verbose: true }).filter((m) => m.captured && m.captured !== 'p').forEach((m) => ok(guarded(t.fen, m.from, m.to), `${l.id}: ${m.san} wins a free piece at once`))));
+const PROMISE = { 'sac-for-mate': ['sacrifice', 'mateIn2'], 'quiet-moves': ['quietMove', 'middlegame'] };
+Object.entries(PROMISE).forEach(([id, th]) => { const l = ac.lessons.find((x) => x.id === id); ok(l, `lesson ${id}`); l.tasks.filter((t) => t.type === 'puzzle').forEach((t) => th.forEach((x) => ok(t.themes.includes(x), `${id}: puzzle ${t.id} is not ${x}`))); });
+const PC = { king: 'k', queen: 'q', rook: 'r', bishop: 'b', knight: 'n', pawn: 'p' };
+ac.lessons.forEach((l) => l.tasks.filter((t) => t.type === 'show').forEach((t) => t.pages.forEach((p) => { if (!p.fen || p.fen.split(' ').length < 6) return; const c = new Chess(p.fen); for (const m of p.text.matchAll(/\bthe (king|queen|rook|bishop|knight|pawn) on ([a-h][1-8])/g)) { const at = c.get(m[2]); ok(at && at.type === PC[m[1]], `${l.id}: "${m[0]}" is not in ${p.fen}`); } })));
+traps.forEach((t) => { const n = t.notes.filter(Boolean); ok(new Set(n).size === n.length, `trap ${t.id}: one note on two moves`); });
 // ---- lesson links used by My patterns ----
 const ps = fs.readFileSync(R + 'js/patterns_stats.js', 'utf8'), links = [...ps.matchAll(/kind: 'lesson', id: '([^']+)'/g)].map((x) => x[1]);
 ok(links.length > 0, 'patterns: no lesson links found'); links.forEach((l) => ok(ids.has(l), `patterns_stats: lesson ${l}`));

@@ -64,7 +64,7 @@ lesson('pawns', 'triangle', 'Triangulation: lose a move on purpose', 'Take three
 lesson('rooks', 'cut-off', 'Cut the king off', 'One rook move can be worth three pawns: build a wall the king cannot cross.',
     ['In rook endings the first question is where the enemy king is. A rook on a file or a rank is a wall. If his king is on the wrong side of it, your pawn walks.',
      'Do it early, before the pawn moves. A king cut off by two files usually loses against a pawn on the 5th rank.'],
-    [play('8/6k1/8/3KP3/8/8/8/r4R2 w - - 0 1', 'w', 'win', 'promote', 'Your rook on the f-file keeps his king out. Bring the pawn home with your king.'),
+    [play('8/7k/8/3KP3/8/8/r7/6R1 w - - 0 1', 'w', 'win', 'promote', 'Your rook on the g-file keeps his king out, two files away from the pawn. Bring the pawn home with your king.'),
      quiz_tb('8/4k3/8/3KP3/8/8/r7/5R2 w - - 0 1', 'w', 'The black king stands in front of the pawn. What is the result with best play?', ['White wins', 'Draw', 'Black wins'], 'Draw', 'With the king in front of the pawn the defence is easy. Compare it with the first position: there the king was cut off.')],
     ['Our own text', 'Capablanca, Chess Fundamentals (1921), public domain', TBS])
 lesson('rooks', 'behind-passed', 'Rooks belong behind passed pawns', 'Behind your own pawn to push it, behind his pawn to stop it.',
@@ -221,7 +221,7 @@ lesson('structures', 'carlsbad', 'The Carlsbad structure', 'White\'s d4 and e3 a
     [show('The Carlsbad structure', [
         pawns_page('6k1/pp3ppp/2p5/3p4/3P4/4P3/PP3PPP/6K1 w - - 0 1', 'White: d4 and e3. Black: d5 and c6. The c-file is half-open for White, the e-file for Black.', hl=['d4', 'e3', 'd5', 'c6']),
         pawns_page('6k1/pp3ppp/2p5/1P1p4/3P4/4P3/P4PPP/6K1 b - - 0 1', 'The minority attack: b2-b4-b5. If Black takes, d5 is weak; if White takes on c6, the c6 pawn is weak.', arrows=['b5c6'], hl=['b5']),
-        pawns_page('6k1/p4ppp/2p5/3p4/3P4/4P3/P4PPP/6K1 w - - 0 1', 'After bxc6 bxc6 Black has a backward pawn on c6, on an open file. That is what White was playing for.', hl=['c6']),
+        pawns_page('6k1/p4ppp/2p5/3p4/3P4/4P3/P4PPP/6K1 w - - 0 1', 'After bxc6 bxc6 Black has a backward pawn on c6, on a half-open file: no white pawn stands in front of it. That is what White was playing for.', hl=['c6']),
         pawns_page('6k1/pp3ppp/2p5/3p4/3P4/4P3/PP3PPP/6K1 b - - 0 1', 'Black\'s side of the story: e4 for a knight, and the kingside.', hl=['e4'])]),
      quiz('6k1/pp3ppp/2p5/3p4/3P4/4P3/PP3PPP/6K1 w - - 0 1', 'Which pawn does White push for the minority attack?', ['The b-pawn', 'The h-pawn', 'The e-pawn'], 0, 'b2-b4-b5 attacks c6, the base of Black\'s chain.'),
      tapset('6k1/p4ppp/2p5/3p4/3P4/4P3/P4PPP/6K1 w - - 0 1', 'After the minority attack: tap the black pawn White will attack.', ['c6'], 'No pawn can defend c6 from behind any more. It stands on a half-open file.')],

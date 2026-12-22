@@ -46,7 +46,7 @@ export function createAcademy(x) {
   const el = () => $('#s-academy');
   const A = { lesson: null, t: 0, M: null, pick: null, review: false, misses: 0, tab: 'lessons', q: '', open: null, gq: '' };
   const side = (c) => (c === 'w' ? 'White' : 'Black');
-  const later = (ms, f) => setTimeout(f, ms);
+  const later = (ms, f) => { const M = A.M; setTimeout(() => { if (A.M === M) f(); }, ms); };   // a delayed step belongs to the task that started it
   const focus = () => setTimeout(() => boardIntoView && boardIntoView(), 50);
   const uci = (g, u) => g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' });
   const plain = (s) => s.replace(/[+#!?]/g, '');

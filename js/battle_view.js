@@ -7,7 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { CLASSES, isLight } from './battle_rules.js';
 import { createDuel, step, aiInput, DT, ARENA, TIME } from './battle_sim.js';
 import { sound } from './sound.js';
-import * as Packs from './packs.js';
+import { buildArena } from './arena3d.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyLook, loadKit } from './fighter_kit.js';
 import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
@@ -21,7 +21,18 @@ const SPECIAL = { lunge: '1H_Melee_Attack_Jump_Chop', bash: '1H_Melee_Attack_Cho
 const SPECIAL_T = { lunge: 0.5, bash: 0.45, bolt: 0.5, spin: 0.7, shot: 0.42, rally: 0.8 };
 const FILE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const SPECIAL_NAME = { lunge: 'Lunge', bash: 'Shield bash', bolt: 'Magic bolt', spin: 'Spin', shot: 'Crossbow', rally: 'Rally' };
+// Last touch on the picture (full level): a little more contrast, darker corners, fine film grain, and a short colour
+// split plus zoom blur when a heavy blow lands (uniform hit, 0 to 1).
+const GRADE = {
+  uniforms: { tDiffuse: { value: null }, hit: { value: 0 }, t: { value: 0 } },
+  vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float hit, t; varying vec2 u; void main(){ vec2 d = u - 0.5; float r = dot(d, d);
+    vec3 c = texture2D(tDiffuse, u).rgb; if (hit > 0.01) { vec2 o = d * hit * 0.035; vec3 z = vec3(0.0); for (int i = 0; i < 5; i++) { vec2 q = u - o * float(i) * 0.35; z += vec3(texture2D(tDiffuse, q + o * 0.35).r, texture2D(tDiffuse, q).g, texture2D(tDiffuse, q - o * 0.35).b); } c = mix(c, z / 5.0, min(1.0, r * 7.0)); }
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.35); float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 1.12); c *= 1.0 - 0.42 * smoothstep(0.16, 0.62, r * 1.25);
+    c += (fract(sin(dot(gl_FragCoord.xy + t * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022; gl_FragColor = vec4(c, 1.0); }`,
+};
 const ONCE = new Set(['attack', 'special', 'hit', 'stun', 'blockhit', 'dodge', 'dead', 'win']);
+function blobTexture() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.45, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); }
 export const preloadBattle = () => load('anims');
 
 // opts: { duel (from setupDuel), you: 'att' | 'def' | null, skill (computer 0 to 1), gfx: 'phone' | 'full', names: { att, def } }
@@ -48,31 +59,19 @@ export async function runDuel(opts) {
   try { renderer = new THREE.WebGLRenderer({ antialias: full, powerPreference: full ? 'high-performance' : 'default' }); }
   catch (e) { el.remove(); throw e; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, full ? 2 : 1.5));
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = full ? 0.8 : 1.0;
-  if (full) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  if (full) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; }
   el.prepend(renderer.domElement); renderer.domElement.className = 'bt-canvas';
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07070c); scene.fog = new THREE.Fog(0x07070c, 14, 30);
-  const cam = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xcfd8ff, 0x231a2e, full ? 0.7 : 1.4));
-  const sun = new THREE.DirectionalLight(0xffffff, full ? 2.2 : 1.8); sun.position.set(-4, 9, 6); scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x8a6cff, 1.2); rim.position.set(5, 4, -6); scene.add(rim);
-  if (full) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 6, bottom: -2 }); }
-  // Floor: the square they fight on, as a big tile, inside a ring of board squares
-  const light = isLight(duel.square);
-  const tile = new THREE.Mesh(new THREE.BoxGeometry(ARENA * 2 + 2.4, 0.3, 5.5), new THREE.MeshStandardMaterial({ color: light ? 0xb3a892 : 0x3a2f2a, roughness: 0.7, metalness: 0.0 }));
-  tile.position.y = -0.15; tile.receiveShadow = true; scene.add(tile);
-  const ring = new THREE.Group();
-  for (let i = -6; i <= 6; i++) for (const z of [-4.2, 4.2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.25, 2.6), new THREE.MeshStandardMaterial({ color: (i + (z > 0 ? 1 : 0)) % 2 ? 0xb3a892 : 0x3a2f2a, roughness: 0.6 })); m.position.set(i * 2, -0.2, z); m.receiveShadow = true; ring.add(m); }
-  scene.add(ring);
-  const glow = new THREE.Mesh(new THREE.RingGeometry(ARENA + 1.1, ARENA + 1.25, 64), new THREE.MeshBasicMaterial({ color: 0x9b6bff, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-  glow.rotation.x = -Math.PI / 2; glow.scale.set(1, 0.42, 1); glow.position.y = 0.01; scene.add(glow);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, 0.5, 140);
+  $('#bt-banner').textContent = 'Entering the arena'; $('#bt-banner').classList.add('show');
+  // The place: a castle courtyard at dusk for light squares, at night for dark squares (js/arena3d.js).
+  const arena = await buildArena(renderer, { mood: isLight(duel.square) ? 'dusk' : 'night', full }); arena.light(scene);
   let composer = null;
   if (full) {
     try {
-      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { HDRLoader }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('three/addons/loaders/HDRLoader.js')]);
-      const hdr = await new HDRLoader().loadAsync(await Packs.sceneUrl('castle', 'light')); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.3;
-      const back = await new THREE.TextureLoader().loadAsync(await Packs.sceneUrl('castle', 'back')); back.colorSpace = THREE.SRGBColorSpace; back.mapping = THREE.EquirectangularReflectionMapping; scene.background = back; scene.backgroundBlurriness = Packs.blurAmount(); scene.backgroundIntensity = 0.55; scene.fog = null;
-      composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.3, 0.4, 0.92)); composer.addPass(new OutputPass());
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass'].map((n) => import(`three/addons/postprocessing/${n}.js`)));
+      composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 4 }));
+      composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.42, 0.55, 0.95)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); composer.grade = composer.passes[composer.passes.length - 1];
     } catch (e) { composer = null; }
   }
 
@@ -89,6 +88,7 @@ export async function runDuel(opts) {
   const kit = (duel.att.look || duel.def.look) ? await loadKit(loader) : null;
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
   const srcRig = (c0 || c1) ? skClone((await load('w_rook')).scene) : null;
+  const blobG = new THREE.PlaneGeometry(2.1, 1.15).rotateX(-Math.PI / 2), blobM = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, color: 0x000000, opacity: full ? 0.5 : 0.75, fog: false });
   const F = [g0, g1].map((g, i) => {
     const f = i === 0 ? duel.att : duel.def, cs = i === 0 ? c0 : c1;
     const root = cs || (f.look ? applyLook(skClone(g.scene), f.look, kit) : g.scene); const obj = new THREE.Group(); obj.add(root);
@@ -100,10 +100,10 @@ export async function runDuel(opts) {
     const mixer = new THREE.AnimationMixer(root), acts = {};
     const rt = cs ? makeRetargeter(srcRig, cs, animG.animations) : null;
     const get = (n) => { if (!acts[n]) { const c = rt ? rt.clip(n) : clips[n]; if (c) acts[n] = mixer.clipAction(c); } return acts[n]; };
-    return { obj, root, mixer, get, cur: null, curKey: '', type: f.type, champ: !!cs };
+    const blob = new THREE.Mesh(blobG, blobM); blob.position.y = 0.012; blob.renderOrder = 1; scene.add(blob);   // soft contact shadow: keeps the feet on the ground, phones included
+    return { obj, root, mixer, get, cur: null, curKey: '', type: f.type, champ: !!cs, blob };
   });
-  scene.add(new THREE.Object3D());
-  const shotMeshes = [];
+    const shotMeshes = [];
   const sparks = [];
   const sparkGeo = new THREE.SphereGeometry(0.05, 6, 4);
   function burst(x, y, color, n = 10) {
@@ -156,7 +156,7 @@ export async function runDuel(opts) {
       if (V.cur && V.cur !== a) a.crossFadeFrom(V.cur, key === 'dead' ? 0.12 : 0.08, false);
       a.play(); V.cur = a; V.curKey = key;
     }
-    V.obj.position.x = st.x; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    V.obj.position.x = st.x; V.blob.position.x = st.x; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     V.root.traverse((o) => { if (o.isMesh && o.material && o.material.emissive && (V.type !== 'k' || V.champ)) o.material.emissiveIntensity = st.flash > 0 ? 1 : 0; });
     V.mixer.update(dt);
   }
@@ -168,19 +168,27 @@ export async function runDuel(opts) {
     $('#bt-time').textContent = Math.max(0, TIME - S.t).toFixed(0);
     if (youIdx >= 0) { const st = S.f[youIdx], sp = $('#bt-sp'); sp.disabled = st.cool > 0; sp.style.setProperty('--cd', st.cool > 0 ? (st.cool / st.C.special.cool).toFixed(3) : 0); }
   }
+  // Smooth first: when frames come too slowly for most of a second, draw fewer pixels (up to three steps down, never up).
+  const RATIO = full ? [2, 1.5, 1.15, 0.9] : [1.5, 1.2, 0.95, 0.75]; let level = 0, slow = 0, seen = 0;
+  while (level < 3 && RATIO[level] > (devicePixelRatio || 1) && RATIO[level + 1] >= (devicePixelRatio || 1)) level++;
+  function pace(ms) {
+    if (++seen < 30 || ms > 400) return; slow = Math.max(0, slow + (ms > 24 ? 1 : -1)); if (slow < 40 || level >= 3) return;
+    level++; slow = 0; seen = 0; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, RATIO[level])); if (composer) composer.setPixelRatio(renderer.getPixelRatio()); if (level >= 2) arena.lighter(); fit();
+  }
   function fit() {
     const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
     if (composer) composer.setSize(w, h);
   }
   const ro = new ResizeObserver(fit); ro.observe(el); fit();
+  const view = { x: 0, d: 7 }; let now2 = 0;
   function placeCam(dt) {
-    const a = S.f[0].x, b = S.f[1].x, mid = (a + b) / 2, spread = Math.abs(a - b);
-    const portrait = cam.aspect < 1, fov = portrait ? 58 : 38;
+    const a = S.f[0].x, b = S.f[1].x, mid = (a + b) / 2, portrait = cam.aspect < 1, fov = portrait ? 50 : 32;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
-    const half = spread / 2 + (portrait ? 1.3 : 1.8), need = half / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cam.aspect);
-    const dist = Math.min(portrait ? 16 : 22, Math.max(portrait ? 7 : 8.5, need));
-    cam.position.lerp(new THREE.Vector3(mid, 1.7 + dist * 0.12, dist), Math.min(1, dt * 4)); cam.lookAt(mid, portrait ? 1.25 : 0.95, 0);
-    if (scene.fog) { scene.fog.near = dist + 4; scene.fog.far = dist + 24; }
+    // Pull back fast so nobody leaves the picture, come closer slowly.
+    view.x += (mid - view.x) * (1 - Math.exp(-dt * 7));
+    const half = Math.max(Math.abs(a - view.x), Math.abs(b - view.x)) + (portrait ? 0.95 : 1.3), need = half / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cam.aspect) + 0.2;
+    const dist = Math.min(portrait ? 22 : 15, Math.max(portrait ? 6.2 : 6.1, need)); view.d += (dist - view.d) * (1 - Math.exp(-dt * (dist > view.d ? 14 : 2.4)));
+    cam.position.set(view.x + Math.sin(now2 * 0.4) * 0.06, (portrait ? 1.5 : 1.02) + view.d * 0.055 + Math.sin(now2 * 0.53) * 0.03, view.d); cam.lookAt(view.x, portrait ? 1.2 : 1.12 + (view.d - 6) * 0.02, 0);
   }
   // ----- the fight -----
   const banner = (t, cls = '') => { const b = $('#bt-banner'); b.textContent = t; b.className = 'bt-banner ' + cls; };
@@ -191,12 +199,12 @@ export async function runDuel(opts) {
   return await new Promise((resolve) => {
     function finish() {
       ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
-      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); renderer.dispose(); el.remove();
+      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
       const W = S.f[S.winner === 'att' ? 0 : 1];
       resolve({ winner: S.winner, left: Math.min(1, W.hp / W.C.hp) });
     }
     renderer.setAnimationLoop(() => {
-      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; phaseT += dt;
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); pace(now - last); last = now; phaseT += dt;
       if (phase === 'intro') {
         if (phaseT > 2.2) { phase = 'count'; phaseT = 0; }
       } else if (phase === 'count') {
@@ -228,8 +236,8 @@ export async function runDuel(opts) {
       for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) { scene.remove(sparks[i].m); sparks.splice(i, 1); }
       const frozen = S.freeze > 0; animate(0, frozen ? 0 : dt); animate(1, frozen ? 0 : dt); hud(); placeCam(dt);
       if (shake > 0) { cam.position.x += (Math.random() - 0.5) * 0.25 * shake * shake; cam.position.y += (Math.random() - 0.5) * 0.18 * shake * shake; shake = Math.max(0, shake - dt * 2.2); }
-      glow.material.opacity = 0.25 + 0.12 * Math.sin(now / 400);
-      if (composer) composer.render(); else renderer.render(scene, cam);
+      now2 = now / 1000; arena.update(now2, dt, view.x);
+      if (composer) { composer.grade.uniforms.t.value = now2 % 10; composer.render(); } else renderer.render(scene, cam);
     });
   });
 }

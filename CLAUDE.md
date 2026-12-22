@@ -206,6 +206,11 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Tests: node tools/test_data_safety.mjs (run after any change to storage, profiles, openings or playbooks);
   test_content.mjs now also checks that text, puzzles and positions fit each other. Never take a replacement position from
   a reviewer without the tablebase or engine: one suggested "fix" was a draw.
+- 3D upgrade (2026-12-22, "look and move like a real 2026 game"; ranked list and log in FLOW My-Chess-Mentor/3D-Upgrade/):
+  Fight arena: js/arena3d.js, all built in code: chessboard floor, colonnade, statues, banners, fire bowls, mist, sky; mood
+  dusk (light squares) or night (dark squares); light(scene) makes the reflections from the arena itself. Lighting rule: stage
+  darker and hazier than the fighters, bright sky behind them, two strong lights from behind. battle_view.js: GRADE pass,
+  camera pulls back fast and closes slowly, pace() lowers the resolution when a device is slow (never raises it).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { fallbackStyle, loadStyle } from './board3d_assets.js';
 
 const MOODS = {
-  dusk: { zenith: 0x1b1a3e, mid: 0x6a3f63, horizon: 0xf0935a, sun: 0xffd9a0, fog: 0x86606a, key: 0xffe3c2, keyI: 2.7, rimL: 0xffa45c, rimLI: 4.2, rimR: 0x9a86ff, rimRI: 3.0, sky: 0xb9a3c9, ground: 0x4a3230, hemi: 0.75, stoneA: [112, 100, 92], stoneB: [44, 38, 46], wall: [128, 112, 104], sunPos: [0.16, 0.13, -1], cloud: 0.55, env: 0.75, haze: 0xffa56b },
-  night: { zenith: 0x050816, mid: 0x13224a, horizon: 0x2c5688, sun: 0xb9d4ff, fog: 0x223856, key: 0xe6ecff, keyI: 2.5, rimL: 0x74b4ff, rimLI: 4.0, rimR: 0xff8a4a, rimRI: 3.0, sky: 0x8aa6d6, ground: 0x2a2230, hemi: 0.7, stoneA: [92, 98, 114], stoneB: [32, 34, 48], wall: [92, 98, 114], sunPos: [-0.2, 0.2, -1], cloud: 0.6, env: 0.7, haze: 0x7fb4ff },
+  dusk: { zenith: 0x1b1a3e, mid: 0x6a3f63, horizon: 0xf0935a, sun: 0xffd9a0, fog: 0x86606a, key: 0xfff0de, keyI: 3.6, rimL: 0xffb27a, rimLI: 3.0, rimR: 0x9a86ff, rimRI: 2.2, sky: 0xb9a3c9, ground: 0x4a3230, hemi: 0.95, stoneA: [112, 100, 92], stoneB: [44, 38, 46], wall: [128, 112, 104], sunPos: [0.16, 0.13, -1], cloud: 0.55, env: 0.75, haze: 0xffa56b },
+  night: { zenith: 0x050816, mid: 0x13224a, horizon: 0x2c5688, sun: 0xb9d4ff, fog: 0x223856, key: 0xe6ecff, keyI: 3.5, rimL: 0x86bcff, rimLI: 3.0, rimR: 0xff9a5c, rimRI: 1.9, sky: 0x8aa6d6, ground: 0x2a2230, hemi: 0.95, stoneA: [92, 98, 114], stoneB: [32, 34, 48], wall: [92, 98, 114], sunPos: [-0.2, 0.2, -1], cloud: 0.6, env: 0.7, haze: 0x7fb4ff },
 };
 
 // ---------- small tools ----------
@@ -198,7 +198,7 @@ export async function buildArena(renderer, { mood = 'dusk', full = true } = {}) 
     fragmentShader: 'varying float a; void main(){ float d = length(gl_PointCoord - 0.5); float k = smoothstep(0.5, 0.0, d); gl_FragColor = vec4(vec3(1.0, 0.5, 0.16) * 1.9, k * max(a, 0.0)); }' })); embers.frustumCulled = false; embers.renderOrder = 6; G.add(embers);
 
   // ----- lights -----
-  const key = new THREE.DirectionalLight(M.key, M.keyI); key.position.set(-3.2, 6.2, 7.5);
+  const key = new THREE.DirectionalLight(M.key, M.keyI); key.position.set(-3.2, 5.4, 8);
   if (full) { key.castShadow = true; key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -7.5, right: 7.5, top: 5.5, bottom: -5, near: 0.5, far: 26 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 3; }
   const rimL = new THREE.DirectionalLight(M.rimL, M.rimLI); rimL.position.set(-5.2, 5.6, -7);
   if (full) { rimL.castShadow = true; rimL.shadow.mapSize.set(1024, 1024); Object.assign(rimL.shadow.camera, { left: -7, right: 7, top: 5, bottom: -5, near: 5.6, far: 24 }); rimL.shadow.bias = -0.0006; rimL.shadow.normalBias = 0.03; rimL.shadow.radius = 4; } const rimR = new THREE.DirectionalLight(M.rimR, M.rimRI); rimR.position.set(6.5, 3.6, -5.5);

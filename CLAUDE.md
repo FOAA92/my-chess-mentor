@@ -211,6 +211,10 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   dusk (light squares) or night (dark squares); light(scene) makes the reflections from the arena itself. Lighting rule: stage
   darker and hazier than the fighters, bright sky behind them, two strong lights from behind. battle_view.js: GRADE pass,
   camera pulls back fast and closes slowly, pace() lowers the resolution when a device is slow (never raises it).
+  Champions materials: js/fighter_look.js dress(root, { army, type, full }) sorts each painted picture by colour into gold,
+  plate, steel, bone, leather, cloth and glow (metal, shine, relief, light in the eyes), once, at load; also holds the hit
+  flash and the burn-away effect. Any new shader on fighters must guard against invalid normals: one bad pixel blackens the
+  whole picture through the bloom pass.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

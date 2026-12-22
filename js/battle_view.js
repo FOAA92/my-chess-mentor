@@ -10,6 +10,7 @@ import { sound } from './sound.js';
 import { buildArena } from './arena3d.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyLook, loadKit } from './fighter_kit.js';
+import { dress } from './fighter_look.js';
 import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -71,7 +72,7 @@ export async function runDuel(opts) {
     try {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass'].map((n) => import(`three/addons/postprocessing/${n}.js`)));
       composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 4 }));
-      composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.42, 0.55, 0.95)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); composer.grade = composer.passes[composer.passes.length - 1];
+      composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.36, 0.55, 1.0)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); composer.grade = composer.passes[composer.passes.length - 1];
     } catch (e) { composer = null; }
   }
 
@@ -97,11 +98,14 @@ export async function runDuel(opts) {
     obj.scale.setScalar(big);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; if (f.type === 'k' && !cs && o.material) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(f.color === 'w' ? 0x3a2a00 : 0x200a3a); } } });
     scene.add(obj);
+    // Champions get full materials (js/fighter_look.js); standard fighters keep their flat paint and a warm flash.
+    const look = cs ? dress(cs, { army: base(f), type: f.type, full }) : null, mats = [];
+    if (!look) root.traverse((o) => { if (o.isMesh && o.material) { o.material = o.material.clone(); const k = f.type === 'k' && o.material.emissive && o.material.emissive.getHex(); o.material.userData.rest = k ? 1 : 0; if (!k) o.material.emissive = new THREE.Color(0xff7a3a); o.material.emissiveIntensity = o.material.userData.rest; mats.push(o.material); } });
     const mixer = new THREE.AnimationMixer(root), acts = {};
     const rt = cs ? makeRetargeter(srcRig, cs, animG.animations) : null;
     const get = (n) => { if (!acts[n]) { const c = rt ? rt.clip(n) : clips[n]; if (c) acts[n] = mixer.clipAction(c); } return acts[n]; };
     const blob = new THREE.Mesh(blobG, blobM); blob.position.y = 0.012; blob.renderOrder = 1; scene.add(blob);   // soft contact shadow: keeps the feet on the ground, phones included
-    return { obj, root, mixer, get, cur: null, curKey: '', type: f.type, champ: !!cs, blob };
+    return { obj, root, mixer, get, cur: null, curKey: '', type: f.type, champ: !!cs, blob, look, mats };
   });
     const shotMeshes = [];
   const sparks = [];
@@ -157,12 +161,9 @@ export async function runDuel(opts) {
       a.play(); V.cur = a; V.curKey = key;
     }
     V.obj.position.x = st.x; V.blob.position.x = st.x; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    V.root.traverse((o) => { if (o.isMesh && o.material && o.material.emissive && (V.type !== 'k' || V.champ)) o.material.emissiveIntensity = st.flash > 0 ? 1 : 0; });
+    if (V.look) V.look.flash(Math.max(0, st.flash / 0.18)); else V.mats.forEach((m) => { m.emissiveIntensity = st.flash > 0 ? 0.55 * st.flash / 0.18 : m.userData.rest; });
     V.mixer.update(dt);
   }
-  // red flash on hit needs own materials
-  F.forEach((V) => V.root.traverse((o) => { if (o.isMesh && (V.type !== 'k' || V.champ)) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xff2a2a); o.material.emissiveIntensity = 0; } }));
-
   function hud() {
     S.f.forEach((st, i) => { const p = Math.max(0, st.hp / st.max); $('#bt-hp' + i).style.width = (p * 100).toFixed(2) + '%'; $('#bt-n' + i).textContent = `${st.hp.toFixed(2)} / ${st.max.toFixed(2)}`; });
     $('#bt-time').textContent = Math.max(0, TIME - S.t).toFixed(0);
@@ -199,7 +200,7 @@ export async function runDuel(opts) {
   return await new Promise((resolve) => {
     function finish() {
       ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
-      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
+      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); F.forEach((V) => V.look && V.look.dispose()); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
       const W = S.f[S.winner === 'att' ? 0 : 1];
       resolve({ winner: S.winner, left: Math.min(1, W.hp / W.C.hp) });
     }

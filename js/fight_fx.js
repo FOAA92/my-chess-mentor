@@ -71,7 +71,7 @@ export function createFx(scene, { full = true, dust = 0x9a8878 } = {}) {
   const api = {
     // dir: the way the blow travels. Steel throws hot sparks; bones and plate throw the armour's own colour as chips.
     hit(x, y, dir, heavy, color = 0xffb060, chips = 0xfff0d8) {
-      burst(x, y, 0.45, heavy ? 2.3 : 1.25, 0xfff2dc, heavy ? 0.2 : 0.14); flare(x, y, 0.4, heavy ? 2.8 : 1.5, color, heavy ? 0.3 : 0.2); if (heavy) ring(x, y, 0.42, 1.5, color, 0.32);
+      burst(x, y, 0.45, heavy ? 1.8 : 1.1, 0xfff2dc, heavy ? 0.2 : 0.14); flare(x, y, 0.4, heavy ? 2.3 : 1.4, color, heavy ? 0.3 : 0.2); if (heavy) ring(x, y, 0.42, 1.5, color, 0.32);
       sparks(x, y, 0.4, dir, heavy ? (full ? 34 : 18) : (full ? 16 : 9), heavy ? 9 : 6.2, color, 0.75); sparks(x, y, 0.4, dir, heavy ? 10 : 4, heavy ? 5 : 3.6, chips, 1.1, 14, 1.8);
       if (heavy) for (let i = 0; i < (full ? 5 : 3); i++) puff(x + dir * 0.3, 0.1, dir * 1.6, 1);
     },
@@ -96,10 +96,13 @@ export function createFx(scene, { full = true, dust = 0x9a8878 } = {}) {
 // for one that is part of the body mesh (then: the farthest point that moves only with that hand).
 export function weaponTip(root, side = 'Right') {
   let hand = null, skin = null; root.traverse((o) => { if (o.isBone && !hand && (o.name.endsWith(side + 'Hand') || o.name === (side === 'Right' ? 'handslotr' : 'handslotl'))) hand = o; if (o.isSkinnedMesh && !skin) skin = o; }); if (!hand) return null;
-  root.updateMatrixWorld(true); const inv = hand.matrixWorld.clone().invert(), v = new THREE.Vector3(), best = new THREE.Vector3(); let far = 0;
-  const scale = new THREE.Vector3().setFromMatrixScale(hand.matrixWorld).x; const test = () => { const d = v.lengthSq(); if (d > far) { far = d; best.copy(v); } };
+  root.updateMatrixWorld(true); const inv = hand.matrixWorld.clone().invert(), v = new THREE.Vector3(), best = new THREE.Vector3(); let far = 0; const pts = [];
+  const scale = new THREE.Vector3().setFromMatrixScale(hand.matrixWorld).x; const test = () => { pts.push(v.clone()); const d = v.lengthSq(); if (d > far) { far = d; best.copy(v); } };
   hand.children.forEach((c) => c.traverse((o) => { if (!o.isMesh || o.isSkinnedMesh) return; const p = o.geometry.attributes.position, m = inv.clone().multiply(o.matrixWorld); for (let i = 0; i < p.count; i += 3) { v.fromBufferAttribute(p, i).applyMatrix4(m); test(); } }));
   if (!far && skin && hand.name.endsWith('Hand')) { const bi = skin.skeleton.bones.indexOf(hand), g = skin.geometry, p = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight; for (let i = 0; i < p.count; i += 2) { let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k); if (w < 0.98) continue; v.fromBufferAttribute(p, i); skin.applyBoneTransform(i, v); v.applyMatrix4(skin.matrixWorld).applyMatrix4(inv); test(); } }
+  // held in the middle (spear, long hammer): the head is the end with more to it, not simply the longer end
+  const ax = best.clone().normalize(); let back = 0; pts.forEach((p) => { back = Math.max(back, -p.dot(ax)); });
+  if (back * back > far * 0.16) { const F = Math.sqrt(far), bulk = (sg, L) => { let n = 0; pts.forEach((p) => { const d = p.dot(ax) * sg; if (d > L * 0.72) n += p.clone().addScaledVector(ax, -p.dot(ax)).length(); }); return n; }; if (bulk(-1, back) > bulk(1, F) * 1.5) { best.copy(ax).multiplyScalar(-back); far = back * back; } }
   const len = Math.sqrt(far) * scale; if (len < 0.05) return null;
   return { hand, local: best, length: len };
 }

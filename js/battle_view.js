@@ -11,6 +11,7 @@ import { buildArena } from './arena3d.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyLook, loadKit } from './fighter_kit.js';
 import { dress } from './fighter_look.js';
+import { createMotion } from './fighter_motion.js';
 import { createFx, weaponTip } from './fight_fx.js';
 import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
 
@@ -113,7 +114,9 @@ export async function runDuel(opts) {
     // ----- effects: js/fight_fx.js; each army has its own colour of magic -----
   const fx = createFx(scene, { full, dust: arena.mood.stoneA.reduce((n, c) => (n << 8) | Math.min(255, c * 1.25 | 0), 0) });
   const MAGIC = { w: 0xb46cff, b: 0x4dff7a }, magic = (i) => MAGIC[base(i ? duel.def : duel.att)] || MAGIC.w, CHIPS = { w: 0xf4e6c8, b: 0xd9ccb0 };
-  const tips = F.map((V) => weaponTip(V.root) || weaponTip(V.root, 'Left')), va = new THREE.Vector3(), vb = new THREE.Vector3();
+  const tips = F.map((V) => weaponTip(V.root) || weaponTip(V.root, 'Left'));
+  F.forEach((V, i) => { V.motion = V.champ ? createMotion(V.obj, V.root, V.type, tips[i]) : null; });   // Champions: own moves per piece (js/fighter_motion.js)
+  const va = new THREE.Vector3(), vb = new THREE.Vector3();
   function trails() {   // the ribbon shows only while the weapon is really swinging
     F.forEach((V, i) => { const T = tips[i], st = S.f[i]; if (!T) return; let on = 0; const C = st.C;
       if (st.act === 'attack') on = st.t > C.wind * 0.45 && st.t < C.wind + C.act + 0.1 ? 1 : 0; else if (st.act === 'special') on = /lunge|bash|spin/.test(C.special.kind) && st.t > 0.08 ? 1 : 0;
@@ -145,6 +148,9 @@ export async function runDuel(opts) {
     edge.clear(); return I;
   };
 
+  // The rules let fighters stand 1.15 apart. The Champions have a wide stance, so they are drawn a little further apart
+  // (drawing only: reach, hits and balance stay exactly as battle_sim.js says).
+  const roomy = F[0].motion || F[1].motion ? 0.34 : 0, seenX = (i) => S.f[i].x + roomy * (Math.sign(S.f[i].x - S.f[1 - i].x) || (i ? 1 : -1));
   // ----- animation choice -----
   function animate(i, dt) {
     const V = F[i], st = S.f[i], C = st.C;
@@ -166,9 +172,10 @@ export async function runDuel(opts) {
       if (V.cur && V.cur !== a) a.crossFadeFrom(V.cur, key === 'dead' ? 0.12 : 0.08, false);
       a.play(); V.cur = a; V.curKey = key;
     }
-    V.obj.position.x = st.x; V.blob.position.x = st.x; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const sx = seenX(i); V.obj.position.x = sx; V.blob.position.x = sx; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     if (V.look) V.look.flash(Math.max(0, st.flash / 0.18)); else V.mats.forEach((m) => { m.emissiveIntensity = st.flash > 0 ? 0.55 * st.flash / 0.18 : m.userData.rest; });
-    V.mixer.update(dt);
+    if (!V.motion || st.act === 'dead') V.mixer.update(dt);
+    if (V.motion) { V.motion.update(dt, Object.assign(V.seen ||= {}, st, { x: sx }), S.over); V.motion.steps().forEach(([x, z]) => { if (Math.abs(st.vx) > 1) fx.puff(x, z, -Math.sign(st.vx) * 0.3, 0.45, 0.22); }); }
   }
   function hud() {
     S.f.forEach((st, i) => { const p = Math.max(0, st.hp / st.max); $('#bt-hp' + i).style.width = (p * 100).toFixed(2) + '%'; $('#bt-n' + i).textContent = `${st.hp.toFixed(2)} / ${st.max.toFixed(2)}`; });
@@ -189,7 +196,7 @@ export async function runDuel(opts) {
   const ro = new ResizeObserver(fit); ro.observe(el); fit();
   const view = { x: 0, d: 7 }; let now2 = 0;
   function placeCam(dt) {
-    const a = S.f[0].x, b = S.f[1].x, mid = (a + b) / 2, portrait = cam.aspect < 1, fov = portrait ? 50 : 32;
+    const a = seenX(0), b = seenX(1), mid = (a + b) / 2, portrait = cam.aspect < 1, fov = portrait ? 50 : 32;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
     // Pull back fast so nobody leaves the picture, come closer slowly.
     view.x += (mid - view.x) * (1 - Math.exp(-dt * 7));
@@ -226,14 +233,14 @@ export async function runDuel(opts) {
           step(S, inp);
           for (const ev of S.events) {
             const st = S.f[ev.id];
-            const foe = S.f[1 - ev.id], way = Math.sign(st.x - foe.x) || 1, y = F[ev.id].type === 'p' ? 1.05 : 1.3;
-            if (ev.k === 'hit') { sound.play('hit'); fx.hit(st.x - way * 0.3, y + (Math.random() - 0.5) * 0.3, way, ev.heavy, 0xffa648, CHIPS[base(ev.id ? duel.def : duel.att)] || CHIPS.w); kick(way, ev.heavy ? 1 : 0.45); if (ev.id === youIdx && navigator.vibrate) try { navigator.vibrate(ev.heavy ? 60 : 30); } catch (e) { /* no vibration */ } }
-            else if (ev.k === 'block') { sound.play('block'); fx.block(st.x - way * 0.45, y, way); kick(way, 0.25); }
-            else if (ev.k === 'dodge') { sound.play('swing'); for (let k = 0; k < 3; k++) fx.puff(st.x, 0.15, st.dir * 0.9, 0.8); }
+            const foe = S.f[1 - ev.id], ex = seenX(ev.id), way = Math.sign(st.x - foe.x) || 1, y = F[ev.id].type === 'p' ? 1.05 : 1.3;
+            if (ev.k === 'hit') { sound.play('hit'); fx.hit(ex - way * 0.3, y + (Math.random() - 0.5) * 0.3, way, ev.heavy, 0xffa648, CHIPS[base(ev.id ? duel.def : duel.att)] || CHIPS.w); kick(way, ev.heavy ? 1 : 0.45); if (F[ev.id].motion) F[ev.id].motion.jolt(ev.heavy ? 1 : 0.55, way * -st.dir); if (ev.id === youIdx && navigator.vibrate) try { navigator.vibrate(ev.heavy ? 60 : 30); } catch (e) { /* no vibration */ } }
+            else if (ev.k === 'block') { sound.play('block'); fx.block(ex - way * 0.45, y, way); kick(way, 0.25); if (F[ev.id].motion) F[ev.id].motion.jolt(0.4, 1); }
+            else if (ev.k === 'dodge') { sound.play('swing'); if (F[ev.id].motion) F[ev.id].motion.hop(); for (let k = 0; k < 3; k++) fx.puff(ex, 0.15, st.dir * 0.9, 0.8); }
             else if (ev.k === 'swing') sound.play('swing');
-            else if (ev.k === 'shoot') { sound.play('shoot'); fx.cast(st.x + st.dir * 0.75, 1.28, magic(ev.id)); }
-            else if (ev.k === 'heal') { sound.play('heal'); fx.heal(st.x, magic(ev.id)); }
-            else if (ev.k === 'special' && ev.kind === 'spin') fx.slam(st.x);
+            else if (ev.k === 'shoot') { sound.play('shoot'); fx.cast(ex + st.dir * 0.75, 1.28, magic(ev.id)); }
+            else if (ev.k === 'heal') { sound.play('heal'); fx.heal(ex, magic(ev.id)); }
+            else if (ev.k === 'special' && ev.kind === 'spin') fx.slam(ex);
             else if (ev.k === 'ko') sound.play('ko');
           }
         }

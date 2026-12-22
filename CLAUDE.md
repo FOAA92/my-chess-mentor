@@ -218,6 +218,9 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Fight effects: js/fight_fx.js createFx (fixed pools: sparks, burst, ring, dust, weapon trails, bolts) and weaponTip(); each army
   has its magic colour (Heroic violet, Undead green). battle_view SCRUB pass removes invalid pixels before bloom.
   Retarget: floor motion follows body height, up and down follows leg length, feet planted in every frame.
+  Champions animation: js/fighter_motion.js createMotion (stance, three attacks, special, guard, victory per piece as key poses in
+  arm and leg lengths; springs between them; planted feet that step; two-bone reach for arms and legs; weapon aimed by
+  weaponTip). Timing follows battle_sim.js (wind, act, rec). The shared clips are only used for falling and in minigames.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

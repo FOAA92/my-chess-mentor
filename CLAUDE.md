@@ -168,7 +168,7 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
 - Champions HD (2026-12-21): Play > Your team = Champions HD (Heroic or Undead), the default team on every device
   (old saved 'heroes' moves over once, flag teamPicked in mcm.battle.v1). 12 fighters in assets/champions (cw_* Heroic,
   cb_* Undead skeletons, weapons as separate files, champions.json lists each fighter's file and held weapons, preview.jpg),
-  about 10 MB, loaded on the first Champions fight and kept in Cache Storage mcm-champions-v<version> (js/champions.js; bump version in champions.json when files change). Made on Remy's laptop:
+  about 10 MB, downloaded once on the first Champions fight with a progress bar (champions.js ensure()) and kept in Cache Storage mcm-champions-v<version> (js/champions.js; bump version in champions.json when files change). Made on Remy's laptop:
   FLUX.2 klein 4B sheets, TRELLIS.2 shapes, sheet painter, Make-It-Animatable rig, AI-made weapons (same chain from weapon sheets; Undead shield in code) (sources and scripts in
   FLOW My-Chess-Mentor/Fighters-Pilot). They use the KayKit clips through js/fighter_retarget.js (runtime retarget, done in the
   fighter's own frame). Minigames use them too (party3d.js, same retarget; standard fighters if they cannot load).

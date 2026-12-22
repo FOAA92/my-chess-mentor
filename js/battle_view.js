@@ -150,12 +150,13 @@ export async function runDuel(opts) {
 
   // The rules let fighters stand 1.15 apart. The Champions have a wide stance, so they are drawn a little further apart
   // (drawing only: reach, hits and balance stay exactly as battle_sim.js says).
-  const roomy = F[0].motion || F[1].motion ? 0.34 : 0, seenX = (i) => S.f[i].x + roomy * (Math.sign(S.f[i].x - S.f[1 - i].x) || (i ? 1 : -1));
+  let fallen = -1, thrown = 0, cheer = false;   // knockout: who fell, how far he was thrown, and when the winner starts to celebrate
+  const roomy = F[0].motion || F[1].motion ? 0.34 : 0, seenX = (i) => S.f[i].x + (i === fallen ? thrown : 0) + roomy * (Math.sign(S.f[i].x - S.f[1 - i].x) || (i ? 1 : -1));
   // ----- animation choice -----
   function animate(i, dt) {
     const V = F[i], st = S.f[i], C = st.C;
     let key = st.act, clip, dur = 0;
-    if (S.over && st.act !== 'dead') key = 'win';
+    if (cheer && st.act !== 'dead') key = 'win';
     if (key === 'idle') clip = (V.type === 'r' || V.type === 'k') ? '2H_Melee_Idle' : 'Idle';
     else if (key === 'walk') clip = 'Walking_A'; else if (key === 'back') clip = 'Walking_Backwards';
     else if (key === 'block') clip = 'Blocking'; else if (key === 'blockhit') { clip = 'Block_Hit'; dur = 0.3; }
@@ -174,8 +175,8 @@ export async function runDuel(opts) {
     }
     const sx = seenX(i); V.obj.position.x = sx; V.blob.position.x = sx; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     if (V.look) V.look.flash(Math.max(0, st.flash / 0.18)); else V.mats.forEach((m) => { m.emissiveIntensity = st.flash > 0 ? 0.55 * st.flash / 0.18 : m.userData.rest; });
-    if (!V.motion || st.act === 'dead') V.mixer.update(dt);
-    if (V.motion) { V.motion.update(dt, Object.assign(V.seen ||= {}, st, { x: sx }), S.over); V.motion.steps().forEach(([x, z]) => { if (Math.abs(st.vx) > 1) fx.puff(x, z, -Math.sign(st.vx) * 0.3, 0.45, 0.22); }); }
+    if (!V.motion) V.mixer.update(dt);
+    if (V.motion) { V.motion.update(dt, Object.assign(V.seen ||= {}, st, { x: sx }, hail === i ? { act: 'hail' } : S.over && S.winner !== (i ? 'def' : 'att') && st.act !== 'dead' ? { act: 'stun' } : null), cheer && S.winner === (i ? 'def' : 'att')); V.motion.steps().forEach(([x, z]) => { if (Math.abs(st.vx) > 1) fx.puff(x, z, -Math.sign(st.vx) * 0.3, 0.45, 0.22); }); }
   }
   function hud() {
     S.f.forEach((st, i) => { const p = Math.max(0, st.hp / st.max); $('#bt-hp' + i).style.width = (p * 100).toFixed(2) + '%'; $('#bt-n' + i).textContent = `${st.hp.toFixed(2)} / ${st.max.toFixed(2)}`; });
@@ -195,6 +196,10 @@ export async function runDuel(opts) {
   }
   const ro = new ResizeObserver(fit); ro.observe(el); fit();
   const view = { x: 0, d: 7 }; let now2 = 0;
+  // Film shots around the fight: { at: camera, to: what it looks at, tilt }. blend slides between a shot and the fight camera.
+  const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches, film = { on: 0, at: new THREE.Vector3(), to: new THREE.Vector3(), tilt: 0 }, look = new THREE.Vector3(); let shot = null, hail = -1;
+  const setShot = (at, to, tilt = 0, cut = false) => { shot = { at, to, tilt }; if (cut || film.on < 0.01) { film.at.set(...at); film.to.set(...to); film.tilt = tilt; film.on = 1; } };
+  const hero = (i, t, low = 0.95, near = 1) => { const x = seenX(i), d = S.f[i].dir, p = cam.aspect < 1 ? 1.25 : 1, h = F[i].type === 'p' ? 1.18 : F[i].type === 'r' ? 1.46 : 1.34; return [[x + d * (1.75 - t * 0.35) * near, low, (3.15 + t * 0.12) * near * p], [x + d * 0.12, h, 0]]; };
   function placeCam(dt) {
     const a = seenX(0), b = seenX(1), mid = (a + b) / 2, portrait = cam.aspect < 1, fov = portrait ? 50 : 32;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
@@ -202,28 +207,38 @@ export async function runDuel(opts) {
     view.x += (mid - view.x) * (1 - Math.exp(-dt * 7));
     const half = Math.max(Math.abs(a - view.x), Math.abs(b - view.x)) + (portrait ? 0.95 : 1.3), need = half / (Math.tan(THREE.MathUtils.degToRad(fov / 2)) * cam.aspect) + 0.2;
     const dist = Math.min(portrait ? 22 : 15, Math.max(portrait ? 6.2 : 6.1, need)); view.d += (dist - view.d) * (1 - Math.exp(-dt * (dist > view.d ? 14 : 2.4)));
-    cam.position.set(view.x + Math.sin(now2 * 0.4) * 0.06, (portrait ? 1.5 : 1.02) + view.d * 0.055 + Math.sin(now2 * 0.53) * 0.03, view.d); cam.lookAt(view.x, portrait ? 1.2 : 1.12 + (view.d - 6) * 0.02, 0);
+    cam.position.set(view.x + Math.sin(now2 * 0.4) * 0.06, (portrait ? 1.5 : 1.02) + view.d * 0.055 + Math.sin(now2 * 0.53) * 0.03, view.d); look.set(view.x, portrait ? 1.2 : 1.12 + (view.d - 6) * 0.02, 0);
+    const goal = shot && !calmMotion ? 1 : 0; film.on += (goal - film.on) * (1 - Math.exp(-dt * 5.5)); if (film.on < 0.002) film.on = 0;
+    if (shot) { const k = 1 - Math.exp(-dt * (fallen >= 0 && !cheer ? 13 : 6)); film.at.lerp(va.set(...shot.at), k); film.to.lerp(va.set(...shot.to), k); film.tilt += (shot.tilt - film.tilt) * k; }
+    if (film.on) { const e = film.on * film.on * (3 - 2 * film.on); cam.position.lerp(film.at, e); look.lerp(film.to, e); }
+    cam.lookAt(look); if (film.on) cam.rotation.z += film.tilt * film.on;
   }
   // ----- the fight -----
   const banner = (t, cls = '') => { const b = $('#bt-banner'); b.textContent = t; b.className = 'bt-banner ' + cls; };
   const bon = (f) => (f.bonuses.length ? f.bonuses.join(', ') : 'no bonus');
   banner(`${nm(duel.att)} attacks on ${duel.square}. Attacker: ${bon(duel.att)}. Defender: ${bon(duel.def)}.`, 'show');
   hud(); placeCam(1);
+  let hurry = false; const onTap = (e) => { if (!e.target.closest || !e.target.closest('button')) hurry = true; }; el.addEventListener('pointerdown', onTap); addEventListener('keydown', onTap);
   let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), shake = 0; const push = { x: 0, v: 0 }, kick = (way, k) => { push.v += way * 2.6 * k; shake = Math.min(1, Math.max(shake, k)); };
   return await new Promise((resolve) => {
     function finish() {
-      ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
+      ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', onTap);
       renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); fx.dispose(); F.forEach((V) => V.look && V.look.dispose()); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
       const W = S.f[S.winner === 'att' ? 0 : 1];
       resolve({ winner: S.winner, left: Math.min(1, W.hp / W.C.hp) });
     }
+    let koT = 0, landed = false, rate = 1;
     renderer.setAnimationLoop(() => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); pace(now - last); last = now; phaseT += dt;
+      rate = phase === 'end' && fallen >= 0 && !calmMotion ? (phaseT < 0.55 ? 0.16 : Math.min(1, 0.16 + (phaseT - 0.55) * 1.6)) : 1;   // slow motion on the knockout blow
       if (phase === 'intro') {
-        if (phaseT > 2.2) { phase = 'count'; phaseT = 0; }
+        // one hero shot each, then back to the fight camera during the count
+        if (phaseT < 1.05) { hail = phaseT > 0.12 && phaseT < 0.8 ? 0 : -1; setShot(...hero(0, phaseT), -0.025, phaseT <= dt); }
+        else if (phaseT < 2.1) { const t = phaseT - 1.05; hail = t > 0.12 && t < 0.8 ? 1 : -1; setShot(...hero(1, t), 0.025, t <= dt); } else { shot = null; hail = -1; }
+        if (phaseT > 2.2 || hurry) { phase = 'count'; phaseT = 0; shot = null; hail = -1; }
       } else if (phase === 'count') {
         const n = 3 - Math.floor(phaseT / 0.5); banner(n > 0 ? String(n) : 'Fight!', 'show big');
-        if (phaseT > 1.9) { phase = 'fight'; banner(''); sound.play('fight'); edge.clear(); }
+        if (phaseT > 1.9) { phase = 'fight'; banner(''); sound.play('fight'); edge.clear(); } hurry = false;
       } else if (phase === 'fight') {
         if (skip) { while (!S.over) step(S, [aiInput(S, 0, brains[0]), aiInput(S, 1, brains[1])]); }
         acc += dt;
@@ -241,13 +256,21 @@ export async function runDuel(opts) {
             else if (ev.k === 'shoot') { sound.play('shoot'); fx.cast(ex + st.dir * 0.75, 1.28, magic(ev.id)); }
             else if (ev.k === 'heal') { sound.play('heal'); fx.heal(ex, magic(ev.id)); }
             else if (ev.k === 'special' && ev.kind === 'spin') fx.slam(ex);
-            else if (ev.k === 'ko') sound.play('ko');
+            else if (ev.k === 'ko') { sound.play('ko'); shake = 1; }
           }
         }
-        if (S.over) { phase = 'end'; phaseT = 0; const w = S.winner === 'att' ? duel.att : duel.def; banner(`${nm(w)} wins${S.events.some((e) => e.k === 'time') ? ' on time' : ''}`, 'show big'); }
-      } else if (phase === 'end' && phaseT > 2.2) { phase = 'done'; return finish(); }
-      fx.shots(S.shots, (q) => magic(q.from), now / 1000); trails(); fx.update(S.freeze > 0 ? dt * 0.25 : dt);
-      const frozen = S.freeze > 0; animate(0, frozen ? 0 : dt); animate(1, frozen ? 0 : dt); hud(); placeCam(dt);
+        if (S.over) { phase = 'end'; phaseT = 0; hurry = false; const w = S.winner === 'att' ? duel.att : duel.def; if (S.events.some((e) => e.k === 'time')) banner(`${nm(w)} wins on time`, 'show big'); else fallen = S.winner === 'att' ? 1 : 0; }
+      } else if (phase === 'end') {
+        const wi = S.winner === 'att' ? 0 : 1, li = 1 - wi, W = S.f[wi], L = S.f[li], ko = fallen >= 0, end = ko ? 3.9 : 2.6;
+        W.t += dt * rate; W.flash = Math.max(0, W.flash - dt); L.flash = Math.max(0, L.flash - dt); L.t += dt * rate; S.freeze = 0;   // the last swing is carried through, in slow motion
+        if (ko && phaseT < 1.5) { thrown = -L.dir * 1.05 * (1 - Math.pow(1 - Math.min(1, koT / 0.7), 3)); koT += dt * rate; const x = seenX(li); const far = cam.aspect < 1 ? 1.35 : 1; setShot([x + L.dir * 0.95, 0.62, 4.5 * far], [x + L.dir * 0.3, 0.95, 0], L.dir * 0.05); if (koT > 0.42 && !landed) { landed = true; fx.slam(seenX(li), 0xffe2b8); kick(-L.dir, 0.5); sound.play('hit'); } }
+        else { if (!cheer) { cheer = true; const w = wi ? duel.def : duel.att; banner(`${nm(w)} wins${ko ? '' : ' on time'}`, 'show big'); sound.play('end'); } const t = phaseT - (ko ? 1.5 : 0); setShot(...hero(wi, Math.min(2.5, t), 0.62, 1.12), -W.dir * 0.03);
+          if (Math.random() < 0.5) fx.sparks(seenX(wi) + (Math.random() - 0.5) * 2.2, 0.15, -0.5 + Math.random(), 0, 1, 1, magic(wi), 1.2, -2.6, 1.6); }
+        if (ko && phaseT > 1.05 && F[li].look) { const b = Math.min(1, (phaseT - 1.05) / 1.35); F[li].look.burn(b, magic(li)); if (b < 1) fx.burn(seenX(li) - L.dir * 0.5, 0.25 + Math.random() * 0.35, magic(li)); else F[li].root.visible = false; F[li].blob.visible = b < 0.8; }
+        if (phaseT > end || (hurry && phaseT > 0.7)) { phase = 'done'; return finish(); }
+      }
+      fx.shots(S.shots, (q) => magic(q.from), now / 1000); trails(); fx.update((S.freeze > 0 ? 0.25 : Math.max(rate, 0.5)) * dt);
+      const frozen = S.freeze > 0; animate(0, frozen ? 0 : dt * rate); animate(1, frozen ? 0 : dt * rate); hud(); placeCam(dt);
       // the camera answers a blow: a push the way the blow travels, a small zoom, then it settles like a spring
       push.v += (-push.x * 260 - push.v * 17) * dt; push.x += push.v * dt; shake = Math.max(0, shake - dt * 3.2);
       cam.position.x += push.x + (Math.random() - 0.5) * 0.07 * shake * shake; cam.position.y += (Math.random() - 0.5) * 0.07 * shake * shake; cam.position.z -= shake * shake * 0.35; cam.rotation.z += push.x * 0.05;

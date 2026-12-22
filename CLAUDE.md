@@ -221,6 +221,9 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Champions animation: js/fighter_motion.js createMotion (stance, three attacks, special, guard, victory per piece as key poses in
   arm and leg lengths; springs between them; planted feet that step; two-bone reach for arms and legs; weapon aimed by
   weaponTip). Timing follows battle_sim.js (wind, act, rec). The shared clips are only used for falling and in minigames.
+  Film shots (battle_view.js setShot, hero): a hero shot of each fighter before the count, the knockout in slow motion from low
+  down, the loser is thrown (fallen, thrown: drawing only), burns away (look.burn), then the winner's pose. A tap or key skips
+  them; reduced motion turns them off. fighter_motion.js also does the fall (KO, FALL), so the Death clip is only for standard fighters.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

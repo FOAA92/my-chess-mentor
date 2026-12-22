@@ -44,6 +44,12 @@ function build(src, tgt, animations, alone) {
   const hipT = tb.find((b) => /Hips$/.test(b.name)), hipTRest = hipT.position.clone();
   const len = (a, b) => a.getWorldPosition(new THREE.Vector3()).distanceTo(b.getWorldPosition(new THREE.Vector3()));
   const scale = len(tb.find((b) => /LeftUpLeg$/.test(b.name)), tb.find((b) => /LeftFoot$/.test(b.name))) / len(srcBy.upperlegl, srcBy.footl);
+  // The clips come from figures with very short legs. Up and down motion follows leg length, but steps and leans along the
+  // floor follow body height: with leg length they became 3 times too long, and fighters slid away and snapped back.
+  const headY = (m, re) => { const b = m.skeleton.bones.find((x) => re.test(x.name)); return b ? b.getWorldPosition(new THREE.Vector3()).y : 1; };
+  const flat = Math.min(scale, headY(tgtMesh, /Head$/) / Math.max(0.2, headY(srcMesh, /^head$/)));
+  const FEET_S = ['footl', 'footr', 'toesl', 'toesr'].map((n) => srcBy[n]).filter(Boolean), FEET_T = tb.filter((b) => /(Left|Right)(Foot|ToeBase)$/.test(b.name));
+  const low = (list) => Math.min(...list.map((b) => b.getWorldPosition(v1).y)), lowS = low(FEET_S), lowT = low(FEET_T);
   const byName = Object.fromEntries(animations.map((c) => [c.name, c])), done = {};
   const mixer = new THREE.AnimationMixer(src);
 
@@ -56,15 +62,18 @@ function build(src, tgt, animations, alone) {
     const pw = new THREE.Quaternion(), w = new THREE.Vector3(), inv = new THREE.Matrix4();
     for (let i = 0; i < n; i++) {
       const t = Math.min(c.duration, i / fps); times[i] = t; mixer.setTime(t); src.updateMatrixWorld(true);
-      tb.forEach((b) => b.quaternion.copy(restLocal[b.name])); tgt.updateMatrixWorld(true);
+      tb.forEach((b) => b.quaternion.copy(restLocal[b.name])); hipT.position.copy(hipTRest); tgt.updateMatrixWorld(true);
       for (const b of tb) {
         const sn = srcOf(b);
         if (sn) { const q = wq(srcBy[sn]).multiply(srcRest[sn].clone().invert()).multiply(tgtRest[b.name]); b.parent.getWorldQuaternion(pw); b.quaternion.copy(pw.invert().multiply(q)); b.updateMatrixWorld(true); }
         b.quaternion.toArray(qv[b.name], i * 4);
       }
-      hipS.getWorldPosition(w); w.sub(hipRest).multiplyScalar(scale);
-      inv.copy(hipT.parent.matrixWorld).invert();
-      hipT.parent.localToWorld(hipTRest.clone()).add(w).applyMatrix4(inv).toArray(hp, i * 3);
+      hipS.getWorldPosition(w); w.sub(hipRest); const f = /^Dodge/.test(name) ? flat * 0.35 : flat; w.set(w.x * f, w.y * scale, w.z * f);
+      inv.copy(hipT.parent.matrixWorld).invert(); const base = hipT.parent.localToWorld(hipTRest.clone());
+      hipT.position.copy(v2.copy(base).add(w).applyMatrix4(inv)); hipT.updateMatrixWorld(true);
+      // plant the feet: the lowest foot stands as high above the floor as in the original clip, never through it
+      if (!/^Death/.test(name)) { const lift = Math.max(0, low(FEET_S) - lowS) * scale - (low(FEET_T) - lowT); w.y += lift; hipT.position.copy(v2.copy(base).add(w).applyMatrix4(inv)); }
+      hipT.position.toArray(hp, i * 3);
     }
     act.stop(); tb.forEach((b) => b.quaternion.copy(restLocal[b.name])); hipT.position.copy(hipTRest); tgt.updateMatrixWorld(true);
     const tracks = tb.map((b) => new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, qv[b.name]));

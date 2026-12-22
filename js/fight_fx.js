@@ -42,7 +42,7 @@ export function createFx(scene, { full = true, dust = 0x9a8878 } = {}) {
   const L = full ? 22 : 14, trails = [0, 1].map(() => {
     const g = new THREE.BufferGeometry(), pos = new Float32Array(L * 6), a = new Float32Array(L * 2), side = new Float32Array(L * 2), idx = []; for (let i = 0; i < L; i++) { side[i * 2 + 1] = 1; if (i < L - 1) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('al', new THREE.BufferAttribute(a, 1)); g.setAttribute('sd', new THREE.BufferAttribute(side, 1)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...add, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'attribute float al, sd; varying float a, s; void main(){ a = al; s = sd; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 c; varying float a, s; void main(){ float k = a * pow(s, 2.2) * (0.55 + 0.9 * smoothstep(0.86, 1.0, s)); gl_FragColor = vec4(mix(c, vec3(1.0), 0.45 * s * a) * k, k); }' }));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...add, side: THREE.DoubleSide, uniforms: { c: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'attribute float al, sd; varying float a, s; void main(){ a = al; s = sd; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform vec3 c; varying float a, s; void main(){ float k = a * pow(clamp(s, 0.0, 1.0), 2.2) * (0.9 + 1.6 * smoothstep(0.84, 1.0, s)); gl_FragColor = vec4(mix(c, vec3(1.0), 0.45 * s * a) * k, k); }' }));
     m.frustumCulled = false; m.renderOrder = 7; G.add(m); return { m, pts: [], on: 0 };
   });
   // Call every frame with the hand and tip in world space; on (0 to 1) is how strongly this moment of the swing shows.
@@ -71,7 +71,7 @@ export function createFx(scene, { full = true, dust = 0x9a8878 } = {}) {
   const api = {
     // dir: the way the blow travels. Steel throws hot sparks; bones and plate throw the armour's own colour as chips.
     hit(x, y, dir, heavy, color = 0xffb060, chips = 0xfff0d8) {
-      burst(x, y, 0.45, heavy ? 2.6 : 1.5, 0xfff2dc, heavy ? 0.2 : 0.14); flare(x, y, 0.4, heavy ? 3.4 : 1.9, color, heavy ? 0.3 : 0.2); if (heavy) ring(x, y, 0.42, 1.5, color, 0.32);
+      burst(x, y, 0.45, heavy ? 2.3 : 1.25, 0xfff2dc, heavy ? 0.2 : 0.14); flare(x, y, 0.4, heavy ? 2.8 : 1.5, color, heavy ? 0.3 : 0.2); if (heavy) ring(x, y, 0.42, 1.5, color, 0.32);
       sparks(x, y, 0.4, dir, heavy ? (full ? 34 : 18) : (full ? 16 : 9), heavy ? 9 : 6.2, color, 0.75); sparks(x, y, 0.4, dir, heavy ? 10 : 4, heavy ? 5 : 3.6, chips, 1.1, 14, 1.8);
       if (heavy) for (let i = 0; i < (full ? 5 : 3); i++) puff(x + dir * 0.3, 0.1, dir * 1.6, 1);
     },

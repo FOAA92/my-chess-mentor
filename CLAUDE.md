@@ -215,6 +215,9 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   plate, steel, bone, leather, cloth and glow (metal, shine, relief, light in the eyes), once, at load; also holds the hit
   flash and the burn-away effect. Any new shader on fighters must guard against invalid normals: one bad pixel blackens the
   whole picture through the bloom pass.
+  Fight effects: js/fight_fx.js createFx (fixed pools: sparks, burst, ring, dust, weapon trails, bolts) and weaponTip(); each army
+  has its magic colour (Heroic violet, Undead green). battle_view SCRUB pass removes invalid pixels before bloom.
+  Retarget: floor motion follows body height, up and down follows leg length, feet planted in every frame.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

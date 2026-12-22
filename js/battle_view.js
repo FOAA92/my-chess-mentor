@@ -11,6 +11,7 @@ import { buildArena } from './arena3d.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyLook, loadKit } from './fighter_kit.js';
 import { dress } from './fighter_look.js';
+import { createFx, weaponTip } from './fight_fx.js';
 import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -22,6 +23,8 @@ const SPECIAL = { lunge: '1H_Melee_Attack_Jump_Chop', bash: '1H_Melee_Attack_Cho
 const SPECIAL_T = { lunge: 0.5, bash: 0.45, bolt: 0.5, spin: 0.7, shot: 0.42, rally: 0.8 };
 const FILE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const SPECIAL_NAME = { lunge: 'Lunge', bash: 'Shield bash', bolt: 'Magic bolt', spin: 'Spin', shot: 'Crossbow', rally: 'Rally' };
+// One invalid pixel would spread through the glow pass and black out the whole picture: catch it first.
+const SCRUB = { uniforms: { tDiffuse: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 u; void main(){ vec3 c = texture2D(tDiffuse, u).rgb; if (!(c.r + c.g + c.b < 900.0) || !(c.r + c.g + c.b >= 0.0)) c = vec3(0.0); gl_FragColor = vec4(min(c, vec3(40.0)), 1.0); }' };
 // Last touch on the picture (full level): a little more contrast, darker corners, fine film grain, and a short colour
 // split plus zoom blur when a heavy blow lands (uniform hit, 0 to 1).
 const GRADE = {
@@ -72,7 +75,7 @@ export async function runDuel(opts) {
     try {
       const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass'].map((n) => import(`three/addons/postprocessing/${n}.js`)));
       composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 4 }));
-      composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.36, 0.55, 1.0)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); composer.grade = composer.passes[composer.passes.length - 1];
+      composer.addPass(new RenderPass(scene, cam)); composer.addPass(new ShaderPass(SCRUB)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.36, 0.55, 1.0)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); composer.grade = composer.passes[composer.passes.length - 1];
     } catch (e) { composer = null; }
   }
 
@@ -107,11 +110,14 @@ export async function runDuel(opts) {
     const blob = new THREE.Mesh(blobG, blobM); blob.position.y = 0.012; blob.renderOrder = 1; scene.add(blob);   // soft contact shadow: keeps the feet on the ground, phones included
     return { obj, root, mixer, get, cur: null, curKey: '', type: f.type, champ: !!cs, blob, look, mats };
   });
-    const shotMeshes = [];
-  const sparks = [];
-  const sparkGeo = new THREE.SphereGeometry(0.05, 6, 4);
-  function burst(x, y, color, n = 10) {
-    for (let i = 0; i < n; i++) { const m = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color, transparent: true })); m.position.set(x, y, 0.2); const v = new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 4, (Math.random() - 0.5) * 2); scene.add(m); sparks.push({ m, v, life: 0.45 }); }
+    // ----- effects: js/fight_fx.js; each army has its own colour of magic -----
+  const fx = createFx(scene, { full, dust: arena.mood.stoneA.reduce((n, c) => (n << 8) | Math.min(255, c * 1.25 | 0), 0) });
+  const MAGIC = { w: 0xb46cff, b: 0x4dff7a }, magic = (i) => MAGIC[base(i ? duel.def : duel.att)] || MAGIC.w, CHIPS = { w: 0xf4e6c8, b: 0xd9ccb0 };
+  const tips = F.map((V) => weaponTip(V.root) || weaponTip(V.root, 'Left')), va = new THREE.Vector3(), vb = new THREE.Vector3();
+  function trails() {   // the ribbon shows only while the weapon is really swinging
+    F.forEach((V, i) => { const T = tips[i], st = S.f[i]; if (!T) return; let on = 0; const C = st.C;
+      if (st.act === 'attack') on = st.t > C.wind * 0.45 && st.t < C.wind + C.act + 0.1 ? 1 : 0; else if (st.act === 'special') on = /lunge|bash|spin/.test(C.special.kind) && st.t > 0.08 ? 1 : 0;
+      T.hand.updateWorldMatrix(true, false); T.hand.getWorldPosition(va); vb.copy(T.local).applyMatrix4(T.hand.matrixWorld); fx.trail(i, va.lerp(vb, 0.35), vb, on * (st.act === 'special' ? 1 : 0.75), st.act === 'special' ? magic(i) : 0xfff1d6); });
   }
 
   // ----- state and input -----
@@ -196,11 +202,11 @@ export async function runDuel(opts) {
   const bon = (f) => (f.bonuses.length ? f.bonuses.join(', ') : 'no bonus');
   banner(`${nm(duel.att)} attacks on ${duel.square}. Attacker: ${bon(duel.att)}. Defender: ${bon(duel.def)}.`, 'show');
   hud(); placeCam(1);
-  let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), shake = 0;
+  let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), shake = 0; const push = { x: 0, v: 0 }, kick = (way, k) => { push.v += way * 2.6 * k; shake = Math.min(1, Math.max(shake, k)); };
   return await new Promise((resolve) => {
     function finish() {
       ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku);
-      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); F.forEach((V) => V.look && V.look.dispose()); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
+      renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); fx.dispose(); F.forEach((V) => V.look && V.look.dispose()); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
       const W = S.f[S.winner === 'att' ? 0 : 1];
       resolve({ winner: S.winner, left: Math.min(1, W.hp / W.C.hp) });
     }
@@ -220,23 +226,25 @@ export async function runDuel(opts) {
           step(S, inp);
           for (const ev of S.events) {
             const st = S.f[ev.id];
-            if (ev.k === 'hit') { sound.play('hit'); burst(st.x, 1.1, 0xff4a4a, ev.heavy ? 20 : 12); shake = Math.min(1, shake + (ev.heavy ? 0.6 : 0.3)); if (ev.id === youIdx && navigator.vibrate) try { navigator.vibrate(ev.heavy ? 60 : 30); } catch (e) { /* no vibration */ } }
-            else if (ev.k === 'block') { sound.play('block'); burst(st.x + st.dir * 0.4, 1.1, 0xbfd4ff, 8); }
-            else if (ev.k === 'swing' || ev.k === 'dodge') sound.play('swing');
-            else if (ev.k === 'shoot') sound.play('shoot');
-            else if (ev.k === 'heal') { sound.play('heal'); burst(st.x, 1.4, 0x6bffb0, 16); }
+            const foe = S.f[1 - ev.id], way = Math.sign(st.x - foe.x) || 1, y = F[ev.id].type === 'p' ? 1.05 : 1.3;
+            if (ev.k === 'hit') { sound.play('hit'); fx.hit(st.x - way * 0.3, y + (Math.random() - 0.5) * 0.3, way, ev.heavy, 0xffa648, CHIPS[base(ev.id ? duel.def : duel.att)] || CHIPS.w); kick(way, ev.heavy ? 1 : 0.45); if (ev.id === youIdx && navigator.vibrate) try { navigator.vibrate(ev.heavy ? 60 : 30); } catch (e) { /* no vibration */ } }
+            else if (ev.k === 'block') { sound.play('block'); fx.block(st.x - way * 0.45, y, way); kick(way, 0.25); }
+            else if (ev.k === 'dodge') { sound.play('swing'); for (let k = 0; k < 3; k++) fx.puff(st.x, 0.15, st.dir * 0.9, 0.8); }
+            else if (ev.k === 'swing') sound.play('swing');
+            else if (ev.k === 'shoot') { sound.play('shoot'); fx.cast(st.x + st.dir * 0.75, 1.28, magic(ev.id)); }
+            else if (ev.k === 'heal') { sound.play('heal'); fx.heal(st.x, magic(ev.id)); }
+            else if (ev.k === 'special' && ev.kind === 'spin') fx.slam(st.x);
             else if (ev.k === 'ko') sound.play('ko');
           }
         }
         if (S.over) { phase = 'end'; phaseT = 0; const w = S.winner === 'att' ? duel.att : duel.def; banner(`${nm(w)} wins${S.events.some((e) => e.k === 'time') ? ' on time' : ''}`, 'show big'); }
       } else if (phase === 'end' && phaseT > 2.2) { phase = 'done'; return finish(); }
-      // shots
-      while (shotMeshes.length < S.shots.length) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: 0xb48cff })); scene.add(m); shotMeshes.push(m); }
-      shotMeshes.forEach((m, i) => { const s = S.shots[i]; m.visible = !!s; if (s) { m.position.set(s.x, 1.25, 0); m.material.color.set(s.kind === 'bolt' ? 0xb48cff : 0xffc46b); m.scale.set(s.kind === 'shot' ? 2.2 : 1, s.kind === 'shot' ? 0.4 : 1, s.kind === 'shot' ? 0.4 : 1); } });
-      for (const sp of sparks) { sp.life -= dt; sp.v.y -= 9 * dt; sp.m.position.addScaledVector(sp.v, dt); sp.m.material.opacity = Math.max(0, sp.life / 0.45); }
-      for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) { scene.remove(sparks[i].m); sparks.splice(i, 1); }
+      fx.shots(S.shots, (q) => magic(q.from), now / 1000); trails(); fx.update(S.freeze > 0 ? dt * 0.25 : dt);
       const frozen = S.freeze > 0; animate(0, frozen ? 0 : dt); animate(1, frozen ? 0 : dt); hud(); placeCam(dt);
-      if (shake > 0) { cam.position.x += (Math.random() - 0.5) * 0.25 * shake * shake; cam.position.y += (Math.random() - 0.5) * 0.18 * shake * shake; shake = Math.max(0, shake - dt * 2.2); }
+      // the camera answers a blow: a push the way the blow travels, a small zoom, then it settles like a spring
+      push.v += (-push.x * 260 - push.v * 17) * dt; push.x += push.v * dt; shake = Math.max(0, shake - dt * 3.2);
+      cam.position.x += push.x + (Math.random() - 0.5) * 0.07 * shake * shake; cam.position.y += (Math.random() - 0.5) * 0.07 * shake * shake; cam.position.z -= shake * shake * 0.35; cam.rotation.z += push.x * 0.05;
+      if (composer) composer.grade.uniforms.hit.value = shake > 0.5 ? (shake - 0.5) * 2 : 0;
       now2 = now / 1000; arena.update(now2, dt, view.x);
       if (composer) { composer.grade.uniforms.t.value = now2 % 10; composer.render(); } else renderer.render(scene, cam);
     });

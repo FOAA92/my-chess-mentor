@@ -45,7 +45,7 @@ export async function runParty(opts) {
       <p class="small">${hasPowers(gid) ? 'Power-ups: whoever is behind gets them nearer and stronger. ' : ''}A tie goes to the attacker (${nm(att)}).${(att.frac ?? 1) < 1 || (def.frac ?? 1) < 1 ? ' Wounded pieces move a little slower.' : ''}</p>
       ${youIdx >= 0 ? controlsHtml(gid) : ''}
       <p class="pt-ready" id="pt-ready" hidden></p>
-      <div class="acts" style="justify-content:center">${youIdx >= 0 ? `<button class="p-btn accent-outline" id="pt-practice">Practice first (${PRACTICE} s, does not count)</button>` : ''}<button class="p-btn primary" id="pt-go">${youIdx >= 0 ? 'Start for real' : 'Watch'}</button></div></div>
+      <div class="acts" style="justify-content:center">${youIdx >= 0 ? `<button class="p-btn accent-outline" id="pt-practice" disabled>Practice first (${PRACTICE} s, does not count)</button>` : ''}<button class="p-btn primary" id="pt-go" disabled>${youIdx >= 0 ? 'Start for real' : 'Watch'}</button></div></div>
     <div class="bt-pad" ${youIdx < 0 ? 'hidden' : ''}><div></div><div class="bt-acts"><button data-b="dash" class="big">${btn(gid)}</button></div></div><svg class="pt-stick" hidden><circle cx="60" cy="60" r="55"/><circle class="k" cx="60" cy="60" r="22"/></svg>`;
   document.body.appendChild(el);
   const $ = (s) => el.querySelector(s), cv = $('.pt-touch');
@@ -116,7 +116,7 @@ export async function runParty(opts) {
     const banner = (txt, big) => { const b = $('#pt-banner'); b.textContent = txt; b.classList.toggle('show', !!txt); b.classList.toggle('big', !!big); };
     let practice = false;
     const start = (prac) => { if (phase !== 'intro') return; practice = !!prac; S.T = practice ? PRACTICE : TIME; $('#pt-intro').hidden = true; phase = 'count'; count = 3.2; sound.play('fight'); $('#pt-time').classList.toggle('prac', practice); };
-    $('#pt-go').onclick = () => start(false);
+    $('#pt-go').onclick = () => start(false); el.querySelectorAll('#pt-go, #pt-practice').forEach((b) => { b.disabled = false; });   // the stage is ready now
     if ($('#pt-practice')) $('#pt-practice').onclick = () => start(true);
     // After practice: a fresh game with the same layout, then back to the intro card to start for real.
     const endPractice = () => {

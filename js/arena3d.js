@@ -111,7 +111,7 @@ export async function buildArena(renderer, { mood = 'dusk', full = true } = {}) 
   const beyond = new THREE.Mesh(new THREE.PlaneGeometry(160, 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(M.fog).multiplyScalar(0.42), fog: false })); beyond.rotation.x = -Math.PI / 2; beyond.position.set(0, -0.05, -40); G.add(beyond);
   const metal = std({ color: mood === 'dusk' ? 0xc99a4a : 0x9aa6b8, metalness: 1, roughness: 0.38, envMapIntensity: 1.6 });
   const ringOf = (r0, r1) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 96), metal); m.rotation.x = -Math.PI / 2; m.scale.set(1, 0.44, 1); m.position.y = 0.014; m.receiveShadow = full; return m; };
-  G.add(ringOf(7.0, 7.14)); if (full) G.add(ringOf(7.28, 7.34));
+  const inlay = new THREE.Group(); inlay.add(ringOf(7.0, 7.14)); if (full) inlay.add(ringOf(7.28, 7.34)); G.add(inlay);
 
   // ----- walls and columns -----
   const wallT = stone(full ? 512 : 256, { cells: 0, a: M.wall, seed: 8, rep: [1, 1], wet: 0.12, bump: 1.1 });
@@ -224,5 +224,5 @@ export async function buildArena(renderer, { mood = 'dusk', full = true } = {}) 
   }
   // Slow device: give up the second shadow and the light shafts first.
   function lighter() { rimL.castShadow = false; shafts.forEach((s) => { s.visible = false; }); }
-  return { group: G, light, update, dispose, lighter, key, mood: M };
+  return { group: G, floor, inlay, light, update, dispose, lighter, key, mood: M };
 }

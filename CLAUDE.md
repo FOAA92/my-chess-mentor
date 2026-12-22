@@ -226,6 +226,9 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   them; reduced motion turns them off. fighter_motion.js also does the fall (KO, FALL), so the Death clip is only for standard fighters.
   Cloth: js/fighter_cloth.js createCloth (after dress and createMotion): each skin point gets a looseness (attribute aCloth: far from
   the bones and low = loose), two springs lag behind the body and the vertex shader moves the point. No model change.
+  Minigames (party3d.js): the field stands in the fight courtyard (buildArena, lowered by DROP; NOFLOOR for lava games), camera
+  fitted to the field's corners in resize(), fighters drawn 1.22 times larger with dress() and createCloth(). js/fight_passes.js
+  holds the picture passes shared with the fights. Keep field colours under about 0.75, or the glow pass blows them out.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

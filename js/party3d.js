@@ -7,7 +7,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
-import * as Packs from './packs.js';
+import { buildArena } from './arena3d.js';
+import { dress } from './fighter_look.js';
+import { createCloth } from './fighter_cloth.js';
+import { SCRUB, GRADE } from './fight_passes.js';
 import { applyLook, loadKit } from './fighter_kit.js';
 import { HOOKS } from './party_more.js';
 
@@ -31,9 +34,10 @@ function propKit(gltf) {
   };
 }
 const FILE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-const SCENE = { gems: 'neon-studio', meteors: 'fireside', sumo: 'castle', lance: 'castle', tug: 'ballroom', bomb: 'castle', lava: 'fireside', dig: 'lounge', race: 'neon-studio', shield: 'castle', memory: 'ballroom', hill: 'castle',
-  snowball: 'castle', paint: 'neon-studio', golf: 'lounge', soccer: 'castle', quickdraw: 'fireside', stopclock: 'ballroom', balloon: 'ballroom', maze: 'castle', herd: 'lounge', laser: 'neon-studio', trail: 'neon-studio', parade: 'ballroom',
-  fishing: 'lounge', knight: 'castle', rook: 'neon-studio', pong: 'neon-studio', mole: 'lounge', cannon: 'castle', stack: 'ballroom', dance: 'neon-studio', bridge: 'fireside', shells: 'fireside', darts: 'lounge', sorter: 'castle' };
+// The field stands in the same castle courtyard as the fights (js/arena3d.js). Night for the games with glowing parts.
+const NIGHT = new Set(['gems', 'race', 'memory', 'paint', 'quickdraw', 'stopclock', 'laser', 'trail', 'rook', 'pong', 'dance', 'shells', 'tug', 'lance']);
+// How far the courtyard lies below the field, and whether its floor is there at all (lava games have none).
+const DROP = { sumo: -7, bridge: -4, stack: -4, lava: -1.3, tug: -1.6, default: -0.34 }, NOFLOOR = new Set(['lava', 'bridge', 'stack']);
 // floors for pack two: grass (green felt with mown stripes), snow, a dark neon grid; anything else gets the chess board
 const FLOOR = { golf: 'grass', soccer: 'grass', herd: 'grass', fishing: 'grass', mole: 'grass', snowball: 'snow', trail: 'grid', laser: 'grid', pong: 'grid', dance: 'grid', bridge: 'void', stack: 'void', darts: 'grass', cannon: 'grass' };
 const PCOL = [0xb266ff, 0x34d6ff];
@@ -63,26 +67,21 @@ export async function createStage(host, S, opts) {
   try { renderer = new THREE.WebGLRenderer({ antialias: full, powerPreference: full ? 'high-performance' : 'default' }); }
   catch (e) { throw e; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, full ? 2 : 1.5));
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = full ? 0.85 : 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   if (full) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
   renderer.domElement.className = 'bt-canvas'; host.prepend(renderer.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x07060b);
-  const cam = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-  scene.add(new THREE.HemisphereLight(0xdcd6ff, 0x2a2030, full ? 0.55 : 1.25));
-  const sun = new THREE.DirectionalLight(0xffffff, full ? 1.8 : 1.9); sun.position.set(-6, 14, 8); scene.add(sun);
-  const rim = new THREE.DirectionalLight(0x9a6cff, 1.1); rim.position.set(7, 6, -9); scene.add(rim);
-  if (full) { sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 40 }); sun.shadow.bias = -0.0004; }
-  const sceneName = SCENE[S.game] || 'castle';
-  const backP = Packs.sceneUrl(sceneName, 'back').then((u) => new THREE.TextureLoader().loadAsync(u)).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.mapping = THREE.EquirectangularReflectionMapping; scene.background = t; scene.backgroundBlurriness = Packs.blurAmount(); scene.backgroundIntensity = 0.55; }).catch(() => {});
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1, 0.5, 160);
+  const arena = await buildArena(renderer, { mood: NIGHT.has(S.game) ? 'night' : 'dusk', full }); arena.light(scene);
+  arena.group.position.set(0, DROP[S.game] ?? DROP.default, -5.2); arena.floor.visible = !NOFLOOR.has(S.game); arena.inlay.visible = false; arena.floor.position.z = 5; arena.floor.material.color.setScalar(S.game === 'sumo' ? 0.7 : 0.42);   // darker, so the field stands out
+  { const c = arena.key; c.intensity *= 0.78; c.position.set(-5, 11, 9 + 5.2); c.target.position.set(0, 0, 5.2); if (full) { Object.assign(c.shadow.camera, { left: -10, right: 10, top: 9, bottom: -9, near: 1, far: 34 }); c.shadow.camera.updateProjectionMatrix(); } arena.lighter(); }   // one sharp shadow over the whole field
   let composer = null;
   if (full) {
     try {
-      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { HDRLoader }] = await Promise.all([import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('three/addons/loaders/HDRLoader.js')]);
-      const hdr = await new HDRLoader().loadAsync(await Packs.sceneUrl(sceneName, 'light')); hdr.mapping = THREE.EquirectangularReflectionMapping; scene.environment = hdr; scene.environmentIntensity = 0.35;
-      composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, cam)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.5, 0.45, 0.98)); composer.addPass(new OutputPass());
+      const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }] = await Promise.all(['EffectComposer', 'RenderPass', 'UnrealBloomPass', 'OutputPass', 'ShaderPass'].map((n) => import(`three/addons/postprocessing/${n}.js`)));
+      composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(512, 512, { type: THREE.HalfFloatType, samples: 4 }));
+      composer.addPass(new RenderPass(scene, cam)); composer.addPass(new ShaderPass(SCRUB)); composer.addPass(new UnrealBloomPass(new THREE.Vector2(512, 512), 0.34, 0.5, 1.0)); composer.addPass(new OutputPass()); composer.addPass(new ShaderPass(GRADE)); composer.grade = composer.passes[composer.passes.length - 1];
     } catch (e) { composer = null; }
   }
-  await backP;
   const shadowy = (o) => { o.traverse((m) => { if (m.isMesh) { m.castShadow = full; m.receiveShadow = full; } }); return o; };
   const world = new THREE.Group(); scene.add(world);
 
@@ -112,7 +111,8 @@ export async function createStage(host, S, opts) {
     top.rotation.x = -Math.PI / 2; top.position.y = 0.005; top.receiveShadow = full; plat.add(top);
     const rimR = new THREE.Mesh(new THREE.TorusGeometry(1, 0.025, 8, 96), glowMat(0xb266ff)); rimR.rotation.x = Math.PI / 2; plat.add(rimR);
     world.add(plat); dyn.plat = plat;
-    const voidP = new THREE.Mesh(new THREE.CircleGeometry(30, 48), new THREE.MeshBasicMaterial({ color: 0x050308 })); voidP.rotation.x = -Math.PI / 2; voidP.position.y = -6; world.add(voidP);
+    // the ring stands on a tall pillar, high above the courtyard
+    const pil = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.9, 7, 40), mat(0x5a5058, { roughness: 0.85 }))); pil.position.y = -3.9; plat.add(pil); const cap = shadowy(new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.62, 0.9, 40), mat(0x6a5f66, { roughness: 0.8 }))); cap.position.y = -0.9; plat.add(cap);
   } else if (G === 'race') {
     const T = S.track, ring = new THREE.Mesh(new THREE.RingGeometry(T.rin, T.rout, 96, 1), mat(0x26232e, { roughness: 0.75 }));
     for (const lr of [(T.rin + T.rout) / 2]) for (let k = 0; k < 36; k++) { const a = k / 36 * Math.PI * 2, m = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.4), glowMat(0xffffff, 0.55)); m.rotation.x = -Math.PI / 2; m.rotation.z = -a; m.position.set(Math.cos(a) * lr, 0.012, Math.sin(a) * lr); world.add(m); } ring.rotation.x = -Math.PI / 2; ring.receiveShadow = full; world.add(ring);
@@ -126,13 +126,13 @@ export async function createStage(host, S, opts) {
       m.rotation.x = -Math.PI / 2; const a = Math.atan2(q.y - 6, q.x - 6); m.rotation.z = -a; m.position.set(W2(q.x), 0.02, W2(q.y)); world.add(m); return m; });
   } else if (G === 'lava') {
     const lavaT = lavaTexture();
-    const lava = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: lavaT, toneMapped: false, color: 0xffffff })); lava.rotation.x = -Math.PI / 2; lava.position.y = -1.2; world.add(lava); dyn.lavaT = lavaT;
+    const lava = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: lavaT, toneMapped: false, color: 0xb8a08c })); lava.rotation.x = -Math.PI / 2; lava.position.y = -1.2; world.add(lava); dyn.lavaT = lavaT;
     const lavaLight = new THREE.PointLight(0xff5a1a, full ? 40 : 25, 20); lavaLight.position.set(0, -0.5, 0); world.add(lavaLight);
     const geo = new THREE.BoxGeometry(1.42, 0.8, 1.42);
     dyn.tiles = S.tiles.map((t, k) => { const m = new THREE.Mesh(geo, ((k % 8) + ((k / 8) | 0)) % 2 ? sqD.clone() : sqL.clone()); m.position.set(-6 + (k % 8) * 1.5 + 0.75, -0.4, -6 + ((k / 8) | 0) * 1.5 + 0.75); m.castShadow = m.receiveShadow = full; world.add(m); return m; });
   } else if (G === 'tug') {
     for (const sx of [-1, 1]) { const b = board(4, 6, 0); b.position.x = sx * 4.5; world.add(b); }
-    const pitT = lavaTexture(); pitT.repeat.set(1, 2.5); dyn.lavaT = pitT; const pit = new THREE.Mesh(new THREE.PlaneGeometry(3, 8), new THREE.MeshBasicMaterial({ map: pitT, toneMapped: false })); pit.rotation.x = -Math.PI / 2; pit.position.y = -1.5; world.add(pit);
+    const pitT = lavaTexture(); pitT.repeat.set(1, 2.5); dyn.lavaT = pitT; const pit = new THREE.Mesh(new THREE.PlaneGeometry(3, 8), new THREE.MeshBasicMaterial({ map: pitT, toneMapped: false, color: 0xb8a08c })); pit.rotation.x = -Math.PI / 2; pit.position.y = -1.5; world.add(pit);
     const pl = new THREE.PointLight(0xff5a1a, 30, 12); pl.position.set(0, -0.8, 0); world.add(pl);
     dyn.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 8), mat(0xc9a26a, { roughness: 0.9 })); dyn.rope.rotation.z = Math.PI / 2; dyn.rope.position.y = 0.95; world.add(dyn.rope);
     dyn.flag = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4), glowMat(0xffd84a)); dyn.flag.rotation.x = Math.PI; world.add(dyn.flag);
@@ -145,12 +145,12 @@ export async function createStage(host, S, opts) {
   } else if (FLOOR[G] === 'grass' || FLOOR[G] === 'snow' || FLOOR[G] === 'grid') {
     const kind = FLOOR[G], tex = canvasTex(512, 512, (x) => {
       if (kind === 'grass') { for (let k = 0; k < 8; k++) { x.fillStyle = k % 2 ? '#2f6b34' : '#367a3b'; x.fillRect(0, k * 64, 512, 64); } for (let k = 0; k < 7000; k++) { x.fillStyle = `rgba(${20 + Math.random() * 40},${80 + Math.random() * 70},${30 + Math.random() * 30},0.35)`; x.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 3); } }
-      else if (kind === 'snow') { x.fillStyle = '#e9eef6'; x.fillRect(0, 0, 512, 512); for (let k = 0; k < 5000; k++) { const v = 200 + Math.random() * 55; x.fillStyle = `rgba(${v},${v},${v + 10},0.5)`; x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } }
+      else if (kind === 'snow') { x.fillStyle = '#aab6c8'; x.fillRect(0, 0, 512, 512); for (let k = 0; k < 5000; k++) { const v = 150 + Math.random() * 60; x.fillStyle = `rgba(${v},${v},${v + 10},0.5)`; x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); } }
       else { x.fillStyle = '#0d0b14'; x.fillRect(0, 0, 512, 512); x.strokeStyle = 'rgba(155,92,255,.55)'; x.lineWidth = 2; for (let k = 0; k <= 512; k += 32) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k, 512); x.stroke(); x.beginPath(); x.moveTo(0, k); x.lineTo(512, k); x.stroke(); } }
     });
     const f = new THREE.Mesh(new THREE.BoxGeometry(12, 0.3, 12), mat(0xffffff, { map: tex, roughness: kind === 'grid' ? 0.35 : 0.95, metalness: kind === 'grid' ? 0.3 : 0 })); f.position.y = -0.15; f.receiveShadow = full; world.add(f); world.add(frame());
   } else if (FLOOR[G] === 'void') {
-    const pitT = lavaTexture(); pitT.repeat.set(3, 3); dyn.lavaT = pitT; const pit = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: pitT, toneMapped: false, color: 0x885533 })); pit.rotation.x = -Math.PI / 2; pit.position.y = -4; world.add(pit);
+    const pitT = lavaTexture(); pitT.repeat.set(3, 3); dyn.lavaT = pitT; const pit = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ map: pitT, toneMapped: false, color: 0x9a7a60 })); pit.rotation.x = -Math.PI / 2; pit.position.y = -4; world.add(pit);
   } else {
     world.add(board()); world.add(frame());
   }
@@ -180,12 +180,13 @@ export async function createStage(host, S, opts) {
     try { const C = await import('./champions.js'); return await C.fighter(loader, f.pack, f.type, skClone); } catch (e) { return null; }
   }));
   const srcRig = champs.some(Boolean) ? skClone((await load('w_rook')).scene) : null;
+  const SIZE = 1.22;   // drawn a little larger than their reach, so faces and armour can be seen
   const P = fg.map((g, i) => {
     const cs = champs[i];
-    let root;
-    if (cs) { const bx = restBox(cs), sc = restHeight(g.scene) * 1.04 / (bx.max.y - bx.min.y); cs.scale.setScalar(sc); cs.position.y = -bx.min.y * sc; root = cs; }
+    let root, look = null;
+    if (cs) { const bx = restBox(cs), sc = restHeight(g.scene) * 1.04 / (bx.max.y - bx.min.y); cs.scale.setScalar(sc); cs.position.y = -bx.min.y * sc; root = cs; look = dress(cs, { army: F[i].pack === 'cw' ? 'w' : 'b', type: F[i].type, full }); }
     else root = applyLook(skClone(g.scene), F[i].look, kit);
-    const obj = new THREE.Group(); obj.add(root); obj.scale.setScalar(1);
+    const obj = new THREE.Group(); obj.add(root); obj.scale.setScalar(SIZE);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; } });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40), glowMat(PCOL[i], 0.9)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.02;
@@ -195,10 +196,11 @@ export async function createStage(host, S, opts) {
     let tag = null; if (i === youIdx) { tag = labelSprite('YOU', '#' + PCOL[i].toString(16)); tag.position.y = 2.45; obj.add(tag); }
     if (G === 'lance' && prop) { const l = prop('lance'); l.rotation.y = Math.PI; l.scale.setScalar(0.9); l.position.set(0.25, 0.95, 0.75); obj.add(l); }
     else if (G === 'lance') { const l = new THREE.Mesh(new THREE.ConeGeometry(0.09, 1.6, 10), mat(i ? 0x9ad9ff : 0xd8b8ff, { metalness: 0.6, roughness: 0.3 })); l.rotation.x = Math.PI / 2; l.position.set(0.25, 0.9, 0.9); obj.add(l); }
+    const cloth = cs ? createCloth(obj, root, F[i].type) : null;
     const mixer = new THREE.AnimationMixer(root), acts = {};
     const rt = cs ? makeRetargeter(srcRig, cs, animG.animations) : null;
     const get = (n) => { if (!acts[n]) { const c = rt ? rt.clip(n) : clips[n]; if (c) acts[n] = mixer.clipAction(c); } return acts[n]; };
-    return { obj, base, root, mixer, get, cur: null, key: '', bubble, ice, pop: 0, yaw: i ? -Math.PI / 2 : Math.PI / 2 };
+    return { obj, base, root, mixer, get, cur: null, key: '', bubble, ice, look, cloth, pop: 0, yaw: i ? -Math.PI / 2 : Math.PI / 2 };
   });
   function play(V, name, once, speed = 1) {
     const a = V.get(name) || V.get('Idle'); if (!a) return;
@@ -244,7 +246,7 @@ export async function createStage(host, S, opts) {
     const g = new THREE.Group();
     switch (o.k) {
       case 'ball': g.add(mesh(unit.sph, o.glow ? mC(o.c, { emissive: colOf(o.glow), emissiveIntensity: 0.6, roughness: 0.3 }) : mC(o.c, { roughness: 0.35 }))); break;
-      case 'mound': { const m = mesh(unit.sph, mC(0xf4f7ff, { roughness: 0.9 })); m.scale.set(1, 0.45, 1); g.add(m); for (let k = 0; k < 3; k++) { const b = mesh(unit.sph, mC(0xffffff, { roughness: 0.5 })); b.scale.setScalar(0.32); b.position.set(Math.cos(k * 2.1) * 0.45, 0.42, Math.sin(k * 2.1) * 0.45); g.add(b); } break; }
+      case 'mound': { const m = mesh(unit.sph, mC(0xb9c4d6, { roughness: 0.9 })); m.scale.set(1, 0.45, 1); g.add(m); for (let k = 0; k < 3; k++) { const b = mesh(unit.sph, mC(0xffffff, { roughness: 0.5 })); b.scale.setScalar(0.32); b.position.set(Math.cos(k * 2.1) * 0.45, 0.42, Math.sin(k * 2.1) * 0.45); g.add(b); } break; }
       case 'hole': { const m = flat(unit.disc, new THREE.MeshBasicMaterial({ color: 0x050407 })); m.position.y = 0.012; g.add(m); const r = flat(unit.ring, mC(0xdddddd, { roughness: 0.4 })); r.position.y = 0.013; r.scale.setScalar(1.15); g.add(r); break; }
       case 'flag': { const pole = mesh(unit.cyl, mC(0xdedede, { metalness: 0.6, roughness: 0.3 })); pole.scale.set(0.03, 1, 0.03); pole.position.y = 0.5; g.add(pole); const f = mesh(new THREE.PlaneGeometry(0.55, 0.34), new THREE.MeshStandardMaterial({ color: colOf(o.c), side: THREE.DoubleSide, emissive: colOf(o.c), emissiveIntensity: 0.3 })); f.position.set(0.28, 0.82, 0); g.add(f); g.userData.f = f; break; }
       case 'pillar': case 'tower': { const m = mesh(unit.cyl, mC(o.c, { roughness: 0.5, metalness: 0.2 })); m.position.y = 0.5; g.add(m); if (o.k === 'tower') { for (let k = 0; k < 6; k++) { const b = mesh(unit.box, mC(o.c, { roughness: 0.5 })); b.scale.set(0.22, 0.22, 0.22); const a = k * Math.PI / 3; b.position.set(Math.cos(a) * 0.85, 1.08, Math.sin(a) * 0.85); m.add(b); } const r = flat(unit.ring, glowMat(colOf(o.c), 0.9)); r.position.y = 0.02; r.scale.setScalar(1.6); g.add(r); } break; }
@@ -254,7 +256,7 @@ export async function createStage(host, S, opts) {
       case 'ring': { const m = flat(unit.ring, glowMat(colOf(o.c), 0.95)); m.position.y = 0.02; g.add(m); break; }
       case 'lamp': { const post = mesh(unit.cyl, mC(0x2a2433, { metalness: 0.5, roughness: 0.4 })); post.scale.set(0.12, 1, 0.12); post.position.y = 0.5; g.add(post); const bulb = new THREE.Mesh(unit.sph, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.5, roughness: 0.2 })); bulb.position.y = 1.15; bulb.scale.setScalar(0.42); g.add(bulb); const L = new THREE.PointLight(0xffffff, 0, 8); L.position.y = 1.2; g.add(L); g.userData.bulb = bulb; g.userData.L = L; break; }
       case 'balloon': { const b = mesh(unit.sph, new THREE.MeshStandardMaterial({ color: colOf(o.c), roughness: 0.25, metalness: 0.05, emissive: colOf(o.c), emissiveIntensity: 0.15 })); b.scale.set(1, 1.15, 1); g.add(b); g.userData.b = b; const s = mesh(unit.cyl, mC(0xdddddd)); s.scale.set(0.01, 0.6, 0.01); s.position.y = -0.3; g.add(s); break; }
-      case 'sheep': { const body = mesh(unit.sph, mC(0xf3f0e8, { roughness: 1 })); body.scale.set(0.42, 0.32, 0.3); body.position.y = 0.42; g.add(body); for (let k = 0; k < 7; k++) { const t = mesh(unit.sph, mC(0xfaf8f2, { roughness: 1 })); t.scale.setScalar(0.16); t.position.set((k % 4 - 1.5) * 0.18, 0.6, (k < 4 ? -0.1 : 0.1)); g.add(t); } const head = mesh(unit.sph, mC(0x2b2522)); head.scale.set(0.15, 0.14, 0.13); head.position.set(0.42, 0.5, 0); g.add(head); for (const [lx, lz] of [[0.2, 0.15], [0.2, -0.15], [-0.2, 0.15], [-0.2, -0.15]]) { const l = mesh(unit.cyl, mC(0x2b2522)); l.scale.set(0.04, 0.3, 0.04); l.position.set(lx, 0.15, lz); g.add(l); } break; }
+      case 'sheep': { const body = mesh(unit.sph, mC(0xb5b0a6, { roughness: 1 })); body.scale.set(0.42, 0.32, 0.3); body.position.y = 0.42; g.add(body); for (let k = 0; k < 7; k++) { const t = mesh(unit.sph, mC(0xc4c0b6, { roughness: 1 })); t.scale.setScalar(0.16); t.position.set((k % 4 - 1.5) * 0.18, 0.6, (k < 4 ? -0.1 : 0.1)); g.add(t); } const head = mesh(unit.sph, mC(0x2b2522)); head.scale.set(0.15, 0.14, 0.13); head.position.set(0.42, 0.5, 0); g.add(head); for (const [lx, lz] of [[0.2, 0.15], [0.2, -0.15], [-0.2, 0.15], [-0.2, -0.15]]) { const l = mesh(unit.cyl, mC(0x2b2522)); l.scale.set(0.04, 0.3, 0.04); l.position.set(lx, 0.15, lz); g.add(l); } break; }
       case 'coin': g.add(prop ? prop('coin') : mesh(coinGeo, M.gold)); break;
       case 'star': { const q = prop ? prop('star') : mesh(starGeo, M.gold); if (o.gold) q.scale.setScalar(1.3); g.add(q); break; }
       case 'gem': g.add(prop ? prop('gem') : mesh(gemGeo, M.gem)); break;
@@ -317,15 +319,19 @@ export async function createStage(host, S, opts) {
   }
   void sGeo;
   const flashL = new THREE.PointLight(0xffa060, 0, 10); world.add(flashL);
-  let shake = 0;
+  let shake = 0, drift = 0;
 
   // ---------- camera ----------
-  let vw = 1, vh = 1;
+  let vw = 1, vh = 1; const place = (x, z, d, se, ce) => { cam.position.set(x, d * se, z + d * ce); cam.lookAt(x, 0, z); cam.updateMatrixWorld(true); };
   function resize(w, h) {
     vw = w; vh = h; renderer.setSize(w, h, false); renderer.domElement.style.width = w + 'px'; renderer.domElement.style.height = h + 'px';
     if (composer) composer.setSize(w, h);
-    cam.aspect = w / h; const fitW = 15.5 / (2 * Math.tan((cam.fov * Math.PI / 360)) * cam.aspect), fitH = 15 / (2 * Math.tan(cam.fov * Math.PI / 360));
-    const d = Math.max(fitW, fitH) * (w < h ? 0.95 : 1); cam.userData.d = d; cam.updateProjectionMatrix();
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    // Come as close as the field allows: every corner stays in view, below the score and above the buttons.
+    const port = w < h, el = (port ? 66 : 46) * Math.PI / 180, R = G === 'race' ? 6 : G === 'sumo' ? 5.4 : 6.75, top = port ? 0.66 : 0.7, low = port ? -0.62 : -0.93, p = new THREE.Vector3(), se = Math.sin(el), ce = Math.cos(el);
+    const fits = (d) => { let z = 0; for (let k = 0; k < 14; k++) { place(0, z, d, se, ce); const y = p.set(R, 0, R).project(cam).y; z += (low - y) * -d * 0.32 * -1; if (Math.abs(low - y) < 0.004) break; } place(0, z, d, se, ce); let ok = true; for (const x of [-R, R]) for (const q of [-R, R]) { p.set(x, q < 0 ? 0.9 : 0, q).project(cam); if (Math.abs(p.x) > 0.97 || p.y > top) ok = false; } return ok ? z : null; };
+    let a = 8, b = 60, z = 0; for (let k = 0; k < 18; k++) { const m = (a + b) / 2, q = fits(m); if (q === null) a = m; else { b = m; z = q; } }
+    cam.userData = { d: b, z, se, ce }; scene.fog.near = b + 3; scene.fog.far = b + 48;
   }
 
   // ---------- frame ----------
@@ -339,7 +345,7 @@ export async function createStage(host, S, opts) {
       if (G === 'tug') V.yaw = i ? -Math.PI / 2 : Math.PI / 2;
       else { const sp = Math.hypot(p.vx, p.vy); if (sp > 0.4 || (Math.hypot(p.fx, p.fy) > 0.1 && (G === 'shield' || G === 'lance'))) { const want = Math.atan2(sp > 0.4 && G !== 'shield' ? p.vx : p.fx, sp > 0.4 && G !== 'shield' ? p.vy : p.fy); let d = want - V.yaw; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; V.yaw += d * Math.min(1, dt * 14); } }
       V.obj.rotation.y = V.yaw;
-      const big = p.pow.heavy > 0 ? 1.25 : 1; V.pop = Math.max(0, V.pop - dt * 4); const sq = 1 + Math.sin(V.pop * Math.PI) * 0.18;
+      const big = SIZE * (p.pow.heavy > 0 ? 1.25 : 1); V.pop = Math.max(0, V.pop - dt * 4); const sq = 1 + Math.sin(V.pop * Math.PI) * 0.18;
       V.obj.scale.set(big * (2 - sq), big * sq, big * (2 - sq));
       V.bubble.visible = !!p.pow.shield; V.ice.visible = p.frozen > 0;
       V.obj.visible = V.obj.visible && !(p.inv > 0 && Math.sin(t * 40) > 0.4 && p.stun <= 0);
@@ -354,7 +360,7 @@ export async function createStage(host, S, opts) {
         else if (p.dashT > 0) play(V, 'Dodge_Forward', false, 1.4);
         else { const sp = Math.hypot(p.vx, p.vy); sp > 0.6 ? play(V, 'Running_A', false, Math.min(1.6, 0.5 + sp / 4.2)) : play(V, 'Idle', false); }
       }
-      V.mixer.update(dt);
+      V.mixer.update(dt); if (V.cloth) V.cloth.update(dt, false); if (V.look) V.look.flash(p.stun > 0 ? Math.max(0, Math.sin(t * 16)) * 0.5 : 0);
       if (p.stun > 0 && p.frozen <= 0) for (let k = 0; k < 3; k++) { const s = get(`stun${i}_${k}`, () => new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), glowMat(0xffe066))); const a = t * 6 + k * 2.09; s.position.set(W2(p.x) + Math.cos(a) * 0.35, 1.65, W2(p.y) + Math.sin(a) * 0.35); }
       if (p.pow.speed > 0 || p.boost > 0) { if (Math.random() < 0.5) burst(p.x, 0.15, p.y, 0xffd84a, 1, 0.5, 0.18); }
       if (p.pow.magnet > 0) { const m = get('mag' + i, () => ringW(3.2, 0xff6fb0, 0.35)); m.position.set(W2(p.x), 0.04, W2(p.y)); }
@@ -420,9 +426,10 @@ export async function createStage(host, S, opts) {
     for (let k = sparks.length - 1; k >= 0; k--) { const p = sparks[k]; p.t += dt; if (p.t > p.life) { world.remove(p.s); p.s.material.dispose(); sparks.splice(k, 1); continue; } p.v.y -= 9 * dt; p.s.position.addScaledVector(p.v, dt); p.s.scale.setScalar(p.size * (1 - p.t / p.life)); }
     flashL.intensity = Math.max(0, flashL.intensity - dt * 160);
     // camera
-    const d = cam.userData.d || 18; shake = Math.max(0, shake - dt * 1.6);
-    const sx = (Math.random() - 0.5) * shake * 0.6, sy = (Math.random() - 0.5) * shake * 0.6;
-    const port = vh > vw; cam.position.set(sx, d * (port ? 0.93 : 0.82) + sy, d * (port ? 0.36 : 0.57) + 0.6); cam.lookAt(0, 0, port ? 0.5 : 0.9);
+    const u = cam.userData, d = u.d || 18; shake = Math.max(0, shake - dt * 1.6);
+    const live = S.P.filter((p) => p.alive !== false), fx = live.length ? live.reduce((n, p) => n + W2(p.x), 0) / live.length : 0; drift += (fx * 0.1 - drift) * Math.min(1, dt * 2);   // leans a little toward the action
+    place(drift, u.z || 0, d, u.se || 0.72, u.ce || 0.69); cam.position.x += (Math.random() - 0.5) * shake * 0.6; cam.position.y += (Math.random() - 0.5) * shake * 0.6;
+    arena.update(t, dt, 0); arena.key.position.x = -5; if (composer) { composer.grade.uniforms.t.value = t % 10; composer.grade.uniforms.hit.value = Math.max(0, shake - 0.3) * 1.2; }
     if (composer) composer.render(); else renderer.render(scene, cam);
   }
   function event(e) {
@@ -450,6 +457,6 @@ export async function createStage(host, S, opts) {
   // The winner's trophy: spins above the winner while the result shows.
   let trophy = null;
   function win(i) { if (!prop || !P[i]) return; trophy = prop('trophy', 'bottom'); trophy.scale.setScalar(0.9); P[i].obj.add(trophy); trophy.position.y = 2.2; }
-  function dispose() { renderer.dispose(); renderer.domElement.remove(); }
+  function dispose() { arena.dispose(); P.forEach((V) => { if (V.cloth) V.cloth.dispose(); if (V.look) V.look.dispose(); }); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove(); }
   return { draw, event, resize, dispose, win };
 }

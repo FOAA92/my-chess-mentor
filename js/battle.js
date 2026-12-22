@@ -8,8 +8,11 @@ import { GAMES } from './party_games.js';
 import { newArcade, allowed, track, tick, springTrap, arcadeDuel, checkers, editFen, removeSquare, EXTRAS } from './battle_arcade.js';
 
 const KEY = 'mcm.battle.v1';
-export const battle = Object.assign({ mode: 'off', contest: 'fight', resolve: 'fight', gfx: 'auto', team: 'heroes', foe: 'match', extras: { spells: true, traps: true, power: true, shifters: true, laststand: true } },
+export const battle = Object.assign({ mode: 'off', contest: 'fight', resolve: 'fight', gfx: 'auto', team: 'champ-heroic', foe: 'match', extras: { spells: true, traps: true, power: true, shifters: true, laststand: true } },
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
+// Champions HD became the default team (Remy 2026-12-21). Players still on the old default move over once;
+// anyone who picks a team after this keeps their pick (teamPicked).
+if (!battle.teamPicked) { if (battle.team === 'heroes') battle.team = 'champ-heroic'; battle.teamPicked = true; }
 if (battle.mode === 'fight' || battle.mode === 'quick') { battle.resolve = battle.mode; battle.mode = 'battle'; }   // older setting
 export const saveBattle = () => { try { localStorage.setItem(KEY, JSON.stringify(battle)); } catch (e) { /* ignore */ } };
 export const gfxLevel = () => (battle.gfx === 'auto' ? (isPhone() ? 'phone' : 'full') : battle.gfx);

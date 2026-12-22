@@ -165,7 +165,8 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   powers, p.z. tools/test_party.mjs covers all 36.
   Next-level fighters: research in FLOW Operations/Live/Claude/Intel/Fighter-Graphics-Pipeline/ (Dossier.md, Brief.html);
   no Mixamo or marketplace assets (public repo); pipeline waits for Remy's choice.
-- Champions HD (2026-12-21): Play > Your team = Champions HD (Heroic or Undead). 12 fighters in assets/champions (cw_* Heroic,
+- Champions HD (2026-12-21): Play > Your team = Champions HD (Heroic or Undead), the default team on every device
+  (old saved 'heroes' moves over once, flag teamPicked in mcm.battle.v1). 12 fighters in assets/champions (cw_* Heroic,
   cb_* Undead skeletons, weapons as separate files, champions.json lists each fighter's file and held weapons, preview.jpg),
   about 10 MB, loaded on the first Champions fight and kept in Cache Storage mcm-champions-v<version> (js/champions.js; bump version in champions.json when files change). Made on Remy's laptop:
   FLUX.2 klein 4B sheets, TRELLIS.2 shapes, sheet painter, Make-It-Animatable rig, AI-made weapons (same chain from weapon sheets; Undead shield in code) (sources and scripts in

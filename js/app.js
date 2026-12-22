@@ -437,7 +437,7 @@ $('#s-play').addEventListener('change', (e) => {
   if (e.target.id === 'bfoe') { battle.foe = e.target.value; saveBattle(); return; }
   if (e.target.id === 'bcontest') { battle.contest = e.target.value; saveBattle(); drawPlay(); return; }
   if (e.target.id === 'bresolve') { battle.resolve = e.target.value; saveBattle(); drawPlay(); return; }
-  if (e.target.id === 'bteam') { battle.team = e.target.value; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } drawPlay(); return; }
+  if (e.target.id === 'bteam') { battle.team = e.target.value; battle.teamPicked = true; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } drawPlay(); return; }
   if (e.target.id === 'bgfx') { battle.gfx = e.target.value; saveBattle(); return; }
   if (e.target.id === 'oppkind') { opp.kind = e.target.value; saveOpp(); if (opp.kind === 'human') suggestElo(); drawPlay(); }
 });

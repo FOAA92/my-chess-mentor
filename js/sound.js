@@ -1,5 +1,6 @@
 // My Chess Mentor: board sounds, synthesized live with Web Audio (no sound files, nothing to licence).
 // Each pack models a material: wood (warm tock), stone (hard clack), glass (bright ring), synth (soft electronic).
+import { createKit } from './fight_sound.js';
 let ctx = null, master = null, noiseBuf = null;
 const PACKS = {
   wood: { modes: [[180, 0.05, 0.9], [620, 0.045, 0.5], [1450, 0.03, 0.35], [2900, 0.018, 0.2]], click: [2400, 1.2, 0.012], body: 0.9 },
@@ -35,8 +36,11 @@ function knock(pack, t, k = 1) {
   P.modes.forEach(([f, d, g]) => tone(t, f * det, d * (0.85 + Math.random() * 0.3), g * P.body * k, 'sine', P.sweep ? 0.6 : 0));
 }
 
+let kit = null;
 export const sound = {
   on: true,
+  // Fight sounds share the volume, the on or off switch and the first-tap rule of the board sounds.
+  fight(kind, o = {}) { if (!this.on || !ensure() || ctx.state !== 'running') return null; kit ||= createKit(ctx, master); return kit[kind] ? kit[kind](o) : null; },
   setVolume(v) { ensure(); if (master) master.gain.value = Math.max(0, Math.min(1, v / 100)) * 0.9; },
   play(kind, pack = 'wood', delay = 0) {
     if (!this.on || !ensure() || ctx.state !== 'running') return;

@@ -167,7 +167,7 @@ export async function runDuel(opts) {
     const sx = seenX(i); V.obj.position.x = sx; V.blob.position.x = sx; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     if (V.look) V.look.flash(Math.max(0, st.flash / 0.18)); else V.mats.forEach((m) => { m.emissiveIntensity = st.flash > 0 ? 0.55 * st.flash / 0.18 : m.userData.rest; });
     if (!V.motion) V.mixer.update(dt);
-    if (V.motion) { V.motion.update(dt, Object.assign(V.seen ||= {}, st, { x: sx }, hail === i ? { act: 'hail' } : S.over && S.winner !== (i ? 'def' : 'att') && st.act !== 'dead' ? { act: 'stun' } : null), cheer && S.winner === (i ? 'def' : 'att')); V.motion.steps().forEach(([x, z]) => { if (Math.abs(st.vx) > 1) fx.puff(x, z, -Math.sign(st.vx) * 0.3, 0.45, 0.22); }); }
+    if (V.motion) { V.motion.update(dt, Object.assign(V.seen ||= {}, st, { x: sx }, hail === i ? { act: 'hail' } : S.over && S.winner !== (i ? 'def' : 'att') && st.act !== 'dead' ? { act: 'stun' } : null), cheer && S.winner === (i ? 'def' : 'att')); V.motion.steps().forEach(([x, z]) => { sound.fight('step', { type: V.type, pan: x / 6 }); if (Math.abs(st.vx) > 1) fx.puff(x, z, -Math.sign(st.vx) * 0.3, 0.45, 0.22); }); }
     if (V.cloth) V.cloth.update(dt, st.act === 'dead');
   }
   function hud() {
@@ -214,12 +214,14 @@ export async function runDuel(opts) {
   let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), shake = 0; const push = { x: 0, v: 0 }, kick = (way, k) => { push.v += way * 2.6 * k; shake = Math.min(1, Math.max(shake, k)); };
   return await new Promise((resolve) => {
     function finish() {
+      if (hush) hush();
       ro.disconnect(); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('keydown', onTap);
       renderer.setAnimationLoop(null); F.forEach((V) => V.mixer.stopAllAction()); arena.dispose(); fx.dispose(); F.forEach((V) => { if (V.cloth) V.cloth.dispose(); if (V.look) V.look.dispose(); }); if (composer) composer.dispose(); renderer.dispose(); renderer.forceContextLoss(); el.remove();
       const W = S.f[S.winner === 'att' ? 0 : 1];
       resolve({ winner: S.winner, left: Math.min(1, W.hp / W.C.hp) });
     }
-    let koT = 0, landed = false, rate = 1;
+    let koT = 0, landed = false, rate = 1, beat = 9, hush = sound.fight('ambience'), ash = false;
+    const skin = (i) => { const f = i ? duel.def : duel.att; return base(f) === 'b' ? 'bone' : f.type === 'p' ? 'cloth' : 'plate'; };
     renderer.setAnimationLoop(() => {
       const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); pace(now - last); last = now; phaseT += dt;
       rate = phase === 'end' && fallen >= 0 && !calmMotion ? (phaseT < 0.55 ? 0.16 : Math.min(1, 0.16 + (phaseT - 0.55) * 1.6)) : 1;   // slow motion on the knockout blow
@@ -229,8 +231,8 @@ export async function runDuel(opts) {
         else if (phaseT < 2.1) { const t = phaseT - 1.05; hail = t > 0.12 && t < 0.8 ? 1 : -1; setShot(...hero(1, t), 0.025, t <= dt); } else { shot = null; hail = -1; }
         if (phaseT > 2.2 || hurry) { phase = 'count'; phaseT = 0; shot = null; hail = -1; }
       } else if (phase === 'count') {
-        const n = 3 - Math.floor(phaseT / 0.5); banner(n > 0 ? String(n) : 'Fight!', 'show big');
-        if (phaseT > 1.9) { phase = 'fight'; banner(''); sound.play('fight'); edge.clear(); } hurry = false;
+        const n = 3 - Math.floor(phaseT / 0.5); if (n !== beat) { beat = n; if (n > 0) sound.fight('ready'); } banner(n > 0 ? String(n) : 'Fight!', 'show big');
+        if (phaseT > 1.9) { phase = 'fight'; banner(''); sound.fight('start'); edge.clear(); } hurry = false;
       } else if (phase === 'fight') {
         if (skip) { while (!S.over) step(S, [aiInput(S, 0, brains[0]), aiInput(S, 1, brains[1])]); }
         acc += dt;
@@ -241,24 +243,25 @@ export async function runDuel(opts) {
           for (const ev of S.events) {
             const st = S.f[ev.id];
             const foe = S.f[1 - ev.id], ex = seenX(ev.id), way = Math.sign(st.x - foe.x) || 1, y = F[ev.id].type === 'p' ? 1.05 : 1.3;
-            if (ev.k === 'hit') { sound.play('hit'); fx.hit(ex - way * 0.3, y + (Math.random() - 0.5) * 0.3, way, ev.heavy, 0xffa648, CHIPS[base(ev.id ? duel.def : duel.att)] || CHIPS.w); kick(way, ev.heavy ? 1 : 0.45); if (F[ev.id].motion) F[ev.id].motion.jolt(ev.heavy ? 1 : 0.55, way * -st.dir); if (ev.id === youIdx && navigator.vibrate) try { navigator.vibrate(ev.heavy ? 60 : 30); } catch (e) { /* no vibration */ } }
-            else if (ev.k === 'block') { sound.play('block'); fx.block(ex - way * 0.45, y, way); kick(way, 0.25); if (F[ev.id].motion) F[ev.id].motion.jolt(0.4, 1); }
-            else if (ev.k === 'dodge') { sound.play('swing'); if (F[ev.id].motion) F[ev.id].motion.hop(); for (let k = 0; k < 3; k++) fx.puff(ex, 0.15, st.dir * 0.9, 0.8); }
-            else if (ev.k === 'swing') sound.play('swing');
-            else if (ev.k === 'shoot') { sound.play('shoot'); fx.cast(ex + st.dir * 0.75, 1.28, magic(ev.id)); }
-            else if (ev.k === 'heal') { sound.play('heal'); fx.heal(ex, magic(ev.id)); }
-            else if (ev.k === 'special' && ev.kind === 'spin') fx.slam(ex);
-            else if (ev.k === 'ko') { sound.play('ko'); shake = 1; }
+            if (ev.k === 'hit') { sound.fight('hit', { type: foe.type, on: skin(ev.id), heavy: ev.heavy, pan: ex / 6 }); fx.hit(ex - way * 0.3, y + (Math.random() - 0.5) * 0.3, way, ev.heavy, 0xffa648, CHIPS[base(ev.id ? duel.def : duel.att)] || CHIPS.w); kick(way, ev.heavy ? 1 : 0.45); if (F[ev.id].motion) F[ev.id].motion.jolt(ev.heavy ? 1 : 0.55, way * -st.dir); if (ev.id === youIdx && navigator.vibrate) try { navigator.vibrate(ev.heavy ? 60 : 30); } catch (e) { /* no vibration */ } }
+            else if (ev.k === 'block') { sound.fight('block', { type: foe.type, pan: ex / 6 }); fx.block(ex - way * 0.45, y, way); kick(way, 0.25); if (F[ev.id].motion) F[ev.id].motion.jolt(0.4, 1); }
+            else if (ev.k === 'dodge') { sound.fight('dodge', { pan: ex / 6 }); if (F[ev.id].motion) F[ev.id].motion.hop(); for (let k = 0; k < 3; k++) fx.puff(ex, 0.15, st.dir * 0.9, 0.8); }
+            else if (ev.k === 'swing') sound.fight('swing', { type: st.type, pan: ex / 6 });
+            else if (ev.k === 'shoot') { sound.fight('shoot', { army: base(ev.id ? duel.def : duel.att), pan: ex / 6 }); fx.cast(ex + st.dir * 0.75, 1.28, magic(ev.id)); }
+            else if (ev.k === 'heal') { sound.fight('heal', { army: base(ev.id ? duel.def : duel.att), pan: ex / 6 }); fx.heal(ex, magic(ev.id)); }
+            else if (ev.k === 'special' && ev.kind === 'spin') { fx.slam(ex); sound.fight('slam', { pan: ex / 6 }); }
+            else if (ev.k === 'special' && ev.kind !== 'bolt' && ev.kind !== 'shot' && ev.kind !== 'rally') sound.fight('swing', { type: st.type, pan: ex / 6 });
+            else if (ev.k === 'ko') { sound.fight('ko', { on: skin(ev.id), pan: ex / 6 }); shake = 1; }
           }
         }
         if (S.over) { phase = 'end'; phaseT = 0; hurry = false; const w = S.winner === 'att' ? duel.att : duel.def; if (S.events.some((e) => e.k === 'time')) banner(`${nm(w)} wins on time`, 'show big'); else fallen = S.winner === 'att' ? 1 : 0; }
       } else if (phase === 'end') {
         const wi = S.winner === 'att' ? 0 : 1, li = 1 - wi, W = S.f[wi], L = S.f[li], ko = fallen >= 0, end = ko ? 3.9 : 2.6;
         W.t += dt * rate; W.flash = Math.max(0, W.flash - dt); L.flash = Math.max(0, L.flash - dt); L.t += dt * rate; S.freeze = 0;   // the last swing is carried through, in slow motion
-        if (ko && phaseT < 1.5) { thrown = -L.dir * 1.05 * (1 - Math.pow(1 - Math.min(1, koT / 0.7), 3)); koT += dt * rate; const x = seenX(li); const far = cam.aspect < 1 ? 1.35 : 1; setShot([x + L.dir * 0.95, 0.62, 4.5 * far], [x + L.dir * 0.3, 0.95, 0], L.dir * 0.05); if (koT > 0.42 && !landed) { landed = true; fx.slam(seenX(li), 0xffe2b8); kick(-L.dir, 0.5); sound.play('hit'); } }
-        else { if (!cheer) { cheer = true; const w = wi ? duel.def : duel.att; banner(`${nm(w)} wins${ko ? '' : ' on time'}`, 'show big'); sound.play('end'); } const t = phaseT - (ko ? 1.5 : 0); setShot(...hero(wi, Math.min(2.5, t), 0.62, 1.12), -W.dir * 0.03);
+        if (ko && phaseT < 1.5) { thrown = -L.dir * 1.05 * (1 - Math.pow(1 - Math.min(1, koT / 0.7), 3)); koT += dt * rate; const x = seenX(li); const far = cam.aspect < 1 ? 1.35 : 1; setShot([x + L.dir * 0.95, 0.62, 4.5 * far], [x + L.dir * 0.3, 0.95, 0], L.dir * 0.05); if (koT > 0.42 && !landed) { landed = true; fx.slam(seenX(li), 0xffe2b8); kick(-L.dir, 0.5); sound.fight('fall', { on: skin(li), pan: seenX(li) / 6 }); } }
+        else { if (!cheer) { cheer = true; const w = wi ? duel.def : duel.att; banner(`${nm(w)} wins${ko ? '' : ' on time'}`, 'show big'); sound.fight('win', { army: base(w) }); } const t = phaseT - (ko ? 1.5 : 0); setShot(...hero(wi, Math.min(2.5, t), 0.62, 1.12), -W.dir * 0.03);
           if (Math.random() < 0.5) fx.sparks(seenX(wi) + (Math.random() - 0.5) * 2.2, 0.15, -0.5 + Math.random(), 0, 1, 1, magic(wi), 1.2, -2.6, 1.6); }
-        if (ko && phaseT > 1.05 && F[li].look) { const b = Math.min(1, (phaseT - 1.05) / 1.35); F[li].look.burn(b, magic(li)); if (b < 1) fx.burn(seenX(li) - L.dir * 0.5, 0.25 + Math.random() * 0.35, magic(li)); else F[li].root.visible = false; F[li].blob.visible = b < 0.8; }
+        if (ko && phaseT > 1.05 && F[li].look) { const b = Math.min(1, (phaseT - 1.05) / 1.35); F[li].look.burn(b, magic(li)); if (!ash) { ash = true; sound.fight('burn', { pan: seenX(li) / 6 }); } if (b < 1) fx.burn(seenX(li) - L.dir * 0.5, 0.25 + Math.random() * 0.35, magic(li)); else F[li].root.visible = false; F[li].blob.visible = b < 0.8; }
         if (phaseT > end || (hurry && phaseT > 0.7)) { phase = 'done'; return finish(); }
       }
       fx.shots(S.shots, (q) => magic(q.from), now / 1000); trails(); fx.update((S.freeze > 0 ? 0.25 : Math.max(rate, 0.5)) * dt);

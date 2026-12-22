@@ -233,6 +233,8 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   value; setting key 'sparks' = Break apart, 'fade' = Knocked over); a capturing piece winds up and strikes (tween hits, STRIKE),
   pieces settle after landing, sound is timed by landing(). Rooms are white balanced at load (board3d_assets.js balance()).
   Scenes with yard use the fight courtyard with its own lights off. Rebuild tiles: tools/make_thumbs.py id,id (first shots thrown away).
+  Fight sound: js/fight_sound.js createKit(ctx, out), played through sound.fight(kind, { type, on, heavy, army, pan }): layers for
+  swing, weapon, target (plate, bone, cloth), thump and courtyard echo; ambience() returns its own stop function.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

@@ -229,6 +229,10 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Minigames (party3d.js): the field stands in the fight courtyard (buildArena, lowered by DROP; NOFLOOR for lava games), camera
   fitted to the field's corners in resize(), fighters drawn 1.22 times larger with dress() and createCloth(). js/fight_passes.js
   holds the picture passes shared with the fights. Keep field colours under about 0.75, or the glow pass blows them out.
+  3D board: captures in js/board3d_break.js (the piece is cut into chunks once per shape, moved in the vertex shader from one time
+  value; setting key 'sparks' = Break apart, 'fade' = Knocked over); a capturing piece winds up and strikes (tween hits, STRIKE),
+  pieces settle after landing, sound is timed by landing(). Rooms are white balanced at load (board3d_assets.js balance()).
+  Scenes with yard use the fight courtyard with its own lights off. Rebuild tiles: tools/make_thumbs.py id,id (first shots thrown away).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

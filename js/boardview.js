@@ -34,7 +34,7 @@ export class BoardView {
     if (changed.size > 4 || !b[to]) return;
     const mover = a[from] || b[to], kind = o.check ? 'check' : a[to] || (mover.toLowerCase() === 'p' && from[0] !== to[0]) ? 'capture'
       : mover.toLowerCase() === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2 ? 'castle' : a[from] && b[to] !== a[from] ? 'promote' : 'move';
-    const delay = this.is3d ? this.b3.dur() * 0.9 : 0;
+    const delay = this.is3d ? this.b3.landing(from, to, !!a[to]) : 0;
     sound.play(kind, soundPack(this.v), delay);
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch (e) { /* not saved */ } }

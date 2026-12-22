@@ -125,11 +125,25 @@ function geometricStyle(st) {
 }
 
 // Scenes: a room's light map (for reflections) and its picture (for the background), loaded only when picked.
+// The fire in this photo is burnt out to pure yellow: bring it back to the orange of embers.
+function calmFire(t) {
+  try { const c = document.createElement('canvas'); c.width = t.image.width; c.height = t.image.height; const x = c.getContext('2d'); x.drawImage(t.image, 0, 0); const im = x.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { const y = Math.max(0, Math.min(d[i], d[i + 1]) - d[i + 2]) / 255; d[i + 1] *= 1 - 0.5 * y; d[i + 2] = d[i + 2] + 38 * y; d[i] *= 1 - 0.12 * y; } x.putImageData(im, 0, 0); t.image = c; t.needsUpdate = true; } catch (e) { /* keep the photo as it is */ }
+}
+// A photographed room is lit by orange lamps, which would stain white pieces and boards. Like a camera's white balance:
+// most of the colour cast goes, a little warmth stays, and very dark or bright rooms move toward a normal exposure.
+function balance(t) {
+  const d = t.image.data, half = d instanceof Uint16Array, get = half ? THREE.DataUtils.fromHalfFloat : (x) => x, put = half ? THREE.DataUtils.toHalfFloat : (x) => x, W = t.image.width, H = t.image.height, sum = [0, 0, 0]; let n = 0;
+  for (let y = 0; y < H; y += 2) { const w = Math.sin((y + 0.5) / H * Math.PI); for (let x = 0; x < W; x += 2) { const i = (y * W + x) * 4; for (let c = 0; c < 3; c++) sum[c] += Math.min(6, get(d[i + c])) * w; n += w; } }
+  const m = sum.map((v) => Math.max(1e-4, v / n)), l = m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11, ex = Math.max(0.6, Math.min(3, Math.pow(0.5 / l, 0.6))), g = m.map((v) => Math.min(6, Math.pow(l / v, 0.8)) * ex);
+  for (let i = 0; i < d.length; i += 4) for (let c = 0; c < 3; c++) d[i + c] = put(Math.min(5, get(d[i + c]) * g[c])); t.needsUpdate = true;
+}
 export function loadScene(id, file, renderer) {
   return once('scene:' + id + ':' + Packs.level(), async () => {
     const pm = new THREE.PMREMGenerator(renderer);
     const [h, back] = await Promise.all([new HDRLoader().loadAsync(await Packs.sceneUrl(file, 'light')), tl.loadAsync(await Packs.sceneUrl(file, 'back'))]);
-    h.mapping = THREE.EquirectangularReflectionMapping; const env = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose();
+    balance(h); h.mapping = THREE.EquirectangularReflectionMapping; const env = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose();
+    if (id === 'fireside') calmFire(back);
     back.mapping = THREE.EquirectangularReflectionMapping; back.colorSpace = THREE.SRGBColorSpace;
     return { env, back };
   });

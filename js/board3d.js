@@ -13,7 +13,9 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { GLYPH } from './board.js';
 import { loadBase, loadStyle, loadScene, pieceMaterials, fallbackStyle, buildBoard, buildTable, labels, radial, canvas, tex, F } from './board3d_assets.js';
 import { SCENES, DEFAULTS, migrate } from './board_styles.js';
+import { breakPiece, warmBreak, dropBreak } from './board3d_break.js';
 
+const STRIKE = 0.76;   // a capturing piece lands on its target at this part of its move
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 const sqPos = (s) => new THREE.Vector3(F.indexOf(s[0]) - 3.5, 0, 4.5 - +s[1]);
 const css = (n, fb) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || fb;
@@ -90,9 +92,18 @@ export class Board3D {
     if (o.board === 'marble' && !A.styles.staunton) await get('staunton');
     this.modern = o.board === 'modern' ? await get('modern') : null;
     const sc = SCENES[o.scene]; this.room = null;
+    if (this.yard) { this.scene.remove(this.yard.group); this.yard.dispose(); this.yard = null; this.scene.fog = null; }
+    if (sc && sc.yard) {   // the castle courtyard of the fights, built in code around the board (js/arena3d.js)
+      try { const { buildArena } = await import('./arena3d.js'), Y = await buildArena(this.renderer, { mood: sc.yard, full: this.tier === 'high' }); Y.light(this.scene); this.yardEnv = this.scene.environment; const g = Y.group; g.scale.setScalar(0.78); g.traverse((x) => { if (x.isLight) x.visible = false; if (x.isSprite) x.scale.multiplyScalar(0.6); }); Y.inlay.visible = false; Y.floor.position.z = 5; Y.floor.material.color.setScalar(0.5); Y.update(3, 0, 0); this.scene.fog.near = 17; this.scene.fog.far = 58; this.yard = Y; } catch (e) { console.warn('courtyard not built', e); }
+    }
     if (sc && sc.file) { try { this.room = await loadScene(o.scene, sc.file, this.renderer); } catch (e) { console.warn('scene not loaded', e); } }
     this.mats(); this.buildBoard(); this.lights(); this.finishTweens(); if (this.fen) this.rebuild(this.map);
     if (this.ready) { this.place(false); this.overlays(); this.req(); }
+    this.warm();
+  }
+  warm() {   // prepare the breaking pieces while nothing happens
+    if (this.opt.capture !== 'sparks') return; const go = () => { if (this.lost || !this.renderer) return; try { const g = new THREE.Group(); for (const c of ['w', 'b']) for (const t of 'pnbrqk') (this.st.parts[c][t] || []).forEach((p) => g.add(warmBreak(new THREE.Mesh(p.geo, this.m.own ? p.mat : this.m[c])))); this.renderer.compile(g, this.camera, this.scene); } catch (e) { /* it will compile at the first capture */ } };
+    (window.requestIdleCallback || ((f) => setTimeout(f, 400)))(go, { timeout: 3000 });
   }
   pickTier() {
     const q = this.opt.quality; if (q !== 'auto') return q;
@@ -119,7 +130,8 @@ export class Board3D {
   }
   backdrop() {
     const sc = this.opt.scene, S = this.scene;
-    if (this.room) { S.environment = this.room.env; S.background = this.room.back; S.backgroundBlurriness = ({ sharp: 0, soft: 0.07, blurred: 0.35 })[this.opt.backBlur] ?? 0.07; S.backgroundIntensity = 0.75; }
+    if (this.yard) { S.environment = this.yardEnv; S.background = null; this.yard.group.position.set(0, (this.binfo ? this.binfo.bottom : -0.35) - 0.02, -4.4); }
+    else if (this.room) { S.environment = this.room.env; S.background = this.room.back; S.backgroundBlurriness = ({ sharp: 0, soft: 0.07, blurred: 0.35 })[this.opt.backBlur] ?? 0.07; S.backgroundIntensity = 0.6; }
     else if (sc === 'studio') { S.environment = this.A.env; S.background = this.A.env; S.backgroundBlurriness = 0.6; S.backgroundIntensity = 0.045; }
     else { S.environment = this.A.env; S.background = this.bg; S.backgroundBlurriness = 0; S.backgroundIntensity = 1; }
   }
@@ -127,14 +139,15 @@ export class Board3D {
     const neonB = this.opt.board === 'neon', set = this.opt.set, room = !!this.room;
     this.rim.color.set(neonB ? 0x9a5cff : 0xffe2c4); this.rim.intensity = room ? 0.35 : neonB ? 1.4 : 0.6;
     this.hemi.color.set(neonB ? 0xcfc6ff : 0xfff3e6); this.hemi.intensity = room ? 0.1 : 0.25;
-    this.scene.environmentIntensity = room ? 0.9 : neonB ? 0.4 : 0.55;
-    this.key.intensity = room ? 2.2 : neonB ? 2.4 : 3.2;
+    this.scene.environmentIntensity = room ? (neonB ? 0.5 : 0.9) : neonB ? 0.4 : 0.55;
+    this.key.intensity = room ? 2.6 : neonB ? 2.4 : 3.2; this.key.color.set(0xfff4e8);
+    if (this.yard) { const Y = this.yard.mood; this.key.color.set(Y.key).lerp(new THREE.Color(0xf2f4ff), 0.6); this.key.intensity = 3.1; this.rim.color.set(Y.rimL); this.rim.intensity = 2.2; this.hemi.color.set(Y.sky); this.hemi.intensity = 0.45; this.scene.environmentIntensity = this.opt.scene === 'courtyard' ? 0.5 : 0.85; }
     this.backdrop();
     if (this.bloom) this.bloom.strength = set === 'neon' || neonB ? 0.34 : set === 'crystal' ? 0.18 : set === 'metal' ? 0.14 : 0.06;
   }
   mats() {
     const m = pieceMaterials(this.opt.set, this.st, this.opt.style, this.A, this.tier, css);
-    if (this.m) ['w', 'b'].forEach((k) => this.m[k] && this.m[k].dispose && this.m[k].dispose());
+    if (this.m) ['w', 'b'].forEach((k) => { dropBreak(this.m[k]); if (this.m[k] && this.m[k].dispose) this.m[k].dispose(); });
     this.m = m;
   }
   overlayMats() {
@@ -164,7 +177,7 @@ export class Board3D {
     const b = buildBoard(this.opt.board, this.A, this.flip, this.tier, this.modern);
     const tableKind = this.room && SCENES[this.opt.scene].table;
     if (tableKind) b.grp.add(buildTable(tableKind, this.A, b.bottom));
-    this.ground0.visible = !tableKind;
+    this.ground0.visible = !tableKind && !this.yard;
     this.boardGroup.add(b.grp); this.half = b.half; this.boardFlip = this.flip; this.binfo = b;
     if (b.reflect) {   // dark glass: the pieces reflect in the neon board
       const k = this.tier === 'high' ? 1024 : 512;
@@ -211,31 +224,40 @@ export class Board3D {
       if (g) { used.add(g); moves.push([g, c]); }
     });
     const meshes = {}; for (const s in this.meshes) if (!gone.includes(s)) meshes[s] = this.meshes[s];
-    let t0 = performance.now();
+    const t0 = performance.now(); let blow = new THREE.Vector3(), blowT = dur * 0.62;
     moves.forEach(([a, b]) => {
       const m = this.meshes[a]; meshes[b] = m; m.userData.sq = b;
+      const hits = !!old[b] && this.opt.capture !== 'none'; if (hits) { blow = sqPos(b).sub(sqPos(a)).normalize(); blowT = dur * (0.8 + Math.min(sqPos(a).distanceTo(sqPos(b)), 6) * 0.07) * 1.45 * (STRIKE - 0.05); }
       const knight = old[a].toLowerCase() === 'n', dist = sqPos(a).distanceTo(sqPos(b));
-      this.tweens.push({ m, a: sqPos(a), b: sqPos(b), t0, dur: dur * (0.8 + Math.min(dist, 6) * 0.07), lift: this.liftFor(knight, dist), motion: this.opt.motion,
+      this.tweens.push({ m, a: sqPos(a), b: sqPos(b), t0, dur: dur * (0.8 + Math.min(dist, 6) * 0.07) * (hits ? 1.45 : 1.1), lift: this.liftFor(knight, dist), motion: this.opt.motion, hits,
         done: () => { if (old[a] !== nw[b]) { this.pieces.remove(m); const n = this.makePiece(nw[b]); this.face(n, b); n.position.copy(sqPos(b)); n.userData.sq = b; this.pieces.add(n); this.meshes[b] = n; if (this.opt.capture !== 'none') this.burst(b, nw[b] === nw[b].toUpperCase(), 1.4); } } });
     });
     gone.filter((s) => !used.has(s)).forEach((s) => { const m = this.meshes[s]; if (!m) return; const w = old[s] === old[s].toUpperCase(), cap = this.opt.capture;
       if (cap === 'none') { this.fx.push({ kind: 'out', m, t0: t0 + dur * 0.7, dur: 1 }); return; }
-      this.fx.push({ kind: 'out', m, t0: t0 + dur * 0.62, dur: dur * 0.9 }); if (cap === 'sparks') this.burstLater(s, w, t0 + dur * 0.62); });
+      if (cap === 'fade') { this.fx.push({ kind: 'topple', m, dir: blow, t0: t0 + blowT, dur: Math.max(420, dur * 1.7) }); return; }
+      this.fx.push({ kind: 'break', m, dir: blow, w, t0: t0 + blowT, dur: 1000 }); });
     came.filter((c) => !moves.some((x) => x[1] === c)).forEach((c) => { const m = this.makePiece(nw[c]); this.face(m, c); m.position.copy(sqPos(c)); m.userData.sq = c; m.scale.setScalar(0.001); this.pieces.add(m); meshes[c] = m; this.fx.push({ kind: 'in', m, t0, dur }); });
     this.meshes = meshes; this.req();
   }
+  // When the sound of the last move should play: as the piece touches the board.
+  landing(from, to, hit) { const d = this.dur(), k = 0.8 + Math.min(sqPos(from).distanceTo(sqPos(to)), 6) * 0.07; return hit && this.opt.capture !== 'none' ? d * k * 1.45 * (STRIKE - 0.03) : d * k * 1.02; }
   dur() { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0; return { slow: 620, normal: 340, fast: 170, off: 0 }[this.opt.anim] ?? 340; }
   finishTweens() {
     this.tweens.forEach((t) => { t.m.position.copy(t.b); this.ground(t.m); this.lean(t, 0); t.done && t.done(); }); this.tweens = [];
-    this.fx.forEach((f) => { if (f.kind === 'out') this.pieces.remove(f.m); if (f.kind === 'in') f.m.scale.setScalar(1); if (f.kind === 'burst') this.scene.remove(f.pts); if (f.kind === 'squash') f.m.scale.set(1, 1, 1); }); this.fx = [];
+    this.fx.forEach((f) => { if (f.kind === 'out' || f.kind === 'topple' || f.kind === 'break') this.pieces.remove(f.m); if (f.kind === 'settle') f.m.rotation.set(0, 0, 0); if (f.kind === 'ring') this.scene.remove(f.m); if (f.kind === 'in') f.m.scale.setScalar(1); if (f.kind === 'burst') this.scene.remove(f.pts); if (f.kind === 'squash') f.m.scale.set(1, 1, 1); }); this.fx = [];
   }
-  burstLater(sq, white, at) { this.fx.push({ kind: 'wait', at, go: () => this.burst(sq, white, 1) }); }
+  // Weight: a landed piece rocks a little and comes to rest.
+  settle(t, k) { const d = t.b.clone().sub(t.a); if (d.lengthSq() < 1e-6) return; d.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), -t.m.rotation.y); this.fx.push({ kind: 'settle', m: t.m.children[0], d, k: 0.075 * k, t0: performance.now(), dur: 300 + 160 * k }); }
+  shock(p, ch) {   // a ring of light runs out over the board where the blow lands
+    if (this.opt.capture !== 'sparks') return; const c = (ch === ch.toUpperCase() ? this.m.wfx : this.m.bfx).clone().multiplyScalar(1.6);
+    const m = new THREE.Mesh(this.sq, new THREE.MeshBasicMaterial({ map: this.padTex, color: c, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending })); m.position.set(p.x, 0.013, p.z); m.renderOrder = 2; this.scene.add(m); this.fx.push({ kind: 'ring', m, t0: performance.now(), dur: 420 });
+  }
   burst(sq, white, k) {
     const n = 40, p = sqPos(sq), pos = new Float32Array(n * 3), vel = [];
     for (let i = 0; i < n; i++) { pos.set([p.x, 0.35, p.z], i * 3); const a = Math.random() * Math.PI * 2, s = 0.6 + Math.random() * 1.6; vel.push([Math.cos(a) * s, 1.2 + Math.random() * 2.2, Math.sin(a) * s]); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const col = (white ? this.m.wfx : this.m.bfx).clone().multiplyScalar(2.2);
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: col, size: 0.09 * k, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: col, map: this.dotTex || (this.dotTex = radial([[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.8)'], [1, 'rgba(255,255,255,0)']], 64)), size: 0.1 * k, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
     this.scene.add(pts); this.fx.push({ kind: 'burst', pts, vel, t0: performance.now(), dur: 650 });
   }
   // ---------- overlays ----------
@@ -359,14 +381,26 @@ export class Board3D {
       if (k >= 1) { this.camAnim = null; A.end(); } else busy = true;
     }
     this.tweens = this.tweens.filter((t) => {
-      const k = Math.max(0, Math.min(1, (now - t.t0) / t.dur)), e = ease(k);
-      t.m.position.lerpVectors(t.a, t.b, e); t.m.position.y = Math.sin(Math.PI * e) * t.lift; this.ground(t.m); this.lean(t, Math.sin(Math.PI * e));
-      if (k >= 1) { t.m.position.copy(t.b); this.ground(t.m); this.lean(t, 0); if (t.motion === 'hop') this.fx.push({ kind: 'squash', m: t.m.children[0], t0: now, dur: 180 }); t.done && t.done(); return false; } busy = true; return true;
+      const k = Math.max(0, Math.min(1, (now - t.t0) / t.dur)); let e, y, tip;
+      if (t.hits) {   // a capture: draw back, rise, strike down on the square, rest
+        const back = Math.min(1, k / 0.3), go = Math.max(0, Math.min(1, (k - 0.24) / (STRIKE - 0.24)));
+        e = -0.09 / Math.max(1, t.a.distanceTo(t.b)) * 2 * Math.sin(back * Math.PI * 0.5) * (1 - go) + go * go * (1.6 * go - 0.6); y = t.lift * 1.25 * (Math.sin(back * Math.PI * 0.5) * 0.7 * (1 - go) + Math.sin(Math.PI * Math.pow(go, 0.9)) * 0.75); tip = go < 1 ? -1.3 * Math.sin(back * Math.PI * 0.5) * (1 - go) + 1.9 * go * (1 - go) * 2 : 0;
+        if (go >= 1 && !t.struck) { t.struck = true; this.shock(t.b, t.m.userData.ch); this.settle(t, 1.5); }
+      } else { e = ease(k); const u = Math.pow(k, 0.86); y = Math.sin(Math.PI * u) * t.lift; tip = Math.sin(Math.PI * e) * (1 - k * 0.6) * 1.2; }
+      t.m.position.lerpVectors(t.a, t.b, e); t.m.position.y = Math.max(0, y); this.ground(t.m); if (!t.struck) this.lean(t, tip);
+      if (k >= 1) { t.m.position.copy(t.b); this.ground(t.m); if (!t.struck) { this.lean(t, 0); if (t.motion === 'hop') this.fx.push({ kind: 'squash', m: t.m.children[0], t0: now, dur: 180 }); else this.settle(t, 0.6); } t.done && t.done(); return false; } busy = true; return true;
     });
     this.fx = this.fx.filter((f) => {
       if (f.kind === 'wait') { if (now >= f.at) { f.go(); return false; } busy = true; return true; }
       const k = Math.max(0, Math.min(1, (now - f.t0) / f.dur));
       if (f.kind === 'out') { const s = 1 - ease(k); f.m.scale.set(s, s, s); f.m.position.y = -0.25 * ease(k); if (k >= 1) { this.pieces.remove(f.m); return false; } }
+      if (now >= f.t0 && f.kind === 'break') { if (!f.b) { f.b = breakPiece(f.m, f.dir); this.burst(f.m.userData.sq, f.w, 1); } f.b.at(k); if (k >= 1) { this.pieces.remove(f.m); return false; } }
+      if (now >= f.t0 && f.kind === 'topple') {   // knocked over: tips on the edge of its foot, bounces once, sinks away
+        const b = f.m.children[0], d = f.dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), -f.m.rotation.y), q = Math.min(1, k / 0.42), a = (q * q + (k > 0.42 ? -0.12 * Math.sin(Math.min(1, (k - 0.42) / 0.2) * Math.PI) : 0)) * 1.5, r = (this.st.radius[f.m.userData.ch.toLowerCase()] || 0.35) * 0.8, s = 1 - ease(Math.max(0, (k - 0.66) / 0.34));
+        b.quaternion.setFromAxisAngle(new THREE.Vector3(d.z, 0, -d.x), a); b.position.set(d.x * r * (1 - Math.cos(a)), r * Math.sin(a) * 0.9, d.z * r * (1 - Math.cos(a))); f.m.position.copy(sqPos(f.m.userData.sq)).addScaledVector(f.dir, 0.62 * (1 - Math.pow(1 - Math.min(1, k / 0.5), 2))); f.m.scale.setScalar(Math.max(0.001, s)); f.m.children.forEach((c) => { if (c.userData.contact) c.visible = false; }); if (k >= 1) { this.pieces.remove(f.m); return false; }
+      }
+      if (f.kind === 'settle') { const w = Math.sin(k * Math.PI * 3) * (1 - k) * (1 - k) * f.k; f.m.rotation.set(f.d.z * w, 0, -f.d.x * w); if (k >= 1) { f.m.rotation.set(0, 0, 0); return false; } }
+      if (f.kind === 'ring') { const q = 1 - Math.pow(1 - k, 3); f.m.scale.setScalar(0.6 + q * 1.9); f.m.material.opacity = (1 - k) * 0.85; if (k >= 1) { this.scene.remove(f.m); f.m.material.dispose(); return false; } }
       if (f.kind === 'squash') { const q = Math.sin(Math.PI * k) * 0.12; f.m.scale.set(1 + q * 0.5, 1 - q, 1 + q * 0.5); if (k >= 1) { f.m.scale.set(1, 1, 1); return false; } }
       if (f.kind === 'in') { f.m.scale.setScalar(Math.max(0.001, ease(k))); if (k >= 1) return false; }
       if (f.kind === 'burst') {
@@ -378,9 +412,10 @@ export class Board3D {
       busy = true; return true;
     });
     if (this.controls.enabled && this.controls.update()) busy = true;
+    if (this.yard) this.yard.update(now / 1000, 0, 0);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     this.frames = (this.frames || 0) + 1;
     if (busy) this.req();
   }
-  dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose(); if (this.mirror) this.mirror.dispose(); this.renderer.dispose(); this.canvas.remove(); }
+  dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose(); if (this.mirror) this.mirror.dispose(); if (this.yard) this.yard.dispose(); this.renderer.dispose(); this.canvas.remove(); }
 }

@@ -14,8 +14,9 @@ for t in from_styles['themes']: JOBS.append(('theme',t,{'theme':t},None))
 for s in from_styles['styles']: JOBS.append(('style',s,{**BASE,'style':s,'board':'walnut'},CLOSE))
 for f in from_styles['finishes']: JOBS.append(('finish',f,{**BASE,'set':f,'board':'neon' if f=='neon' else 'marble'},CLOSE))
 for b in from_styles['boards']: JOBS.append(('board',b,{**BASE,'board':b,'cam':'top'},None))
-for sc in from_styles['scenes']: JOBS.append(('scene',sc,{**BASE,'scene':sc,'board':'walnut' if sc not in ('dark','neonstudio') else 'neon','set':'classic' if sc not in ('dark','neonstudio') else 'neon'},LOW))
-if ONLY: JOBS=[('theme','grandmaster',{'theme':'grandmaster'},None)]+[j for j in JOBS if f'{j[0]}_{j[1]}'==ONLY]
+for sc in from_styles['scenes']: JOBS.append(('scene',sc,{**BASE,'scene':sc,'board':'walnut' if sc not in ('dark','neonstudio','courtyardnight') else 'neon','set':'classic' if sc not in ('dark','neonstudio','courtyardnight') else 'neon'},LOW))
+if ONLY: JOBS=[j for j in JOBS if f'{j[0]}_{j[1]}' in ONLY.split(',')]
+JOBS=[('skip','a',{'theme':'grandmaster'},None),('skip','b',{'theme':'royal'},None)]+JOBS   # the first pictures come before everything is loaded: throw them away
 async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
@@ -33,7 +34,7 @@ async def main():
             im=Image.open(io.BytesIO(await el.screenshot())).convert('RGB'); w,h=im.size
             ch=int(w*0.62); top=int(h*0.16) if not cam else int((h-ch)/2)
             im=im.crop((int(w*0.0),top,w,top+ch)).resize((336,210),Image.LANCZOS)
-            if ONLY and f'{kind}_{id}'!=ONLY: continue
+            if kind=='skip': continue
             im.save(f'{OUT}/{kind}_{id}.webp','WEBP',quality=80); print(kind,id)
         await b.close()
 asyncio.run(main())

@@ -22,6 +22,8 @@ export const BOARDS = {
 export const SCENES = {
   dark: { name: 'Dark', note: 'No room, just the board' },
   studio: { name: 'Studio', note: 'Soft photo studio' },
+  courtyard: { name: 'Courtyard, sunset', yard: 'dusk', note: 'The castle courtyard of the fights' },
+  courtyardnight: { name: 'Courtyard, night', yard: 'night', note: 'The same courtyard by moonlight' },
   lounge: { name: 'Lounge', file: 'lounge', table: 'walnut', note: 'Warm hotel lounge' },
   fireside: { name: 'Fireside', file: 'fireside', table: 'walnut', note: 'Cosy room by the fire' },
   ballroom: { name: 'Ballroom', file: 'ballroom', table: 'oak', note: 'Grand hall' },
@@ -31,7 +33,7 @@ export const SCENES = {
 export const MOTION = {
   anim: { name: 'Speed', opts: { slow: 'Slow', normal: 'Normal', fast: 'Fast', off: 'Instant' } },
   motion: { name: 'Movement', opts: { arc: 'Arc', slide: 'Slide', hop: 'Hop' } },
-  capture: { name: 'Captures', opts: { sparks: 'Sparks', fade: 'Fade', none: 'Plain' } },
+  capture: { name: 'Captures', opts: { sparks: 'Break apart', fade: 'Knocked over', none: 'Plain' } },
   highlight: { name: 'Last move', opts: { glow: 'Glow', fill: 'Fill', off: 'Off' } },
 };
 export const SOUNDS = { auto: 'Match the board', wood: 'Wood', stone: 'Stone', glass: 'Glass', synth: 'Synth' };
@@ -44,6 +46,7 @@ export const THEMES = {
   crystal: { name: 'Crystal', style: 'modern', set: 'crystal', board: 'marble', scene: 'studio', motion: 'arc', capture: 'sparks', sound: 'glass' },
   emerald: { name: 'Emerald', style: 'modern', set: 'classic', board: 'modern', scene: 'ballroom', motion: 'arc', capture: 'fade', sound: 'auto' },
   royal: { name: 'Royal', style: 'staunton', set: 'metal', board: 'marble', scene: 'castle', motion: 'arc', capture: 'sparks', sound: 'stone' },
+  courtyard: { name: 'Castle courtyard', style: 'staunton', set: 'classic', board: 'marble', scene: 'courtyard', motion: 'arc', capture: 'sparks', sound: 'stone' },
   neon_studio: { name: 'Neon studio', style: 'geometric', set: 'neon', board: 'neon', scene: 'neonstudio', motion: 'hop', capture: 'sparks', sound: 'synth' },
 };
 export const THEME_KEYS = ['style', 'set', 'board', 'scene', 'motion', 'capture', 'sound'];

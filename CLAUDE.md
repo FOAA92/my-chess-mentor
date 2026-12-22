@@ -170,7 +170,8 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   8.75 MB, loaded on the first Champions fight and kept in Cache Storage mcm-champions (js/champions.js). Made on Remy's laptop:
   FLUX.2 klein 4B sheets, TRELLIS.2 shapes, sheet painter, Make-It-Animatable rig, code-built weapons (sources and scripts in
   FLOW My-Chess-Mentor/Fighters-Pilot). They use the KayKit clips through js/fighter_retarget.js (runtime retarget, done in the
-  fighter's own frame). Minigames keep the standard fighters (party3d maps cw/cb to w/b).
+  fighter's own frame). Minigames use them too (party3d.js, same retarget; standard fighters if they cannot load).
+  Queens' long gowns follow the hips (Edit_Rig.py in FLOW) so they do not split when walking.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import * as Packs from './packs.js';
 import { applyLook, loadKit } from './fighter_kit.js';
@@ -173,8 +174,17 @@ export async function createStage(host, S, opts) {
   const prop = propKit(propsG);
   const kit = F.some((f) => f.look) ? await loadKit(loader) : null;
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
+  // Champions HD (Your team = Champions): the same fighters as in the fights, with the shared clips retargeted to them.
+  const champs = await Promise.all(F.map(async (f) => {
+    if (f.pack !== 'cw' && f.pack !== 'cb') return null;
+    try { const C = await import('./champions.js'); return await C.fighter(loader, f.pack, f.type, skClone); } catch (e) { return null; }
+  }));
+  const srcRig = champs.some(Boolean) ? skClone((await load('w_rook')).scene) : null;
   const P = fg.map((g, i) => {
-    const root = applyLook(skClone(g.scene), F[i].look, kit);
+    const cs = champs[i];
+    let root;
+    if (cs) { const bx = restBox(cs), sc = restHeight(g.scene) * 1.04 / (bx.max.y - bx.min.y); cs.scale.setScalar(sc); cs.position.y = -bx.min.y * sc; root = cs; }
+    else root = applyLook(skClone(g.scene), F[i].look, kit);
     const obj = new THREE.Group(); obj.add(root); obj.scale.setScalar(1);
     root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; } });
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.52, 40), glowMat(PCOL[i], 0.9)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03;
@@ -186,7 +196,8 @@ export async function createStage(host, S, opts) {
     if (G === 'lance' && prop) { const l = prop('lance'); l.rotation.y = Math.PI; l.scale.setScalar(0.9); l.position.set(0.25, 0.95, 0.75); obj.add(l); }
     else if (G === 'lance') { const l = new THREE.Mesh(new THREE.ConeGeometry(0.09, 1.6, 10), mat(i ? 0x9ad9ff : 0xd8b8ff, { metalness: 0.6, roughness: 0.3 })); l.rotation.x = Math.PI / 2; l.position.set(0.25, 0.9, 0.9); obj.add(l); }
     const mixer = new THREE.AnimationMixer(root), acts = {};
-    const get = (n) => { if (!acts[n] && clips[n]) acts[n] = mixer.clipAction(clips[n]); return acts[n]; };
+    const rt = cs ? makeRetargeter(srcRig, cs, animG.animations) : null;
+    const get = (n) => { if (!acts[n]) { const c = rt ? rt.clip(n) : clips[n]; if (c) acts[n] = mixer.clipAction(c); } return acts[n]; };
     return { obj, base, root, mixer, get, cur: null, key: '', bubble, ice, pop: 0, yaw: i ? -Math.PI / 2 : Math.PI / 2 };
   });
   function play(V, name, once, speed = 1) {

@@ -24,7 +24,7 @@ import { createPlaybookUI } from './playbook_ui.js';
 import * as PD from './patterns_data.js';
 import * as Packs from './packs.js';
 import { GAMES as PGAMES_OBJ } from './party_games.js';
-const champMB = '8.75 MB';   // size of assets/champions (champions.json bytes: 9,173,364)
+const champMB = '10.46 MB';   // size of assets/champions (champions.json bytes: 10,966,540)
 const PGAMES = Object.values(PGAMES_OBJ);
 import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS, CONTESTS as BCONTESTS } from './battle.js';
 import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arcade.js';

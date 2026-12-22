@@ -3,11 +3,19 @@
 // They are an optional download: nothing loads until a Champions team is chosen. Files come from
 // assets/champions/ and are kept in Cache Storage mcm-champions after the first fight, so later fights load offline.
 import * as THREE from 'three';
-const ROOT = new URL('../assets/champions/', import.meta.url).href, CACHE = 'mcm-champions';
+const ROOT = new URL('../assets/champions/', import.meta.url).href;
+// One cache per catalog version (mcm-champions-v2, ...): a new version drops the older copies.
+let CACHE = 'mcm-champions';
 let info = null;
-export async function catalog() { if (!info) info = await (await fetch(ROOT + 'champions.json')).json(); return info; }
+export async function catalog() {
+  if (!info) {
+    info = await (await fetch(ROOT + 'champions.json', { cache: 'no-cache' })).json(); CACHE = 'mcm-champions-v' + (info.version || 1);
+    if (typeof caches !== 'undefined') try { for (const k of await caches.keys()) if (k.startsWith('mcm-champions') && k !== CACHE) await caches.delete(k); } catch (e) { /* keep going */ }
+  }
+  return info;
+}
 async function blobUrl(file) {
-  const url = ROOT + file;
+  await catalog(); const url = ROOT + file;
   if (typeof caches === 'undefined') return url;
   try {
     const c = await caches.open(CACHE); let hit = await c.match(url);
@@ -20,7 +28,7 @@ export async function installed() {
   for (const f of cat.files) if (await c.match(ROOT + f)) n++; return n / cat.files.length;
 }
 export async function install(onProgress) { const cat = await catalog(); let i = 0; for (const f of cat.files) { await blobUrl(f); if (onProgress) onProgress(++i, cat.files.length, f); } }
-export async function remove() { if (typeof caches !== 'undefined') await caches.delete(CACHE); }
+export async function remove() { await catalog(); if (typeof caches !== 'undefined') await caches.delete(CACHE); }
 // A fresh copy of one fighter with its held weapons attached. pack 'cw' or 'cb', type p n b r q k.
 const scenes = {};
 export async function fighter(loader, pack, type, clone) {

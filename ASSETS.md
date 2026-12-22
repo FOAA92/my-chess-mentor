@@ -76,7 +76,7 @@ Twelve Battle chess fighters made for this app on Remy's laptop: six Heroic (cw_
 Pipeline, all local, no paid service: design sheets with FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0) in ComfyUI;
 3D shapes with TRELLIS.2-4B (Microsoft, MIT; its image encoder DINOv3 is under Meta's DINOv3 licence, which permits
 commercial use; no DINOv3 weights or code are shipped here); colour painted from the sheets by our own script; rigging
-with Make-It-Animatable (Apache-2.0 on its model page) through ComfyUI-UniRig; weapons (daggers, swords, hammers)
-built in code. Animations are the CC0 KayKit clips in assets/battle/anims.glb, retargeted at run time
+with Make-It-Animatable (Apache-2.0 on its model page) through ComfyUI-UniRig; weapons made the same way from weapon
+sheets (FLUX.2 klein 4B, TRELLIS.2, painted), the Undead knight's shield built in code. Animations are the CC0 KayKit clips in assets/battle/anims.glb, retargeted at run time
 (js/fighter_retarget.js). Bone names follow the Mixamo naming scheme; no Mixamo assets are used. Same licence as the app.
 Build notes and source files: Remy's FLOW, Operations/Live/Claude/My-Chess-Mentor/Fighters-Pilot.

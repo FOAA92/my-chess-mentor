@@ -288,7 +288,7 @@ export function createAcademy(x) {
       <div class="acts">${n ? `<button class="p-btn primary" data-a="open" data-v="${esc(n.id)}">${icon('play')}${s.done ? 'Continue' : 'Start'}: ${esc(n.title)}</button>` : ''}<button class="p-btn ${due.length ? 'accent-outline' : 'ghost'}" data-a="review" ${due.length ? '' : 'disabled'}>Review due (${due.length})</button></div></div>`
       + DATA.units.map((u) => {
         const ls = DATA.lessons.filter((l) => l.unit === u.id), d = ls.filter((l) => P.l[l.id] && P.l[l.id].done).length;
-        return `<div class="card ac-unit"><div class="oset-h"><div><span class="p-micro">${d} of ${ls.length} done</span><h3>${esc(u.name)}</h3></div></div>
+        return `<div class="card ac-unit" data-win-title="${esc(u.name)}"><div class="oset-h"><div><span class="p-micro">${d} of ${ls.length} done</span><h3>${esc(u.name)}</h3></div></div>
           <p class="small">${esc(u.why)}</p><div class="glist" style="margin-top:8px">${ls.map((l) => { const st = P.l[l.id]; return `<button class="grow" data-a="open" data-v="${esc(l.id)}"><span><b>${esc(l.title)}</b><span class="small ac-sub">${esc(l.idea)}</span></span><span class="res small" style="color:${isDue(st) ? 'var(--ui-warn)' : st && st.done ? 'var(--ui-ok)' : 'var(--ui-t3)'}">${st && st.done ? `<span class="stars" aria-label="${st.stars || 1} of 3 stars">${'&#9733;'.repeat(st.stars || 1)}${'&#9734;'.repeat(3 - (st.stars || 1))}</span>` : 'new'}</span><span class="s">${gapText(st)}</span></button>`; }).join('')}</div></div>`;
       }).join('');
   }

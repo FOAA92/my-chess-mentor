@@ -550,3 +550,34 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin: 0 2px; 
 /* Champions HD preview under the team setting */
 .champ-prev { grid-column: 1 / -1; margin: 0; display: grid; gap: 6px; }
 .champ-prev img { width: 100%; max-width: 640px; border-radius: var(--r-md, 10px); border: 1px solid var(--line, rgba(255,255,255,0.08)); background: #050407; }
+/* ---------- fixes, 2026-12-22 ---------- */
+/* Plain text boxes look like every other field */
+.inp { height: 40px; min-width: 0; max-width: 100%; padding: 0 12px; border-radius: var(--ui-r-md); background: var(--ui-s2); border: 1px solid var(--ui-line-2); color: var(--ui-t1); font: 400 var(--ui-fs-base) var(--ui-sans); }
+.inp::placeholder { color: var(--ui-t3); }
+.inp:focus-visible { outline: none; border-color: var(--ui-accent-line); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
+.inp.h2inp { height: auto; background: transparent; border-color: transparent; font-size: var(--ui-fs-xl, 22px); font-weight: 600; padding: 4px 6px; }
+.inp.h2inp:hover, .inp.h2inp:focus { border-color: var(--ui-line-2); }
+.card > .inp:not(.h2inp) { width: 100%; margin-top: 8px; }
+.sel, .pb-new > * { min-width: 0; max-width: 100%; }
+/* Long buttons and move lists wrap inside a narrow window instead of running out of it */
+.acts .p-btn { max-width: 100%; }
+.acts .p-btn, .grow .p-btn { white-space: normal; height: auto; min-height: 28px; padding-top: 5px; padding-bottom: 5px; line-height: 1.35; text-align: left; }
+.grow .s.mono { margin-left: 0; white-space: normal; overflow-wrap: anywhere; }
+.grow > span { min-width: 0; overflow-wrap: anywhere; }
+.grow > .s:not(.mono), .grow > .res { flex: none; max-width: 55%; }
+.win { min-width: 0; }
+/* Review: leave room under the board for the caption and the move buttons */
+@media (min-width: 1061px) { body[data-sec="review"] { --bsz: min(calc(100vh - 236px), 62vw, 1000px); } }
+@media (min-width: 1280px) { body[data-sec="review"] { --bsz: min(calc(100vh - 236px), calc(100vw - 840px), 1000px); } }
+/* One column (phones, small tablets): moving a window left or right means nothing there */
+@media (max-width: 1279px) { .win-b [data-winop="side"], .wm-s { display: none; } .win-b button { width: 36px; height: 32px; } }
+@media (max-width: 1279px) { .p-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .p-tabs button { flex: none; white-space: nowrap; } }
+/* Phones: section buttons with a name under each icon, wide enough to tap; the row slides sideways */
+@media (max-width: 640px) {
+  .p-rail { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding-left: 4px; padding-right: 4px; }
+  .p-rail::-webkit-scrollbar { display: none; }
+  .p-rail .end { flex: none; }
+  .p-rail .p-rail-btn { flex: none; width: 62px; height: 52px; grid-template-rows: 24px 14px; align-content: center; gap: 3px; }
+  .p-rail .p-rail-btn::after { content: attr(data-short); font: 500 10.5px/14px var(--ui-sans); letter-spacing: 0; white-space: nowrap; }
+  .rail-badge { right: 8px; }
+}

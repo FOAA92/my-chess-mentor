@@ -32,7 +32,7 @@ export function arrange(section) {
     let prev = null; const lead = [];
     items.forEach((el) => {
       // content that is not a window travels with the window before it (or sits on top of the right dock)
-      if (!el.classList || !el.classList.contains('card') || el.dataset.nowin != null) { if (prev) (prev._tail ||= []).push(el); else lead.push(el); return; }
+      if (!el.classList || !el.classList.contains('card') || el.dataset.nowin != null) { if (el.classList && (el.classList.contains('p-tabs') || el.classList.contains('steps'))) lead.push(el); else if (prev) (prev._tail ||= []).push(el); else lead.push(el); return; }
       prev = el; el._tail = [];
       const t = titleOf(el), base = slug(t), k = seen[base] ? `${base}-${++seen[base]}` : ((seen[base] = 1), base);
       const w = C.w[k] || (C.w[k] = { side: n % 2 === 1 ? 'l' : 'r', closed: false, min: false, order: n });

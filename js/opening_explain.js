@@ -107,7 +107,7 @@ export function explain(fen, san) {
   const hits = attacksFrom(A, mv.to).filter((s) => A[s] && A[s].c === them && !(mv.captured && s === mv.to) && !attacksFrom(B, mv.from).includes(s) && (VAL[A[s].t] >= 3 || !attackers(A, s, them).length));
   hits.slice(0, 2).forEach((s) => pros.push(`Attacks the ${NAME[A[s].t]} on ${s}${attackers(A, s, them).length ? '' : ', which has no defender'}.`));
   const pin = pinFrom(A, mv.to, me);
-  if (pin && A[pin.pinned].t !== 'p') pros.push(`Pins the ${NAME[A[pin.pinned].t]} on ${pin.pinned} to the ${NAME[A[pin.behind].t]} on ${pin.behind}: ${A[pin.behind].t === 'k' ? 'it cannot move at all' : 'if it moves, the piece behind it falls'}.`);
+  if (pin && A[pin.pinned].t !== 'p') pros.push(`Pins the ${NAME[A[pin.pinned].t]} on ${pin.pinned} to the ${NAME[A[pin.behind].t]} on ${pin.behind}: ${A[pin.behind].t === 'k' ? (A[pin.pinned].t === 'n' ? 'it cannot move at all' : 'it can only move along that line') : 'if it moves, the piece behind it falls'}.`);
   // space and fianchetto
   if (mv.piece === 'p' && rel(mv.to, me) >= 5 && !mv.captured) pros.push(`Gains space: the pawn on ${mv.to} takes squares in the opponent's half and cramps his pieces.`);
   if (mv.piece === 'p' && !mv.captured && ['g3', 'b3'].includes(mv.to) && me === 'w' && A[mv.to[0] === 'g' ? 'f1' : 'c1']?.t === 'b') pros.push(`Prepares a fianchetto: the bishop goes to ${mv.to[0] === 'g' ? 'g2' : 'b2'} and controls the long diagonal.`);

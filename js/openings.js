@@ -49,8 +49,9 @@ function parseGame(g) {
   return { name: tag('Event') || moves.slice(0, 6).join(' '), moves, note, side };
 }
 function valid(moves) { const c = new Chess(); for (const m of moves) if (!c.move(m, { sloppy: true })) return false; return moves.length > 0; }
-export function importText(text, fileName = 'My lines') {
-  const mine = read(USER, []), added = [];
+// Reads a PGN, a JSON list of sets or the old trainer page. Returns the sets without saving them.
+export function parseText(text) {
+  const added = [];
   const json = /<script[^>]*id="data"[^>]*>([\s\S]*?)<\/script>/.exec(text);
   if (json || /^\s*\[\s*\{/.test(text)) {
     const arr = JSON.parse(json ? json[1] : text);
@@ -64,8 +65,16 @@ export function importText(text, fileName = 'My lines') {
       lines: G.lines.map((g) => ({ name: g.name.replace(/^\S+\s+\d+\s+/, ''), moves: g.moves, note: g.note })) }));
   }
   if (!added.length) throw new Error('Nothing to import in that file.');
+  return added;
+}
+export function importText(text) {
+  const mine = read(USER, []), added = parseText(text);
   added.forEach((s) => { const i = mine.findIndex((m) => m.id === s.id); if (i >= 0) mine[i] = s; else mine.unshift(s); });
   write(USER, mine); return added;
+}
+// Line ids are set:index. When one line is deleted, the progress of the lines after it moves up with them.
+export function dropLineProgress(setId, idx, count) {
+  const P = progress(); for (let i = idx; i < count; i++) { const nx = P[`${setId}:${i + 1}`]; if (i + 1 < count && nx) P[`${setId}:${i}`] = nx; else delete P[`${setId}:${i}`]; } write(PROG, P);
 }
 export function removeSet(id) { write(USER, read(USER, []).filter((s) => s.id !== id)); }
 

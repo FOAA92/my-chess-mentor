@@ -48,7 +48,7 @@ export function addLine(pbId, chId, line) {
   const key = line.moves.join(' '); if (s.lines.some((l) => l.moves.join(' ') === key)) return false;
   s.lines.push({ name: line.name || line.moves.slice(0, 8).join(' '), moves: line.moves, note: line.note || '' }); writeSet(s); return true;
 }
-export function removeLine(pbId, chId, idx) { const pb = get(pbId), c = pb && pb.chapters.find((x) => x.id === chId), s = c && setOf(c); if (!s) return; s.lines.splice(idx, 1); writeSet(s); }
+export function removeLine(pbId, chId, idx) { const pb = get(pbId), c = pb && pb.chapters.find((x) => x.id === chId), s = c && setOf(c); if (!s) return; O.dropLineProgress(s.id, idx, s.lines.length); s.lines.splice(idx, 1); writeSet(s); }
 
 function valid(moves) { if (!moves || !moves.length) return false; const c = new Chess(); return moves.every((m) => !!c.move(m, { sloppy: true })); }
 
@@ -73,9 +73,9 @@ export function importFile(text, fallbackName = 'Imported playbook') {
     const d = JSON.parse(t); if (d.kind !== 'playbook' || !Array.isArray(d.chapters)) throw new Error('That file is not a playbook.');
     const pb = create(d.name || fallbackName, d.note || ''); d.chapters.forEach((c) => addChapter(pb.id, c)); return get(pb.id);
   }
-  const added = O.importText(text, fallbackName);   // PGN or Chess-Trainer.html: one chapter per set it finds
+  const added = O.parseText(text);   // PGN or Chess-Trainer.html: one chapter per set it finds
   const pb = create(fallbackName.replace(/\.(pgn|html?|txt)$/i, ''), '');
-  added.forEach((s) => { addChapter(pb.id, { name: s.name.replace(/, mine$/, ''), color: s.color, lines: s.lines }); dropSet(s.id); });
+  added.forEach((s) => { addChapter(pb.id, { name: s.name.replace(/, mine$/, ''), color: s.color, lines: s.lines }); });
   return get(pb.id);
 }
 

@@ -109,8 +109,9 @@ const legalTo = (fen, from) => new Chess(fen).moves({ square: from, verbose: tru
 const ownPiece = (fen, s) => { const g = new Chess(fen), p = g.get(s); return p && p.color === g.turn(); };
 
 function show(s) {
-  sec = s; stopSay(); setBars('', ''); lastTaken = null;
+  sec = s; stopSay(); $('#sharepop').classList.remove('on'); $('#keyspop').classList.remove('on'); setBars('', ''); lastTaken = null;
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  if (innerWidth <= 640) { const b = $(`.p-rail-btn[data-sec="${s}"]`), r = $('.p-rail'); if (b) r.scrollTo({ left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s)); setTimeout(() => sectionShown($('#s-' + s)), 0);
   $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', playbook: 'Playbooks', progress: 'Progress', arena: 'Arena', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
   $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
@@ -123,6 +124,7 @@ function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') p
 // Keyboard shortcuts (press ? for the list). Arrows never fire while you type in a box.
 const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 9', 'Play, Review, Train, Academy, Playbooks, Progress, Arena, My patterns, My games'], ['F', 'Flip the board'], ['Esc', 'Close a panel; in Review, back to My games']]],
   ['Play', [['U', 'Take back'], ['N', 'New game'], ['C', 'Show candidates'], ['H', 'Hint']]],
+  ['Train', [['Left / Right', 'Tutorials: back one move / next move'], ['H', 'Hint']]],
   ['Review', [['Left / Right', 'Previous / next move'], ['Home / End', 'Start / end of the game'], ['Up / Down', 'Previous / next of your moves (in Key moments: previous / next moment)'], ['E', 'Next error of yours'], ['B', 'Show the best move'], ['R', 'Reveal or hide the coach'], ['S', 'Share']]]];
 function showKeys() {
   const p = $('#keyspop'); if (p.classList.toggle('on')) p.innerHTML = `<div class="kp-h"><b>Keyboard shortcuts</b><button class="p-icon-btn" id="keysX" aria-label="Close">${icon('x')}</button></div>${KEYS.map(([g, L]) => `<div class="kp-g"><span class="p-micro">${g}</span>${L.map(([k, t]) => `<div class="kp-r"><kbd>${k}</kbd><span>${t}</span></div>`).join('')}</div>`).join('')}`;
@@ -131,10 +133,11 @@ document.addEventListener('click', (e) => { if (e.target.closest('#keysX')) $('#
 document.addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key, K = k.length === 1 ? k.toLowerCase() : k, click = (sel) => { const b = $(sel); if (b && !b.disabled) { b.click(); e.preventDefault(); } };
-  if (k === 'Escape') { closeAppear(); if ($('#keyspop').classList.contains('on')) return $('#keyspop').classList.remove('on'); if (sec === 'review' && rev.game) return show('games'); return; }
+  if (k === 'Escape') { closeAppear(); if ($('#sharepop').classList.contains('on')) return $('#sharepop').classList.remove('on'); if ($('#keyspop').classList.contains('on')) return $('#keyspop').classList.remove('on'); if (sec === 'review' && rev.game) return show('games'); return; }
   if (k === '?') return showKeys();
   if (/^[1-9]$/.test(k)) return show(['play', 'review', 'train', 'academy', 'playbook', 'progress', 'arena', 'patterns', 'games'][+k - 1]);
   if (sec === 'play') { if (K === 'f') click('#pflip'); if (K === 'u') click('#undo'); if (K === 'n') click('#newgame'); if (K === 'c') click('[data-c="cands"]'); if (K === 'h') click('[data-c="hint"]'); return; }
+  if (sec === 'train') { if (k === 'ArrowRight') click('[data-a="tut-next"]'); if (k === 'ArrowLeft') click('[data-a="tut-back"]'); if (K === 'h') click('#s-train [data-a$="-hint"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
   if (sec === 'playbook') { if (playbookUI.key(k)) e.preventDefault(); return; }
   if (sec === 'academy') { if (k === 'ArrowRight') click('[data-a="pg"][data-v="1"]'); if (k === 'ArrowLeft') click('[data-a="pg"][data-v="-1"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
   if (sec === 'review' && rev.rv) {
@@ -462,6 +465,8 @@ function pgnOf(g, result) {
 // ================= REVIEW =================
 const rev = { game: null, pgn: '', rv: null, my: 'w', id: null, sub: '', opening: '', allNotes: {}, showBest: false, lineAt: null, labIdx: {}, labSel: null, step: 'take', ply: -1, mode: 'free', mom: 0, km: [], notes: {}, flagged: new Set(), revealed: false, note: '', tries: {}, solved: {}, phase: {}, line: null, lstep: 0, pick: null, hl: [], drillOn: new Set(), flip: false, depth: 12, busy: false };
 const tidy = (p) => p.replace(/\r\n?/g, '\n').trim().replace(/(\][ \t]*)\n(?!\s*\[)(?!\n)/, '$1\n\n');
+// 1858.??.?? reads as 1858
+const gameDate = (d) => (d || '').split('.').filter((x) => /^\d+$/.test(x)).join('-');
 function openReview(pgn, my, id) {
   pgn = tidy(pgn);
   const g = new Chess();
@@ -473,7 +478,7 @@ function openReview(pgn, my, id) {
   rev.rv = saved.rv && saved.rv.v === VERSION ? saved.rv : null;
   const take = saved.take || {};
   Object.assign(rev, { step: 'take', ply: -1, mode: 'free', mom: 0, flagged: new Set(take.flagged || []), revealed: !!take.revealed, note: take.note || '', tries: {}, solved: take.solved || {}, phase: take.phase || {}, line: null, lstep: 0, pick: null, hl: [] });
-  rev.sub = `${hdr.White || 'White'} vs ${hdr.Black || 'Black'}${hdr.Date ? ' · ' + hdr.Date.replace(/\./g, '-') : ''}${hdr.Result ? ' · ' + hdr.Result : ''}`;
+  rev.sub = `${hdr.White || 'White'} vs ${hdr.Black || 'Black'}${gameDate(hdr.Date) ? ' · ' + gameDate(hdr.Date) : ''}${hdr.Result ? ' · ' + hdr.Result : ''}`;
   rev.flip = rev.my === 'b'; rev.allNotes = {}; rev.showBest = false; rev.lineAt = null; rev.labSel = null; rev.labIdx = {};
   const nm = (c) => `${hdr[c] || c}${hdr[c + 'Elo'] ? ' (' + hdr[c + 'Elo'] + ')' : ''}`; rev.names = { w: nm('White'), b: nm('Black') };
   rev.opening = hdr.Opening || (hdr.ECOUrl ? openingName(hdr.ECOUrl.split('/openings/')[1] || '').variation : '');
@@ -949,7 +954,7 @@ function keepGame(pgn, source) {
   const id = 'g' + hash(pgn);
   if (!store.games.find((x) => x.id === id)) {
     const h = new Chess(); h.load_pgn(tidy(pgn), { sloppy: true }); const hd = h.header();
-    store.games.unshift({ id, pgn, source, title: `${hd.White || 'White'} vs ${hd.Black || 'Black'}${hd.Date ? ', ' + hd.Date.replace(/\./g, '-') : ''}${hd.Result ? ', ' + hd.Result : ''}` });
+    store.games.unshift({ id, pgn, source, title: `${hd.White || 'White'} vs ${hd.Black || 'Black'}${gameDate(hd.Date) ? ', ' + gameDate(hd.Date) : ''}${hd.Result ? ', ' + hd.Result : ''}` });
     store.games = store.games.slice(0, 60); save();
   }
   return id;
@@ -1024,7 +1029,7 @@ function drawLook() {
   if (lookTab === 'graphics') body = graphicsHtml();
   const need3d = ['pieces', 'board', 'scene', 'motion'].includes(lookTab) && !d3;
   const pv = `<div class="acts lookpv"><button class="p-btn accent-outline" data-demoauto>${icon('play')}Preview on the board</button><span class="small">Every change plays a short sample on the board: a move, a capture and a check.</span></div>`;
-  el.innerHTML = `<div class="card look2">${pv}<div class="p-tabs ltabs" role="tablist" aria-label="Look and feel">${LOOK_TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${lookTab === k}">${t}</button>`).join('')}</div>
+  el.innerHTML = `<div class="card look2" data-win-title="Look and feel">${pv}<div class="p-tabs ltabs" role="tablist" aria-label="Look and feel">${LOOK_TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${lookTab === k}">${t}</button>`).join('')}</div>
     ${need3d ? '<p class="small" style="color:var(--ui-warn)">These show on the 3D board. Switch to 3D under View.</p>' : ''}<div class="lbody${need3d ? ' off' : ''}">${body}</div></div>`;
 }
 // Graphics packs (js/packs.js): pictures first, then the choice. Standard is built in; HD and Ultra are optional downloads.

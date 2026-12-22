@@ -1,11 +1,12 @@
 // Acceptance test for the in-game coach on 50 puzzle positions, using native Stockfish through the same API.
+// Uses the engine that ships with the app; set STOCKFISH=/path/to/binary to use a native one (faster).
 import fs from 'fs'; import { spawn } from 'child_process'; import vm from 'vm';
 vm.runInThisContext(fs.readFileSync('../vendor/chess.js', 'utf8') + '\nglobalThis.Chess = Chess;');
 const { createPlayCoach } = await import('../js/playcoach.js');
 class NativeEngine {
-  constructor() { this.p = spawn('/home/claude/sf/stockfish/stockfish-ubuntu-x86-64-avx2'); this.buf = ''; this.h = []; this.chain = Promise.resolve();
+  constructor() { this.p = spawn(process.env.STOCKFISH || process.execPath, process.env.STOCKFISH ? [] : [new URL('../vendor/stockfish/stockfish-19-lite-single.js', import.meta.url).pathname]); this.buf = ''; this.h = []; this.chain = Promise.resolve();
     this.p.stdout.on('data', (d) => { this.buf += d; let i; while ((i = this.buf.indexOf('\n')) >= 0) { const l = this.buf.slice(0, i).trim(); this.buf = this.buf.slice(i + 1); this.h.slice().forEach((f) => f(l)); } });
-    this.send('uci'); this.send('setoption name Threads value 2'); }
+    this.send('uci'); }
   send(c) { this.p.stdin.write(c + '\n'); }
   raw(cmd, done) { return new Promise((res) => { const lines = []; const f = (l) => { lines.push(l); if (done.test(l)) { this.h = this.h.filter((x) => x !== f); res(lines); } }; this.h.push(f); this.send(cmd); }); }
   analyse(fen, o = {}) { const run = this.chain.then(async () => {

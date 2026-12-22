@@ -17,7 +17,7 @@ export const MODES = [['off', 'Normal chess'], ['battle', 'Battle chess: every c
 export const RESOLVE = [['fight', 'I play them myself'], ['watch', 'The computer plays for me, I watch'], ['quick', 'Instant result, nothing on screen']];
 export const CONTESTS = [['fight', 'A fight'], ['party', 'A minigame (30 s, Mario Party style)'], ['mix', 'Mix: fight or minigame at random']];
 export const FOES = [['match', 'Matches his chess strength'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']];
-export const TEAMS = [['heroes', 'Heroes (knights, mages, rangers)'], ['undead', 'Undead (skeleton army)'], ['mine', 'My fighters (made in Arena > My fighters)']];
+export const TEAMS = [['heroes', 'Heroes (knights, mages, rangers)'], ['undead', 'Undead (skeleton army)'], ['mine', 'My fighters (made in Arena > My fighters)'], ['champ-heroic', 'Champions HD: you lead the Heroic army (download on first fight)'], ['champ-undead', 'Champions HD: you lead the Undead army (download on first fight)']];
 import * as Fighters from './fighter_kit.js';
 // Your own fighters stand in for your pieces when the team is 'mine' (pieces without one stay Heroes).
 function dress(f, me) { if (battle.team !== 'mine' || f.color !== me) return; const x = Fighters.forPiece(f.type); if (x) { f.pack = x.base; f.look = x; f.label = x.name; } }
@@ -26,7 +26,9 @@ export { EXTRAS };
 // A new game's battle state. me: your colour.
 export function newBattleState(me) {
   const on = battle.mode !== 'off';
-  const pack = { [me]: battle.team === 'undead' ? 'b' : 'w', [me === 'w' ? 'b' : 'w']: battle.team === 'undead' ? 'w' : 'b' };
+  const t = battle.team, mine = t === 'undead' ? 'b' : t === 'champ-heroic' ? 'cw' : t === 'champ-undead' ? 'cb' : 'w';
+  const theirs = { w: 'b', b: 'w', cw: 'cb', cb: 'cw' }[mine];
+  const pack = { [me]: mine, [me === 'w' ? 'b' : 'w']: theirs };
   return { on, mode: battle.mode, hp: {}, log: [], pack, arc: on && battle.mode === 'arcade' ? newArcade(battle.extras) : null };
 }
 const pct = (x) => (x * 100).toFixed(2) + '%';

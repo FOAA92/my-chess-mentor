@@ -10,6 +10,7 @@ import { sound } from './sound.js';
 import * as Packs from './packs.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { applyLook, loadKit } from './fighter_kit.js';
+import { makeRetargeter, restHeight, restBox } from './fighter_retarget.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
@@ -77,19 +78,29 @@ export async function runDuel(opts) {
 
   // ----- fighters -----
   $('#bt-banner').textContent = 'Loading the fighters';
-  const [animG, g0, g1] = await Promise.all([load('anims'), load((duel.att.pack || duel.att.color) + '_' + FILE[duel.att.type]), load((duel.def.pack || duel.def.color) + '_' + FILE[duel.def.type])]);
+  // Champions (HD pack 'cw' or 'cb') load from js/champions.js and borrow the shared animations through a retarget;
+  // if they cannot load (offline, no file), the fight uses the matching standard fighter instead.
+  const base = (f) => ({ cw: 'w', cb: 'b' }[f.pack] || f.pack || f.color);
+  const champ = async (f) => {
+    if (f.pack !== 'cw' && f.pack !== 'cb') return null;
+    try { const C = await import('./champions.js'); return await C.fighter(loader, f.pack, f.type, skClone); } catch (e) { return null; }
+  };
+  const [animG, g0, g1, c0, c1] = await Promise.all([load('anims'), load(base(duel.att) + '_' + FILE[duel.att.type]), load(base(duel.def) + '_' + FILE[duel.def.type]), champ(duel.att), champ(duel.def)]);
   const kit = (duel.att.look || duel.def.look) ? await loadKit(loader) : null;
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));
+  const srcRig = (c0 || c1) ? skClone((await load('w_rook')).scene) : null;
   const F = [g0, g1].map((g, i) => {
-    const f = i === 0 ? duel.att : duel.def;
-    const root = f.look ? applyLook(skClone(g.scene), f.look, kit) : g.scene; const obj = new THREE.Group(); obj.add(root);
-    const big = f.type === 'r' && (f.pack || f.color) === 'b' ? 1.18 : f.type === 'k' ? 1.1 : f.type === 'p' ? 0.94 : 1;
+    const f = i === 0 ? duel.att : duel.def, cs = i === 0 ? c0 : c1;
+    const root = cs || (f.look ? applyLook(skClone(g.scene), f.look, kit) : g.scene); const obj = new THREE.Group(); obj.add(root);
+    const big = f.type === 'r' && base(f) === 'b' ? 1.18 : f.type === 'k' ? 1.1 : f.type === 'p' ? 0.94 : 1;
+    if (cs) { const want = restHeight(g.scene) * (f.type === 'r' ? 1.1 : 1.04), bx = restBox(cs), s = want / (bx.max.y - bx.min.y); root.scale.setScalar(s); root.position.y = -bx.min.y * s; }
     obj.scale.setScalar(big);
-    root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; if (f.type === 'k' && o.material) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(f.color === 'w' ? 0x3a2a00 : 0x200a3a); } } });
+    root.traverse((o) => { if (o.isMesh) { o.castShadow = full; o.frustumCulled = false; if (f.type === 'k' && !cs && o.material) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(f.color === 'w' ? 0x3a2a00 : 0x200a3a); } } });
     scene.add(obj);
     const mixer = new THREE.AnimationMixer(root), acts = {};
-    const get = (n) => { if (!acts[n] && clips[n]) acts[n] = mixer.clipAction(clips[n]); return acts[n]; };
-    return { obj, root, mixer, get, cur: null, curKey: '', type: f.type };
+    const rt = cs ? makeRetargeter(srcRig, cs, animG.animations) : null;
+    const get = (n) => { if (!acts[n]) { const c = rt ? rt.clip(n) : clips[n]; if (c) acts[n] = mixer.clipAction(c); } return acts[n]; };
+    return { obj, root, mixer, get, cur: null, curKey: '', type: f.type, champ: !!cs };
   });
   scene.add(new THREE.Object3D());
   const shotMeshes = [];
@@ -146,11 +157,11 @@ export async function runDuel(opts) {
       a.play(); V.cur = a; V.curKey = key;
     }
     V.obj.position.x = st.x; V.obj.rotation.y = st.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    V.root.traverse((o) => { if (o.isMesh && o.material && o.material.emissive && V.type !== 'k') o.material.emissiveIntensity = st.flash > 0 ? 1 : 0; });
+    V.root.traverse((o) => { if (o.isMesh && o.material && o.material.emissive && (V.type !== 'k' || V.champ)) o.material.emissiveIntensity = st.flash > 0 ? 1 : 0; });
     V.mixer.update(dt);
   }
   // red flash on hit needs own materials
-  F.forEach((V) => V.root.traverse((o) => { if (o.isMesh && V.type !== 'k') { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xff2a2a); o.material.emissiveIntensity = 0; } }));
+  F.forEach((V) => V.root.traverse((o) => { if (o.isMesh && (V.type !== 'k' || V.champ)) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0xff2a2a); o.material.emissiveIntensity = 0; } }));
 
   function hud() {
     S.f.forEach((st, i) => { const p = Math.max(0, st.hp / st.max); $('#bt-hp' + i).style.width = (p * 100).toFixed(2) + '%'; $('#bt-n' + i).textContent = `${st.hp.toFixed(2)} / ${st.max.toFixed(2)}`; });

@@ -1,0 +1,143 @@
+{
+ "version": 1,
+ "bytes": 9173364,
+ "files": [
+  "cb_bishop.glb",
+  "cb_bishop_sword.glb",
+  "cb_king.glb",
+  "cb_king_hammer.glb",
+  "cb_knight.glb",
+  "cb_knight_shield.glb",
+  "cb_knight_spear.glb",
+  "cb_pawn.glb",
+  "cb_pawn_dagger_l.glb",
+  "cb_pawn_dagger_r.glb",
+  "cb_queen.glb",
+  "cb_queen_sword.glb",
+  "cb_rook.glb",
+  "cb_rook_hammer.glb",
+  "cw_bishop.glb",
+  "cw_bishop_sword.glb",
+  "cw_king.glb",
+  "cw_knight.glb",
+  "cw_pawn.glb",
+  "cw_pawn_dagger_l.glb",
+  "cw_pawn_dagger_r.glb",
+  "cw_queen.glb",
+  "cw_queen_sword.glb",
+  "cw_rook.glb",
+  "cw_rook_hammer.glb"
+ ],
+ "fighters": {
+  "cw_p": {
+   "file": "cw_pawn.glb",
+   "weapons": [
+    [
+     "cw_pawn_dagger_r.glb",
+     "RightHand"
+    ],
+    [
+     "cw_pawn_dagger_l.glb",
+     "LeftHand"
+    ]
+   ]
+  },
+  "cw_n": {
+   "file": "cw_knight.glb",
+   "weapons": []
+  },
+  "cw_b": {
+   "file": "cw_bishop.glb",
+   "weapons": [
+    [
+     "cw_bishop_sword.glb",
+     "RightHand"
+    ]
+   ]
+  },
+  "cw_r": {
+   "file": "cw_rook.glb",
+   "weapons": [
+    [
+     "cw_rook_hammer.glb",
+     "RightHand"
+    ]
+   ]
+  },
+  "cw_q": {
+   "file": "cw_queen.glb",
+   "weapons": [
+    [
+     "cw_queen_sword.glb",
+     "RightHand"
+    ]
+   ]
+  },
+  "cw_k": {
+   "file": "cw_king.glb",
+   "weapons": []
+  },
+  "cb_p": {
+   "file": "cb_pawn.glb",
+   "weapons": [
+    [
+     "cb_pawn_dagger_r.glb",
+     "RightHand"
+    ],
+    [
+     "cb_pawn_dagger_l.glb",
+     "LeftHand"
+    ]
+   ]
+  },
+  "cb_n": {
+   "file": "cb_knight.glb",
+   "weapons": [
+    [
+     "cb_knight_spear.glb",
+     "RightHand"
+    ],
+    [
+     "cb_knight_shield.glb",
+     "LeftForeArm"
+    ]
+   ]
+  },
+  "cb_b": {
+   "file": "cb_bishop.glb",
+   "weapons": [
+    [
+     "cb_bishop_sword.glb",
+     "RightHand"
+    ]
+   ]
+  },
+  "cb_r": {
+   "file": "cb_rook.glb",
+   "weapons": [
+    [
+     "cb_rook_hammer.glb",
+     "RightHand"
+    ]
+   ]
+  },
+  "cb_q": {
+   "file": "cb_queen.glb",
+   "weapons": [
+    [
+     "cb_queen_sword.glb",
+     "RightHand"
+    ]
+   ]
+  },
+  "cb_k": {
+   "file": "cb_king.glb",
+   "weapons": [
+    [
+     "cb_king_hammer.glb",
+     "RightHand"
+    ]
+   ]
+  }
+ }
+}

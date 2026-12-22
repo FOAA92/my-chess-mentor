@@ -165,6 +165,12 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   powers, p.z. tools/test_party.mjs covers all 36.
   Next-level fighters: research in FLOW Operations/Live/Claude/Intel/Fighter-Graphics-Pipeline/ (Dossier.md, Brief.html);
   no Mixamo or marketplace assets (public repo); pipeline waits for Remy's choice.
+- Champions HD (2026-12-21): Play > Your team = Champions HD (Heroic or Undead). 12 fighters in assets/champions (cw_* Heroic,
+  cb_* Undead skeletons, weapons as separate files, champions.json lists each fighter's file and held weapons, preview.jpg),
+  8.75 MB, loaded on the first Champions fight and kept in Cache Storage mcm-champions (js/champions.js). Made on Remy's laptop:
+  FLUX.2 klein 4B sheets, TRELLIS.2 shapes, sheet painter, Make-It-Animatable rig, code-built weapons (sources and scripts in
+  FLOW My-Chess-Mentor/Fighters-Pilot). They use the KayKit clips through js/fighter_retarget.js (runtime retarget, done in the
+  fighter's own frame). Minigames keep the standard fighters (party3d maps cw/cb to w/b).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

@@ -169,7 +169,7 @@ export async function createStage(host, S, opts) {
   }
 
   // ---------- fighters ----------
-  const [animG, propsG, ...fg] = await Promise.all([load('anims'), loadProps().catch(() => null), ...F.map((f) => load((f.pack || f.color) + '_' + FILE[f.type]))]);
+  const [animG, propsG, ...fg] = await Promise.all([load('anims'), loadProps().catch(() => null), ...F.map((f) => load(({ cw: 'w', cb: 'b' }[f.pack] || f.pack || f.color) + '_' + FILE[f.type]))]);
   const prop = propKit(propsG);
   const kit = F.some((f) => f.look) ? await loadKit(loader) : null;
   const clips = Object.fromEntries(animG.animations.map((c) => [c.name, c]));

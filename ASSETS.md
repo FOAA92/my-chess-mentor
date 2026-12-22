@@ -69,3 +69,14 @@ kit. They attach to the bones of the CC0 KayKit fighters. Same licence as the ap
 data/opening_library.json: every named line of the Lichess chess-openings list (CC0, https://github.com/lichess-org/chess-openings),
 built by tools/build_opening_library.py. data/opening_notes_e4.json and data/opening_notes_d4.json: written for this app from
 standard opening theory; same licence as the app.
+
+## Champions HD fighters (assets/champions, 2026-12-21)
+
+Twelve Battle chess fighters made for this app on Remy's laptop: six Heroic (cw_*.glb) and six Undead skeletons (cb_*.glb).
+Pipeline, all local, no paid service: design sheets with FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0) in ComfyUI;
+3D shapes with TRELLIS.2-4B (Microsoft, MIT; its image encoder DINOv3 is under Meta's DINOv3 licence, which permits
+commercial use; no DINOv3 weights or code are shipped here); colour painted from the sheets by our own script; rigging
+with Make-It-Animatable (Apache-2.0 on its model page) through ComfyUI-UniRig; weapons (daggers, swords, hammers)
+built in code. Animations are the CC0 KayKit clips in assets/battle/anims.glb, retargeted at run time
+(js/fighter_retarget.js). Bone names follow the Mixamo naming scheme; no Mixamo assets are used. Same licence as the app.
+Build notes and source files: Remy's FLOW, Operations/Live/Claude/My-Chess-Mentor/Fighters-Pilot.

@@ -24,6 +24,7 @@ import { createPlaybookUI } from './playbook_ui.js';
 import * as PD from './patterns_data.js';
 import * as Packs from './packs.js';
 import { GAMES as PGAMES_OBJ } from './party_games.js';
+const champMB = '8.75 MB';   // size of assets/champions (champions.json bytes: 9,173,364)
 const PGAMES = Object.values(PGAMES_OBJ);
 import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS, CONTESTS as BCONTESTS } from './battle.js';
 import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arcade.js';
@@ -221,6 +222,7 @@ function drawPlay() {
       ${battle.mode !== 'off' ? `<label class="field"><span class="p-micro">A capture is settled by</span><select class="sel" id="bcontest">${BCONTESTS.map(([v, t]) => `<option value="${v}" ${battle.contest === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="field"><span class="p-micro">Who plays</span><select class="sel" id="bresolve">${BRESOLVE.map(([v, t]) => `<option value="${v}" ${battle.resolve === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="field"><span class="p-micro">Your team</span><select class="sel" id="bteam">${BTEAMS.map(([v, t]) => `<option value="${v}" ${battle.team === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${battle.team.startsWith('champ') ? `<figure class="champ-prev"><img src="assets/champions/preview.jpg" alt="The Champions: six Heroic fighters and six Undead skeleton fighters" loading="lazy"><figcaption class="small">Champions HD: 12 fighters made for this app. About ${champMB} downloaded on the first fight, then kept on this device (works offline). Phones may load them more slowly.</figcaption></figure>` : ''}
       <label class="field"><span class="p-micro">His fighting skill</span><select class="sel" id="bfoe">${BFOES.map(([v, t]) => `<option value="${v}" ${battle.foe === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${battle.resolve !== 'quick' ? `<label class="field"><span class="p-micro">Fight graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}` : ''}
       <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option><optgroup label="Practise against an opening">${Personas.GYM.map(([n], i) => `<option value="gym:${i}" ${opp.start === 'gym:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Your lines in Train">${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select></label>
@@ -435,7 +437,7 @@ $('#s-play').addEventListener('change', (e) => {
   if (e.target.id === 'bfoe') { battle.foe = e.target.value; saveBattle(); return; }
   if (e.target.id === 'bcontest') { battle.contest = e.target.value; saveBattle(); drawPlay(); return; }
   if (e.target.id === 'bresolve') { battle.resolve = e.target.value; saveBattle(); drawPlay(); return; }
-  if (e.target.id === 'bteam') { battle.team = e.target.value; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } return; }
+  if (e.target.id === 'bteam') { battle.team = e.target.value; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } drawPlay(); return; }
   if (e.target.id === 'bgfx') { battle.gfx = e.target.value; saveBattle(); return; }
   if (e.target.id === 'oppkind') { opp.kind = e.target.value; saveOpp(); if (opp.kind === 'human') suggestElo(); drawPlay(); }
 });

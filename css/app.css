@@ -547,3 +547,6 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin: 0 2px; 
 .tut-alt.is b { color: var(--ui-ok); }
 .pt-msg { position: absolute; left: 50%; top: 66px; transform: translateX(-50%); z-index: 3; pointer-events: none; font-weight: 700; font-size: 15px; letter-spacing: .02em; color: #fff; text-shadow: 0 0 10px rgba(155,107,255,.9); white-space: nowrap; }
 .pt-msg:empty { display: none; }
+/* Champions HD preview under the team setting */
+.champ-prev { grid-column: 1 / -1; margin: 0; display: grid; gap: 6px; }
+.champ-prev img { width: 100%; max-width: 640px; border-radius: var(--r-md, 10px); border: 1px solid var(--line, rgba(255,255,255,0.08)); background: #050407; }

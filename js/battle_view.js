@@ -208,7 +208,7 @@ export async function runDuel(opts) {
   // ----- the fight -----
   const banner = (t, cls = '') => { const b = $('#bt-banner'); b.textContent = t; b.className = 'bt-banner ' + cls; };
   const bon = (f) => (f.bonuses.length ? f.bonuses.join(', ') : 'no bonus');
-  banner(`${nm(duel.att)} attacks on ${duel.square}. Attacker: ${bon(duel.att)}. Defender: ${bon(duel.def)}.`, 'show');
+  banner(`${nm(duel.att)} attacks on ${duel.square}. Attacker: ${bon(duel.att)}. Defender: ${bon(duel.def)}.`, 'show low');
   hud(); placeCam(1);
   let hurry = false; const onTap = (e) => { if (!e.target.closest || !e.target.closest('button')) hurry = true; }; el.addEventListener('pointerdown', onTap); addEventListener('keydown', onTap);
   let phase = 'intro', phaseT = 0, acc = 0, last = performance.now(), shake = 0; const push = { x: 0, v: 0 }, kick = (way, k) => { push.v += way * 2.6 * k; shake = Math.min(1, Math.max(shake, k)); };
@@ -259,7 +259,7 @@ export async function runDuel(opts) {
         const wi = S.winner === 'att' ? 0 : 1, li = 1 - wi, W = S.f[wi], L = S.f[li], ko = fallen >= 0, end = ko ? 3.9 : 2.6;
         W.t += dt * rate; W.flash = Math.max(0, W.flash - dt); L.flash = Math.max(0, L.flash - dt); L.t += dt * rate; S.freeze = 0;   // the last swing is carried through, in slow motion
         if (ko && phaseT < 1.5) { thrown = -L.dir * 1.05 * (1 - Math.pow(1 - Math.min(1, koT / 0.7), 3)); koT += dt * rate; const x = seenX(li); const far = cam.aspect < 1 ? 1.35 : 1; setShot([x + L.dir * 0.95, 0.62, 4.5 * far], [x + L.dir * 0.3, 0.95, 0], L.dir * 0.05); if (koT > 0.42 && !landed) { landed = true; fx.slam(seenX(li), 0xffe2b8); kick(-L.dir, 0.5); sound.fight('fall', { on: skin(li), pan: seenX(li) / 6 }); } }
-        else { if (!cheer) { cheer = true; const w = wi ? duel.def : duel.att; banner(`${nm(w)} wins${ko ? '' : ' on time'}`, 'show big'); sound.fight('win', { army: base(w) }); } const t = phaseT - (ko ? 1.5 : 0); setShot(...hero(wi, Math.min(2.5, t), 0.62, 1.12), -W.dir * 0.03);
+        else { if (!cheer) { cheer = true; const w = wi ? duel.def : duel.att; banner(`${nm(w)} wins${ko ? '' : ' on time'}`, 'show big low'); sound.fight('win', { army: base(w) }); } const t = phaseT - (ko ? 1.5 : 0); setShot(...hero(wi, Math.min(2.5, t), 0.62, 1.12), -W.dir * 0.03);
           if (Math.random() < 0.5) fx.sparks(seenX(wi) + (Math.random() - 0.5) * 2.2, 0.15, -0.5 + Math.random(), 0, 1, 1, magic(wi), 1.2, -2.6, 1.6); }
         if (ko && phaseT > 1.05 && F[li].look) { const b = Math.min(1, (phaseT - 1.05) / 1.35); F[li].look.burn(b, magic(li)); if (!ash) { ash = true; sound.fight('burn', { pan: seenX(li) / 6 }); } if (b < 1) fx.burn(seenX(li) - L.dir * 0.5, 0.25 + Math.random() * 0.35, magic(li)); else F[li].root.visible = false; F[li].blob.visible = b < 0.8; }
         if (phaseT > end || (hurry && phaseT > 0.7)) { phase = 'done'; return finish(); }

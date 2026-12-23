@@ -440,6 +440,8 @@ body.kids .p-rail-btn[data-sec="patterns"], body.kids .p-rail-btn[data-sec="play
 .bt-top .p-btn { background: rgba(10,10,18,.6); backdrop-filter: blur(6px); }
 .bt-banner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); max-width: min(92vw, 720px); text-align: center; font-size: var(--ui-fs-md, 16px); padding: 10px 16px; border-radius: 12px; background: rgba(10,10,18,.7); border: 1px solid var(--ui-accent-line, #6b4bd6); opacity: 0; transition: opacity .2s; pointer-events: none; }
 .bt-banner.show { opacity: 1; }
+.bt-banner.low{top:auto;bottom:24%;transform:translateX(-50%)}
+@media (max-height:520px){.bt-banner.low{bottom:12%}}
 .bt-banner.big { font-size: clamp(28px, 7vw, 56px); font-weight: 800; background: none; border: 0; text-shadow: 0 0 18px rgba(155,107,255,.9), 0 2px 4px #000; }
 .bt-pad { position: absolute; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: flex-end; padding: 0 14px; pointer-events: none; }
 .bt-pad[hidden] { display: none; }

@@ -88,7 +88,7 @@ export function pieceMats(id, tier, nmap) {
   const oct = tier === 'low' ? 2 : 4, P = (o, r) => hook(new THREE.MeshPhysicalMaterial(o), r, oct), n = nmap ? { normalMap: nmap, normalScale: V2(0.18) } : {};
   if (id === 'boxwood') return { w: P({ clearcoat: 0.32, clearcoatRoughness: 0.24, ...n }, 'boxwood'), b: P({ clearcoat: 0.55, clearcoatRoughness: 0.2, ...n }, 'ebony'), wfx: '#ffe0b0', bfx: '#ffb070' };
   if (id === 'steel') return { w: P({ metalness: 1, envMapIntensity: 1.25 }, 'steel'), b: P({ metalness: 0.75, clearcoat: 0.25, clearcoatRoughness: 0.3, envMapIntensity: 1.3 }, 'blacksteel'), wfx: '#eef4ff', bfx: '#ffcf9a' };
-  if (id === 'marblegold') return { w: P({ clearcoat: 0.7, clearcoatRoughness: 0.06, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color('#fff0dc') }, 'marblew'), b: P({ clearcoat: 0.8, clearcoatRoughness: 0.05 }, 'marbleb'), gold: new THREE.MeshPhysicalMaterial({ color: '#e2a94c', metalness: 1, roughness: 0.2, envMapIntensity: 1.3 }), wfx: '#ffe9c4', bfx: '#ffc56a' };
+  if (id === 'marblegold') return { w: P({ clearcoat: 0.7, clearcoatRoughness: 0.06, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color('#fff0dc') }, 'marblew'), b: P({ clearcoat: 0.8, clearcoatRoughness: 0.05 }, 'marbleb'), gold: new THREE.MeshPhysicalMaterial({ color: '#efbb62', metalness: 1, roughness: 0.26, envMapIntensity: 1.9 }), wfx: '#ffe9c4', bfx: '#ffc56a' };
   return { w: crystal(), b: edge(new THREE.MeshPhysicalMaterial({ color: '#050308', roughness: 0.06, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.7 }), new THREE.Color('#8f4dff'), 2.3, 0.8), wfx: '#efe6ff', bfx: '#b266ff' };
 }
 // Clear cut crystal, worked out for a turned piece: the ray bends on the way in, crosses the body, and at the far wall either
@@ -165,9 +165,9 @@ export async function photoBoard(id, tier) {
     add(tiles(true, 0.022, 1), M({}, 'honedpale', { k: 0.8, lod: 3.4 })); add(tiles(false, 0.022, 1), M({}, 'honedblack', { k: 0.95, lod: 3 })); add(new THREE.BoxGeometry(8.04, 0.1, 8.04).translate(0, -0.054, 0), steel);
     add(frameGeo(4.02, half - 0.07, H - 0.02, 1), M({}, 'honedblack', { k: 0.9, lod: 3 }), true); add(frameGeo(half - 0.07, half, H, 1), steel, true); labelCol = 'rgba(200,206,212,0.34)';
   } else if (id === 'marblegold') {
-    const gold = M({ color: '#dca146', metalness: 1, roughness: 0.24 }, null, { k: 0.6, lod: 2 }), S = (r) => M({ clearcoat: 0.6, clearcoatRoughness: 0.05 }, r, { k: 1.25, lod: 1.1 });
+    const gold = M({ color: '#f0be68', metalness: 1, roughness: 0.4, envMapIntensity: 2.4, emissive: '#3a2408', emissiveIntensity: 1 }, null, { k: 0.6, lod: 2 }), S = (r) => M({ clearcoat: 0.6, clearcoatRoughness: 0.05 }, r, { k: 1.25, lod: 1.1 });
     add(tiles(true, 0.018, 0.5), S('slabw')); add(tiles(false, 0.018, 0.5), S('slabb')); add(new THREE.BoxGeometry(8.04, 0.1, 8.04).translate(0, -0.053, 0), gold);
-    add(frameGeo(4.02, 4.1, H - 0.03, 1), S('slabb'), true); add(frameGeo(4.1, 4.125, H - 0.028, 1), gold); add(frameGeo(4.125, half + 0.05, H, 0.22), S('slabb'), true); half += 0.05; labelCol = 'rgba(226,178,96,0.5)';
+    add(frameGeo(4.02, 4.1, H - 0.03, 1), S('slabb'), true); add(frameGeo(4.1, 4.125, H - 0.028, 1), gold); add(frameGeo(4.125, half + 0.05, H, 0.22), S('slabb'), true); half += 0.05; labelCol = 'rgba(244,206,132,0.92)';
   } else {
     const G = (color, rough, k) => M({ color, roughness: rough, metalness: 0.1, clearcoat: rough > 0.2 ? 0.12 : 1, clearcoatRoughness: 0.03, envMapIntensity: 0.8 }, null, { k, lod: rough > 0.2 ? 2.6 : 0.6 });
     add(tiles(true, 0.02, 1), G('#4f4c60', 0.46, 0.8)); add(tiles(false, 0.02, 1), G('#050409', 0.06, 1.7)); add(new THREE.BoxGeometry(8.03, 0.1, 8.03).translate(0, -0.056, 0), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#8f3dff', emissiveIntensity: 2.3 }));

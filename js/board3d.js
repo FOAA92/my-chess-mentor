@@ -447,8 +447,8 @@ export class Board3D {
   draw(busy) {
     const mir = () => { if (this.pmir) this.pmir.render(this.renderer, this.scene, this.camera, [this.boardGroup, this.ov, this.ground0]); };
     if (busy || !this.still || !this.composer || this.noStill) { if (this.still) this.still.reset(); mir(); if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera); if (!busy && this.still && !this.noStill) this.req(); return; }
-    if (this.moved()) { this.still.reset(); this.tS = performance.now(); } const C = this.composer;
-    if (this.still.n === 6 && performance.now() - this.tS > 700) this.still.max = Math.min(this.still.max, 10);   // slow graphics card: a shorter exposure
+    if (this.moved()) this.still.reset(); const C = this.composer;
+    if (this.still.n === 2) this.tS = performance.now(); if (this.still.n === 12 && performance.now() - this.tS > 1200) return;   // slow graphics card: a shorter exposure this time (the first two include loading)
     this.still.step(() => { mir(); C.renderToScreen = false; C.render(); C.renderToScreen = true; return C.readBuffer.texture; }, this.camera, this.target, this.lamps, 0.028, (x, y) => this.nudge(x, y));
     if (!this.still.done) { this.more = true; this.raf = this.raf || requestAnimationFrame((t) => this.loop(t)); }
   }

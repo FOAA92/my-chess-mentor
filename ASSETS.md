@@ -84,3 +84,16 @@ with Make-It-Animatable (Apache-2.0 on its model page) through ComfyUI-UniRig; w
 sheets (FLUX.2 klein 4B, TRELLIS.2, painted), the Undead knight's shield built in code. Animations are the CC0 KayKit clips in assets/battle/anims.glb, retargeted at run time
 (js/fighter_retarget.js). Bone names follow the Mixamo naming scheme; no Mixamo assets are used. Same licence as the app.
 Build notes and source files: Remy's FLOW, Operations/Live/Claude/My-Chess-Mentor/Fighters-Pilot.
+
+## Photo looks (assets/photo, 2026-12-23)
+
+Study at dusk, Dark modern, Candlelit hall and Crystal night (js/photo_looks.js, js/photo_light.js).
+
+| Asset | File | Source | Licence |
+|---|---|---|---|
+| Four rooms (360 degree pictures and their light maps) | study_*, modern_*, hall_*, night_* | Made for this app by Remy and Claude in Google Flow (Nano Banana 2.1); light maps worked out from the pictures with tools/build_photo_rooms.py | Same licence as the app |
+| Carved stone table | carved.webp, carved_n.webp | Made for this app in Google Flow (Nano Banana 2.1); relief worked out with tools/build_carved_stone.py | Same licence as the app |
+| Maple squares | maple*.webp | Poly Haven, "White Maple Veneer", https://polyhaven.com/a/white_maple_veneer | CC0 |
+| Walnut squares and frame | walnut*.webp | Poly Haven, "Walnut Veneer 02", https://polyhaven.com/a/walnut_veneer_02 | CC0 |
+| Oak table | oak*.webp | Poly Haven, "Oak Veneer 01", https://polyhaven.com/a/oak_veneer_01 | CC0 |
+| Wood, steel, marble, stone, gold and crystal of the pieces and boards | js/photo_looks.js (worked out in code) | Made for this app with Claude | Original work, GPL-3.0 with the app |

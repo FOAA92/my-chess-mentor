@@ -11,8 +11,9 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { GLYPH } from './board.js';
-import { loadBase, loadStyle, loadScene, pieceMaterials, fallbackStyle, buildBoard, buildTable, labels, radial, canvas, tex, F } from './board3d_assets.js';
+import { loadBase, loadStyle, loadScene, loadPhotoRoom, pieceMaterials, fallbackStyle, buildBoard, buildTable, labels, radial, canvas, tex, F } from './board3d_assets.js';
 import { SCENES, DEFAULTS, migrate } from './board_styles.js';
+const PHOTO_SETS = ['boxwood', 'steel', 'marblegold', 'crystalnight'], PHOTO_BOARDS = ['walnutmaple', 'blackstone', 'marblegold', 'darkglass'];   // js/photo_looks.js
 import { breakPiece, warmBreak, dropBreak } from './board3d_break.js';
 
 const STRIKE = 0.76;   // a capturing piece lands on its target at this part of its move
@@ -88,7 +89,9 @@ export class Board3D {
   // Load whatever the current choices need (style, its board, the room), then rebuild the scene.
   async applyLook() {
     const o = this.opt, A = this.A, get = async (id) => { try { return (A.styles[id] = await loadStyle(id)); } catch (e) { console.warn('style not loaded', id, e); return null; } };
-    this.st = (await get(o.style)) || this.fb || (this.fb = fallbackStyle());
+    this.st0 = this.st = (await get(o.style)) || this.fb || (this.fb = fallbackStyle());
+    const isPhoto = PHOTO_SETS.includes(o.set) || PHOTO_BOARDS.includes(o.board) || (SCENES[o.scene] && SCENES[o.scene].photo);
+    if (isPhoto) this.P = await import('./photo_looks.js');
     if (o.board === 'marble' && !A.styles.staunton) await get('staunton');
     this.modern = o.board === 'modern' ? await get('modern') : null;
     const sc = SCENES[o.scene]; this.room = null;
@@ -97,6 +100,10 @@ export class Board3D {
       try { const { buildArena } = await import('./arena3d.js'), Y = await buildArena(this.renderer, { mood: sc.yard, full: this.tier === 'high' }); Y.light(this.scene); this.yardEnv = this.scene.environment; const g = Y.group; g.scale.setScalar(0.78); g.traverse((x) => { if (x.isLight) x.visible = false; if (x.isSprite) x.scale.multiplyScalar(0.6); }); Y.inlay.visible = false; Y.floor.position.z = 5; Y.floor.material.color.setScalar(0.5); Y.update(3, 0, 0); this.scene.fog.near = 17; this.scene.fog.far = 58; this.yard = Y; } catch (e) { console.warn('courtyard not built', e); }
     }
     if (sc && sc.file) { try { this.room = await loadScene(o.scene, sc.file, this.renderer); } catch (e) { console.warn('scene not loaded', e); } }
+    this.rig = null; if (sc && sc.photo) { try { this.room = await loadPhotoRoom(sc.photo, this.renderer); this.rig = this.P.RIGS[sc.photo]; } catch (e) { console.warn('room not loaded', e); } }
+    [this.pb && this.pb.grp, this.pt].forEach((g) => g && g.traverse((x) => { if (x.isMesh) { x.geometry.dispose(); x.material.dispose(); } }));
+    this.pb = this.pt = null; try { if (PHOTO_BOARDS.includes(o.board)) this.pb = await this.P.photoBoard(o.board, this.tier); if (this.rig) this.pt = await this.P.photoTable(this.rig.table, this.pb ? this.pb.bottom : -0.34, this.tier); } catch (e) { console.warn('photo board not built', e); }
+    if (this.rig && this.tier !== 'low') { if (!this.still) { const { StillPhoto } = await import('./photo_light.js'); this.still = new StillPhoto(this.renderer, this.tier === 'high' ? 40 : 14); } } else if (this.still) { this.still.dispose(); this.still = null; }
     this.mats(); this.buildBoard(); this.lights(); this.finishTweens(); if (this.fen) this.rebuild(this.map);
     if (this.ready) { this.place(false); this.overlays(); this.req(); }
     this.warm();
@@ -131,7 +138,11 @@ export class Board3D {
   backdrop() {
     const sc = this.opt.scene, S = this.scene;
     if (this.yard) { S.environment = this.yardEnv; S.background = null; this.yard.group.position.set(0, (this.binfo ? this.binfo.bottom : -0.35) - 0.02, -4.4); }
-    else if (this.room) { S.environment = this.room.env; S.background = this.room.back; S.backgroundBlurriness = ({ sharp: 0, soft: 0.07, blurred: 0.35 })[this.opt.backBlur] ?? 0.07; S.backgroundIntensity = 0.6; }
+    else if (this.room) { S.environment = this.room.env; S.background = this.room.back; S.backgroundBlurriness = ({ sharp: 0, soft: 0.07, blurred: 0.35 })[this.opt.backBlur] ?? 0.07; S.backgroundIntensity = this.rig ? this.rig.back : 0.6;
+      if (this.rig) {   // the lens blur is already in the picture; only 'Sharp' loads the full one
+        const room = this.room, b = this.opt.backBlur; S.backgroundBlurriness = b === 'blurred' ? 0.1 : 0;
+        if (b === 'sharp') { if (room.full) S.background = room.full; else room.sharp().then((t) => { room.full = t; if (this.room === room) { this.backdrop(); this.req(); } }).catch(() => {}); }
+      } }
     else if (sc === 'studio') { S.environment = this.A.env; S.background = this.A.env; S.backgroundBlurriness = 0.6; S.backgroundIntensity = 0.045; }
     else { S.environment = this.A.env; S.background = this.bg; S.backgroundBlurriness = 0; S.backgroundIntensity = 1; }
   }
@@ -142,11 +153,22 @@ export class Board3D {
     this.scene.environmentIntensity = room ? (neonB ? 0.5 : 0.9) : neonB ? 0.4 : 0.55;
     this.key.intensity = room ? 2.6 : neonB ? 2.4 : 3.2; this.key.color.set(0xfff4e8);
     if (this.yard) { const Y = this.yard.mood; this.key.color.set(Y.key).lerp(new THREE.Color(0xf2f4ff), 0.6); this.key.intensity = 3.1; this.rim.color.set(Y.rimL); this.rim.intensity = 2.2; this.hemi.color.set(Y.sky); this.hemi.intensity = 0.45; this.scene.environmentIntensity = this.opt.scene === 'courtyard' ? 0.5 : 0.85; }
+    const G = this.rig; if (!this.second) { this.second = new THREE.DirectionalLight(); this.second.visible = false; this.scene.add(this.second); }
+    this.second.visible = !!G; this.key.position.set(-6, 10, 5); this.rim.position.set(7, 5, -8); this.renderer.toneMapping = G ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping; this.renderer.toneMappingExposure = G ? G.exposure : 1;
+    this.key.shadow.radius = this.tier === 'high' ? 4 : 2;
+    if (G) {   // photo rooms: the lamps of that room, in their real places
+      const put = (l, d) => { l.position.set(...d.at); l.color.set(d.c); l.intensity = d.i; }; put(this.key, G.key); put(this.second, G.second); put(this.rim, G.fill); this.hemi.intensity = 0; this.scene.environmentIntensity = G.env;
+      if (!this.second.castShadow && this.tier !== 'low') { this.second.castShadow = true; const a = this.second.shadow, b = this.key.shadow; a.mapSize.copy(b.mapSize); Object.assign(a.camera, { left: -6.5, right: 6.5, top: 6.5, bottom: -6.5, near: 2, far: 30 }); a.bias = b.bias; a.normalBias = b.normalBias; a.radius = b.radius; a.camera.updateProjectionMatrix(); }
+      const U = this.P.crystalU; U.cL1.value.set(...G.key.at).normalize(); U.cL2.value.set(...G.second.at).normalize(); U.cC1.value.set(G.key.c).multiplyScalar(G.key.i * 0.4); U.cC2.value.set(G.second.c).multiplyScalar(G.second.i * 0.5);
+      this.lamps = [{ light: this.key, at: this.key.position.clone(), size: G.key.size }, { light: this.second, at: this.second.position.clone(), size: G.second.size }];
+    }
     this.backdrop();
     if (this.bloom) this.bloom.strength = set === 'neon' || neonB ? 0.34 : set === 'crystal' ? 0.18 : set === 'metal' ? 0.14 : 0.06;
   }
   mats() {
-    const m = pieceMaterials(this.opt.set, this.st, this.opt.style, this.A, this.tier, css);
+    if (this.m && this.m.list) this.m.list.forEach((x) => { dropBreak(x); x.dispose(); });
+    if (this.P && PHOTO_SETS.includes(this.opt.set)) { const d = this.P.dressStyle(this.st0, this.opt.set, this.tier); this.st = d.st; this.m = d.m; return; }
+    this.st = this.st0; const m = pieceMaterials(this.opt.set, this.st, this.opt.style, this.A, this.tier, css);
     if (this.m) ['w', 'b'].forEach((k) => { dropBreak(this.m[k]); if (this.m[k] && this.m[k].dispose) this.m[k].dispose(); });
     this.m = m;
   }
@@ -174,10 +196,12 @@ export class Board3D {
   buildBoard() {
     if (!this.A) return;
     this.boardGroup.clear(); if (this.mirror) { this.scene.remove(this.mirror); this.mirror.dispose(); this.mirror = null; }
-    const b = buildBoard(this.opt.board, this.A, this.flip, this.tier, this.modern);
+    if (this.pmir) { this.pmir.dispose(); this.pmir = null; }
+    const b = this.pb ? Object.assign(this.pb, { lab: this.pb.lab || labels(this.flip, this.pb.labelCol, this.pb.half) }) : buildBoard(this.opt.board, this.A, this.flip, this.tier, this.modern);
     const tableKind = this.room && SCENES[this.opt.scene].table;
-    if (tableKind) b.grp.add(buildTable(tableKind, this.A, b.bottom));
-    this.ground0.visible = !tableKind && !this.yard;
+    if (this.pb) { b.lab.position.y = b.labelY; b.grp.add(b.lab); if (b.mirror) this.pmir = new this.P.Mirror(this.tier === 'high' ? 1024 : 512); }
+    if (tableKind) b.grp.add(buildTable(tableKind, this.A, b.bottom)); if (this.pt) this.boardGroup.add(this.pt);
+    this.ground0.visible = !tableKind && !this.yard && !this.pt;
     this.boardGroup.add(b.grp); this.half = b.half; this.boardFlip = this.flip; this.binfo = b;
     if (b.reflect) {   // dark glass: the pieces reflect in the neon board
       const k = this.tier === 'high' ? 1024 : 512;
@@ -199,6 +223,7 @@ export class Board3D {
       const pad = new THREE.Mesh(this.sq, new THREE.MeshBasicMaterial({ map: this.padTex, color: (w ? m.pad.w : m.pad.b).clone().multiplyScalar(2.2), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending }));
       pad.scale.setScalar(r * 2.9); pad.position.y = 0.0035; pad.renderOrder = 1; pad.userData.contact = true; g.add(pad);
     }
+    if (st.turn && t !== 'n' && t !== 'k' && t !== 'b') body.children.forEach((x) => { x.rotation.y = (this.turnN = ((this.turnN || 0) + 1) % 97) * 2.399; });
     g.userData.ch = ch; return g;
   }
   face(g, sq) {   // a knight looks toward the opponent, turned toward the centre, so its head shows in three-quarter view
@@ -294,7 +319,7 @@ export class Board3D {
   // ---------- camera ----------
   // Player view on a phone looks down more steeply (0.5 instead of 0.8): on a small board the front pieces otherwise
   // hide the pawns behind them, and taps land on the wrong piece.
-  polar() { const phone = Math.min(screen.width, screen.height) <= 820 && matchMedia('(pointer: coarse)').matches; return this.opt.cam === 'top' ? 0.03 : this.opt.cam === 'low' ? 1.02 : phone ? 0.5 : 0.8; }
+  polar() { const phone = Math.min(screen.width, screen.height) <= 820 && matchMedia('(pointer: coarse)').matches; return this.opt.cam === 'top' ? 0.03 : this.opt.cam === 'low' ? 1.02 : this.opt.cam === 'seat' ? 1.17 : phone ? 0.5 : 0.8; }
   // Smallest distance that keeps the board and the tallest pieces in view, then centre the picture (view offset).
   fit(polar, az) {
     const cam = this.camera, pts = [], v = new THREE.Vector3();
@@ -305,6 +330,7 @@ export class Board3D {
     let r = 7, b; for (; r < 40; r += 0.1) { b = box(r); if (b.w <= 1.97 && b.h <= 1.97) break; }
     return { r, cy: b.cy };
   }
+  nudge(x, y) { this.camera.setViewOffset(1000, 1000, x * 1000, -(this.cy || 0) * 500 + y * 1000, 1000, 1000); }
   offset(cy) { this.cy = cy; this.camera.setViewOffset(1000, 1000, 0, -cy * 500, 1000, 1000); this.camera.updateProjectionMatrix(); }
   place(animate) {
     const az = this.flip ? Math.PI : 0, polar = this.polar(), keep = this.camera.position.clone(), { r, cy } = this.fit(polar, az), C = this.controls;
@@ -364,7 +390,7 @@ export class Board3D {
     if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(w, w); }
     this.camera.aspect = 1; this.camera.updateProjectionMatrix(); this.req();
   }
-  req() { if (!this.raf && !this.hidden && this.ready) this.raf = requestAnimationFrame((t) => this.loop(t)); }
+  req() { this.more = false; if (!this.raf && !this.hidden && this.ready) this.raf = requestAnimationFrame((t) => this.loop(t)); }
   show(on) { this.hidden = !on; this.canvas.hidden = !on; if (on) { this.resize(); this.req(); } }
   liftFor(knight, dist) { const mo = this.opt.motion; return mo === 'slide' ? (knight ? 0.3 : 0.02) : mo === 'hop' ? 0.55 + dist * 0.05 : knight ? 0.85 : 0.32 + dist * 0.035; }
   lean(t, amt) {   // the piece tips slightly toward where it is going, like a hand carrying it
@@ -413,9 +439,19 @@ export class Board3D {
     });
     if (this.controls.enabled && this.controls.update()) busy = true;
     if (this.yard) this.yard.update(now / 1000, 0, 0);
-    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    this.draw(busy);
     this.frames = (this.frames || 0) + 1;
     if (busy) this.req();
   }
-  dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose(); if (this.mirror) this.mirror.dispose(); if (this.yard) this.yard.dispose(); this.renderer.dispose(); this.canvas.remove(); }
+  // One picture. In a photo room, once nothing moves, keep adding pictures until the still photo is finished (js/photo_light.js).
+  draw(busy) {
+    const mir = () => { if (this.pmir) this.pmir.render(this.renderer, this.scene, this.camera, [this.boardGroup, this.ov, this.ground0]); };
+    if (busy || !this.still || !this.composer || this.noStill) { if (this.still) this.still.reset(); mir(); if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera); if (!busy && this.still && !this.noStill) this.req(); return; }
+    if (this.moved()) { this.still.reset(); this.tS = performance.now(); } const C = this.composer;
+    if (this.still.n === 6 && performance.now() - this.tS > 700) this.still.max = Math.min(this.still.max, 10);   // slow graphics card: a shorter exposure
+    this.still.step(() => { mir(); C.renderToScreen = false; C.render(); C.renderToScreen = true; return C.readBuffer.texture; }, this.camera, this.target, this.lamps, 0.028, (x, y) => this.nudge(x, y));
+    if (!this.still.done) { this.more = true; this.raf = this.raf || requestAnimationFrame((t) => this.loop(t)); }
+  }
+  moved() { const m = !this.more; this.more = false; return m; }   // a redraw someone asked for (not our own next step) starts a new photo
+  dispose() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.controls.dispose(); if (this.mirror) this.mirror.dispose(); if (this.pmir) this.pmir.dispose(); if (this.still) this.still.dispose(); if (this.yard) this.yard.dispose(); this.renderer.dispose(); this.canvas.remove(); }
 }

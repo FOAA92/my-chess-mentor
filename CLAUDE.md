@@ -238,6 +238,14 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Champions repairs: js/champion_fixes.js, run by champions.js fighter() on every model: drop list assets/champions/fixes.json (webs
   between arm, weapon and cape; rebuild with tools/find_champion_webs.py whenever a model or a move changes), queens' shoes and the
   king's hammer tied to the right bone, painted shields for both knights in code. fighter(..., raw = true) gives the model untouched.
+- Photo looks (2026-12-23, Remy: "ultra-realistic ... our chessboards, pieces, the room, and everything"; all four picked): themes
+  study_dusk, dark_modern, candle_hall, crystal_night. js/photo_looks.js (loaded only when used): piece materials cut from the solid
+  (RECIPES, worked out in 3D from the place inside the block), boards built in code, tables, lamps per room (RIGS), Mirror (the pieces
+  reflected in the board), crystal() (own glass maths: bend, cross, bounce; no transmission pass, so it also runs on phones).
+  js/photo_light.js StillPhoto: once nothing moves, 40 pictures (High) or 14 (Medium) with lamps and lens a hair apart are averaged:
+  soft shadows, smooth edges, lens blur; any movement stops it. Not on Low. Rooms: assets/photo/<room>_soft.jpg (lens blur is in the
+  picture), _back.jpg (only for Sharp), _light.hdr (what shines up from below is the table). Method and targets: FLOW
+  My-Chess-Mentor/Realistic-Board. Fill lamps must not mirror into the player view (the hall's moon did). Camera Seated shows the room.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

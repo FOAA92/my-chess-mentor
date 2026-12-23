@@ -149,6 +149,17 @@ export function loadScene(id, file, renderer) {
   });
 }
 
+// Photo rooms: the same, but the light map is used as made (no white balance: warm lamps should stay warm).
+export function loadPhotoRoom(name, renderer) {
+  return once('photo:' + name, async () => {
+    const pm = new THREE.PMREMGenerator(renderer), P = ROOT + 'photo/' + name, [h, back] = await Promise.all([new HDRLoader().loadAsync(P + '_light.hdr'), tl.loadAsync(P + '_soft.jpg')]);
+    h.mapping = THREE.EquirectangularReflectionMapping; const env = pm.fromEquirectangular(h).texture; h.dispose(); pm.dispose();
+    back.mapping = THREE.EquirectangularReflectionMapping; back.colorSpace = THREE.SRGBColorSpace;
+    const sharp = () => tl.loadAsync(P + '_back.jpg').then((t) => { t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace; return t; });
+    return { env, back, sharp, photo: name };
+  });
+}
+
 // ---------- piece materials (finishes) ----------
 // "classic" keeps each style's own materials; the other finishes dress any style.
 export function pieceMaterials(finish, style, styleId, A, tier, css) {

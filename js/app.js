@@ -1029,7 +1029,7 @@ function drawLook() {
     <div class="acts"><button class="p-btn ghost" data-try="move">Move</button><button class="p-btn ghost" data-try="capture">Capture</button><button class="p-btn ghost" data-try="castle">Castle</button><button class="p-btn ghost" data-try="check">Check</button><button class="p-btn ghost" data-try="end">Game over</button></div>
     <p class="small">Made live in your browser to match the board: wood knocks, stone clacks, glass rings, soft synth. No sound files.</p>`;
   if (lookTab === 'view') body = `<span class="p-micro">Board</span>${seg('mode', { '3d': '3D', '2d': '2D' })}${isPhone() ? '<p class="small">Phones start in 2D: easier to tap and lighter on memory. Tap 3D to try it; this phone then remembers your choice.</p>' : ''}
-    <div class="${off(true)}"><span class="p-micro" style="margin-top:12px;display:block">Camera</span><div class="row">${seg('cam', { player: 'Player', low: 'Low', top: 'From above' })}<button class="p-btn ghost" data-resetview>Reset</button></div>
+    <div class="${off(true)}"><span class="p-micro" style="margin-top:12px;display:block">Camera</span><div class="row">${seg('cam', { player: 'Player', low: 'Low', seat: 'Seated', top: 'From above' })}<button class="p-btn ghost" data-resetview>Reset</button></div>
     <span class="p-micro" style="margin-top:12px;display:block">Quality</span>${seg('quality', { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' })}
     <p class="small">Auto: Medium on phones, High on computers. Low turns off glow, reflections and soft shading to save battery.</p></div>
     ${board.failed ? '<p class="small" style="color:var(--ui-warn)">3D could not start in this browser, so the board stays 2D.</p>' : ''}

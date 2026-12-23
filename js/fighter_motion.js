@@ -11,7 +11,7 @@ import * as THREE from 'three';
 // R and L: hand positions, D: where the weapon points, grip: the left hand holds the shaft this far toward the tip.
 const STANCE = {
   p: { drop: 0.2, lean: 0.34, open: 0.5, front: 0.42, back: -0.4, R: [-0.2, -0.3, 0.52], D: [0.15, 0.35, 0.93], L: [0.16, -0.12, 0.62], bob: 1.5 },
-  n: { drop: 0.13, lean: 0.14, open: 0.7, front: 0.46, back: -0.46, R: [-0.36, -0.42, 0.1], D: [0.12, 0.1, 0.98], L: [0.2, -0.22, 0.56], bob: 0.9 },
+  n: { drop: 0.13, lean: 0.14, open: 0.7, front: 0.46, back: -0.46, R: [-0.52, -0.36, 0.06], D: [-0.02, 0.2, 0.98], L: [0.34, -0.3, 0.5], bob: 0.9 },
   b: { drop: 0.09, lean: 0.08, open: 0.62, front: 0.4, back: -0.42, R: [-0.16, -0.36, 0.44], D: [0.12, 0.8, 0.55], L: [0.02, -0.5, 0.4], bob: 0.8 },
   r: { drop: 0.16, lean: 0.26, open: 0.5, front: 0.44, back: -0.46, R: [-0.3, -0.5, 0.34], D: [0.5, 0.35, 0.72], grip: 0.42, bob: 0.6 },
   q: { drop: 0.05, lean: 0.03, open: 0.95, front: 0.4, back: -0.36, R: [-0.06, -0.18, 0.72], D: [0.05, 0.24, 0.96], L: [0.42, 0.2, -0.42], bob: 0.9 },
@@ -163,7 +163,7 @@ export function createMotion(obj, root, type, tip) {
     const lead = cam < 0 ? 'L' : 'R', wantF = { [lead]: K.front + K.step, [lead === 'L' ? 'R' : 'L']: K.back }, air = st.act === 'dodge' && st.t < 0.24;
     if (dead) {
       for (const f of ['L', 'R']) {   // the legs fly up with the throw, then drop: one knee stays bent
-        const N = f === 'L' ? 'Left' : 'Right', foot = B[N + 'Foot'], bent = f === lead ? 1 : 0, F = feet[f] ||= { x: st.x, z: 0, t: 1, d: 0.1 }; if (F.kx === undefined) { F.kx = F.x - st.x; F.kz = F.z; }
+        const N = f === 'L' ? 'Left' : 'Right', foot = B[N + 'Foot'], bent = f === lead ? 1 : 0, F = feet[f] ||= { x: st.x, z: 0, t: 1, d: 0.1 }; F.landed = false; if (F.kx === undefined) { F.kx = F.x - st.x; F.kz = F.z; }
         const h = B[N + 'UpLeg'].getWorldPosition(new V3()), z = (bent ? 0.7 : 0.93) * leg, e = io(Math.min(1, q0 * 1.15)), tgt = new V3((st.x + F.kx) * (1 - e) + (h.x + dir * z) * e, ankle[f].y * (1 - e) + (bent ? ankle[f].y : 0.13 * leg) * e + Math.sin(q0 * Math.PI) * (bent ? 0.42 : 0.26) * leg + pop * 0.3 * leg * aft, F.kz * (1 - e) + (h.z + (f === 'L' ? -dir : dir) * 0.07) * e);
         reach(B[N + 'UpLeg'], B[N + 'Leg'], foot, tgt, axis((f === 'L' ? 1 : -1) * 0.25, 1, 0.4 * (1 - down)).clone());
         setW(foot, _q.copy(new Qt().setFromAxisAngle(axis(1, 0, 0), (bent ? -0.15 : -1.1) * down)).multiply(new Qt().setFromAxisAngle(axis(0, 1, 0), (f === 'L' ? 0.4 : -0.4) * down)).multiply(obj.quaternion).multiply(rest[foot.name].w)); foot.updateMatrixWorld(true);

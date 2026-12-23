@@ -235,6 +235,9 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   Scenes with yard use the fight courtyard with its own lights off. Rebuild tiles: tools/make_thumbs.py id,id (first shots thrown away).
   Fight sound: js/fight_sound.js createKit(ctx, out), played through sound.fight(kind, { type, on, heavy, army, pan }): layers for
   swing, weapon, target (plate, bone, cloth), thump and courtyard echo; ambience() returns its own stop function.
+  Champions repairs: js/champion_fixes.js, run by champions.js fighter() on every model: drop list assets/champions/fixes.json (webs
+  between arm, weapon and cape; rebuild with tools/find_champion_webs.py whenever a model or a move changes), queens' shoes and the
+  king's hammer tied to the right bone, painted shields for both knights in code. fighter(..., raw = true) gives the model untouched.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

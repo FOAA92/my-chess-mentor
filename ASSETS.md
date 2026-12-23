@@ -74,6 +74,8 @@ standard opening theory; same licence as the app.
 
 ## Champions HD fighters (assets/champions, 2026-12-21)
 
+The knights' round shields (js/champion_fixes.js, 2026-12-22) are drawn in code: original work, GPL-3.0 with the app.
+
 Twelve Battle chess fighters made for this app on Remy's laptop: six Heroic (cw_*.glb) and six Undead skeletons (cb_*.glb).
 Pipeline, all local, no paid service: design sheets with FLUX.2 [klein] 4B (Black Forest Labs, Apache-2.0) in ComfyUI;
 3D shapes with TRELLIS.2-4B (Microsoft, MIT; its image encoder DINOv3 is under Meta's DINOv3 licence, which permits

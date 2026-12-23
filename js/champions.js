@@ -3,6 +3,7 @@
 // They are an optional download: nothing loads until a Champions team is chosen. Files come from
 // assets/champions/ and are kept in Cache Storage mcm-champions after the first fight, so later fights load offline.
 import * as THREE from 'three';
+import { mend } from './champion_fixes.js';
 const ROOT = new URL('../assets/champions/', import.meta.url).href;
 // One cache per catalog version (mcm-champions-v2, ...): a new version drops the older copies.
 let CACHE = 'mcm-champions';
@@ -72,7 +73,12 @@ export async function install(onProgress) { const cat = await catalog(); let i =
 export async function remove() { await catalog(); if (typeof caches !== 'undefined') await caches.delete(CACHE); }
 // A fresh copy of one fighter with its held weapons attached. pack 'cw' or 'cb', type p n b r q k.
 const scenes = {};
-export async function fighter(loader, pack, type, clone) {
+let fixList = null;
+const fixes = () => (fixList ||= (async () => {   // a small list, kept beside the pack so fights work offline
+  const url = ROOT + 'fixes.json'; let c = null; try { await catalog(); c = typeof caches === 'undefined' ? null : await caches.open(CACHE); const r = await fetch(url, { cache: 'no-cache' }); if (r.ok) { if (c) await c.put(url, r.clone()); return await r.json(); } } catch (e) { /* offline: use the kept copy */ }
+  try { const h = c && await c.match(url); return h ? await h.json() : null; } catch (e) { return null; }
+})());
+export async function fighter(loader, pack, type, clone, raw = false) {
   await ensure(); const cat = await catalog(), d = cat.fighters[pack + '_' + type]; if (!d) throw new Error('No champion ' + pack + type);
   scenes[d.file] ||= loader.loadAsync(await blobUrl(d.file));
   const root = clone((await scenes[d.file]).scene);
@@ -83,6 +89,7 @@ export async function fighter(loader, pack, type, clone) {
     if (b) { w.traverse((o) => { if (o.isMesh) o.frustumCulled = false; }); b.add(w); }
   }
   root.traverse((o) => { if (o.isMesh && o.material && o.material.map) o.material.map.anisotropy = 4; });
+  if (!raw) { const F = await fixes(); mend(root, pack + '_' + type, F && F[pack + '_' + type]); }   // small repairs, see champion_fixes.js
   return root;
 }
 export const PREVIEW = ROOT + 'preview.jpg';

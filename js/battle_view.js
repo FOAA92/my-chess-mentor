@@ -191,7 +191,7 @@ export async function runDuel(opts) {
   // Film shots around the fight: { at: camera, to: what it looks at, tilt }. blend slides between a shot and the fight camera.
   const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches, film = { on: 0, at: new THREE.Vector3(), to: new THREE.Vector3(), tilt: 0 }, look = new THREE.Vector3(); let shot = null, hail = -1;
   const setShot = (at, to, tilt = 0, cut = false) => { shot = { at, to, tilt }; if (cut || film.on < 0.01) { film.at.set(...at); film.to.set(...to); film.tilt = tilt; film.on = 1; } };
-  const hero = (i, t, low = 0.95, near = 1) => { const x = seenX(i), d = S.f[i].dir, p = cam.aspect < 1 ? 1.25 : 1, h = F[i].type === 'p' ? 1.18 : F[i].type === 'r' ? 1.46 : 1.34; return [[x + d * (1.75 - t * 0.35) * near, low, (3.15 + t * 0.12) * near * p], [x + d * 0.12, h, 0]]; };
+  const hero = (i, t, low = 0.95, near = 1) => { if (!F[i].champ) near *= 1.3; else if ('nkr'.includes(F[i].type)) near *= 1.16; const x = seenX(i), d = S.f[i].dir, p = cam.aspect < 1 ? 1.25 : 1, h = !F[i].champ ? 1.1 : F[i].type === 'p' ? 1.18 : F[i].type === 'r' ? 1.46 : 1.34; return [[x + d * (1.75 - t * 0.35) * near, low, (3.15 + t * 0.12) * near * p], [x + d * 0.12, h, 0]]; };
   function placeCam(dt) {
     const a = seenX(0), b = seenX(1), mid = (a + b) / 2, portrait = cam.aspect < 1, fov = portrait ? 50 : 32;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }

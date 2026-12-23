@@ -1,8 +1,9 @@
 // My Chess Mentor: one board for the app, drawn in 2D (SVG) or 3D (three.js, loaded only when used).
 // Also owns the look-and-feel settings (themes, styles, scenes, motion, sound) and plays move sounds.
 import { Board } from './board.js';
-import { DEFAULTS, THEMES, THEME_KEYS, migrate, themeOf, soundPack } from './board_styles.js';
+import { DEFAULTS, OLD_START, THEMES, THEME_KEYS, migrate, themeOf, soundPack } from './board_styles.js';
 import { sound } from './sound.js';
+import { usedBefore } from './storage_guard.js';
 const KEY = 'mcm.board.v1';
 const placement = (fen) => (!fen || fen === 'start' ? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR' : fen.split(' ')[0]);
 function squares(fen) { const m = {}; placement(fen).split('/').forEach((row, ri) => { let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } m['abcdefgh'[f] + (8 - ri)] = ch; f++; } }); return m; }
@@ -12,12 +13,16 @@ export const isPhone = () => { try { return Math.min(screen.width, screen.height
 export class BoardView {
   constructor(svg, host, onTap) {
     this.svg = svg; this.host = host; this.onTap = onTap; this.b2 = new Board(svg, onTap); this.b3 = null; this.o = this.b2.o;
-    this.v = { ...DEFAULTS };
-    try { Object.assign(this.v, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* defaults */ }
+    this.v = { ...DEFAULTS }; let first = false;
+    try {   // someone who already used the app keeps the look they had; only a new visitor (or a new profile) starts on Study
+      const saved = localStorage.getItem(KEY); first = !saved;
+      if (saved || usedBefore) Object.assign(this.v, OLD_START); Object.assign(this.v, JSON.parse(saved || '{}'));
+    } catch (e) { /* defaults */ }
     migrate(this.v); sound.on = this.v.soundOn; sound.setVolume(this.v.volume);
     // Phones start in 2D (Remy 2026-12-16): clearer to tap and light on memory. 3D stays one tap away under Look and feel,
     // and once someone picks a board mode on this device, that choice wins.
     if (!this.v.modeChosen && isPhone()) this.v.mode = '2d';
+    if (first) this.save();   // remember it, or the second visit would count as someone who used the app before
     this.ready = this.v.mode === '3d' ? this.use3d().catch(() => {}) : Promise.resolve();
   }
   get is3d() { return this.v.mode === '3d' && !!this.b3; }

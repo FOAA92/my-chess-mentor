@@ -246,6 +246,7 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   soft shadows, smooth edges, lens blur; any movement stops it. Not on Low. Rooms: assets/photo/<room>_soft.jpg (lens blur is in the
   picture), _back.jpg (only for Sharp), _light.hdr (what shines up from below is the table). Method and targets: FLOW
   My-Chess-Mentor/Realistic-Board. Fill lamps must not mirror into the player view (the hall's moon did). Camera Seated shows the room.
+  LIVE 2026-12-23: new visitors and new profiles start on study_dusk; people who used the app before keep their look (boardview.js, OLD_START).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

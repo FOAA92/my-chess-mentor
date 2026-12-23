@@ -4,6 +4,8 @@
 // Also here: replaceAll(), which swaps the whole personal storage and puts everything back if the new data does not fit.
 const raw = Storage.prototype.setItem;
 let last = 0;
+// Was the app used before in this profile? Read at the very first moment: other parts write their own keys as they load.
+export const usedBefore = (() => { try { return Object.keys(localStorage).some((k) => k.startsWith('mcm.') && !/^mcm\.(profiles|bundle)/.test(k)); } catch (e) { return false; } })();
 export const isFull = (e) => !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22);
 Storage.prototype.setItem = function setItem(k, v) {
   try { return raw.call(this, k, v); } catch (e) {

@@ -70,7 +70,9 @@ export const THEMES = {
 };
 export const THEME_KEYS = ['style', 'set', 'board', 'scene', 'motion', 'capture', 'sound'];
 
-export const DEFAULTS = { mode: '3d', theme: 'neon_night', style: 'staunton', set: 'neon', board: 'neon', scene: 'dark', cam: 'player', anim: 'normal', motion: 'arc', capture: 'sparks', highlight: 'glow', sound: 'auto', soundOn: true, volume: 70, quality: 'auto', backBlur: 'soft' };
+// New visitors start on Study at dusk (Remy 2026-12-23). OLD_START is what people who already used the app had.
+export const OLD_START = { theme: 'neon_night', style: 'staunton', set: 'neon', board: 'neon', scene: 'dark', motion: 'arc', capture: 'sparks', sound: 'auto' };
+export const DEFAULTS = { mode: '3d', theme: 'study_dusk', style: 'staunton', set: 'boxwood', board: 'walnutmaple', scene: 'study', cam: 'player', anim: 'normal', motion: 'arc', capture: 'fade', highlight: 'glow', sound: 'auto', soundOn: true, volume: 70, quality: 'auto', backBlur: 'soft' };
 
 // Older saved settings (v1 names) map onto today's options.
 export function migrate(v) {

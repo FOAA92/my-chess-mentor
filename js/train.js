@@ -70,7 +70,7 @@ export function createTrain(x) {
     M.msg = 'Good. Keep going.'; show(); later(380, playOpp);
   }
   function finishPuzzle(won) {
-    const M = T.mode; won = won && !M.hint; if (!M.set && M.kind !== 'miss') P.skill(M.p, won); if (M.set) { M.set.res.push(won ? 1 : 0); P.save(); }
+    const M = T.mode; won = won && !M.hint; if (!M.set && M.kind !== 'miss') P.skill(M.p, won); if (M.set) { const k = M.set.s.cur.i; if (M.set.res[k] == null) M.set.res[k] = won ? 1 : 0; P.save(); }
     if (won) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'puzzle' } }));
     if (M.rush) { if (won) M.rush.solved++; else { M.rush.strikes++; M.rush.miss.push(M.p); } M.done = true; show(); return later(700, nextRush); }
     if (M.rated) { M.delta = P.rate(M.p, won); }
@@ -81,7 +81,7 @@ export function createTrain(x) {
     }
   }
   function showSolution() {
-    const M = T.mode; if (!M.failed) { M.failed = true; finishPuzzle(false); }
+    const M = T.mode; if (M.showing) return; M.showing = true; if (!M.failed) { M.failed = true; finishPuzzle(false); }
     M.wrong = null; const go = () => { if (M.step >= M.p.moves.length) { M.done = true; M.msg = 'That was the solution.'; return show(); } const mv = uciMove(M.g, M.p.moves[M.step]); M.last = mv.from + mv.to; M.step++; show(); later(650, go); };
     go();
   }
@@ -89,7 +89,7 @@ export function createTrain(x) {
   // Survival (three misses) and Streak (one miss) have no clock: min is 0.
   function startRush(min, max = 3) {
     const rush = { min, max, name: min ? `Rush, ${min} minutes` : max === 1 ? 'Streak' : 'Survival', key: min ? 'best' + min : max === 1 ? 'streak' : 'survive', solved: 0, strikes: 0, seen: {}, miss: [], end: min ? Date.now() + min * 60000 : Infinity }; T.mode = { rush }; startPuzzle('rush');
-    const tick = () => { if (rush.over) return; if (!T.mode || T.mode.rush !== rush) { rush.over = true; return; } if ($('#s-train').hidden) { rush.over = true; T.mode = null; return; } if (!min) return setTimeout(tick, 500); const left = rush.end - Date.now(), t = $('#rushclock'); if (t) t.textContent = left > 0 ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '0:00'; if (left <= 0) return endRush(); setTimeout(tick, 250); };
+    const tick = () => { if (rush.over) return; if (!T.mode || T.mode.rush !== rush) { rush.over = true; return; } if ($('#s-train').hidden && min) { const best = P.state.rush[rush.key] || 0; if (rush.solved > best) { P.state.rush[rush.key] = rush.solved; P.save(); } rush.over = true; T.mode = null; return; } if (!min) return setTimeout(tick, 500); const left = rush.end - Date.now(), t = $('#rushclock'); if (t) t.textContent = left > 0 ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '0:00'; if (left <= 0) return endRush(); setTimeout(tick, 250); };
     tick();
   }
   function nextRush() { const M = T.mode; if (!M || !M.rush) return; if (M.rush.strikes >= M.rush.max || Date.now() >= M.rush.end) return endRush(); T.mode = { rush: M.rush }; startPuzzle('rush'); }
@@ -112,14 +112,15 @@ export function createTrain(x) {
     mine.forEach((s) => { const l = s.lines.find((z) => !z.avoid && !O.lineState(z.id)); if (l) L.push([s.id, l.id, 'learn']); });
     const e1 = EG.next(), e2 = e1 && EG.next([e1.id]); return { mistakes: Drills.due().map((d) => d.id), lines: L, ends: [e1, e2].filter(Boolean).map((e) => e.id) };
   }
-  async function sessStep() {
+  let sessBusy = false; const sessStep = async () => { if (sessBusy) return; sessBusy = true; try { await sessTask(); } finally { sessBusy = false; } };
+  async function sessTask() {
     const c = DY.current(); if (!c) return; const s = c.steps[c.i], R = P.state.rating; let p = null;
     if (s.t === 'mistake') { const d = Drills.all().find((z) => z.id === s.id); if (d) { startMistake(d); T.mode.sess = true; return show(); } }
     if (s.t === 'line') { const set = (await ensureSets()).find((z) => z.id === s.set); if (set && set.lines.some((l) => l.id === s.line)) { await startLine(s.set, s.line, s.kind); T.mode.sess = true; return show(); } }
     if (s.t === 'end') return EGM.open(s.id, true);
-    p = s.t === 'warm' ? await P.pick(R - 250) : s.t === 'weak' ? await P.pickSkill(P.weakest(), R) : await P.pick(R); if (p) return startPuzzle('sess', { p }); sessNext();
+    p = s.t === 'warm' ? await P.pick(R - 250) : s.t === 'weak' ? await P.pickSkill(P.weakest(), R) : await P.pick(R); if (p) return startPuzzle('sess', { p }); sessBusy = false; sessNext();
   }
-  function sessNext() { if (!DY.D.cur) return; DY.result(false); if (DY.advance()) return sessStep(); T.mode = { type: 'sessend' }; T.tab = 'today'; show(); window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'mini', n: 5, extra: { sessions: 1 } } })); }
+  function sessNext() { if (!DY.D.cur || sessBusy) return; DY.result(false); if (DY.advance()) return sessStep(); T.mode = { type: 'sessend' }; T.tab = 'today'; show(); window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'mini', n: 5, extra: { sessions: 1 } } })); }
   const stepOver = (M) => (M.type === 'puzzle' ? (M.done || M.failed) && { ok: !M.failed } : M.type === 'mistake' ? M.done && { ok: M.tries === 0 } : M.type === 'line' ? M.done && { ok: M.clean !== false } : M.type === 'eg' ? M.done && { ok: M.clean } : null);
   function sessBar() {
     const M = T.mode, c = DY.D.cur; if (!M || !M.sess || !c) return ''; const o = stepOver(M); if (o) DY.result(o.ok);
@@ -263,7 +264,7 @@ export function createTrain(x) {
   // ================= DRAW =================
   const TABS = [['today', 'Today'], ['puzzles', 'Puzzles'], ['endgames', 'Endgames'], ['openings', 'Openings'], ['mistakes', 'Mistakes']];
   async function show() {
-    const sets = await ensureSets(), M = T.mode;
+    const sets = await ensureSets(), M = T.mode; if (el().hidden) return;   // another page has the board now
     let body = '', bd = { fen: 'start', flip: false }, cap = '';
     if (T.tab === 'today') body = sessCard() + (M && M.type === 'sessend' ? '' : todayHtml(sets) + leakCard()) + skillsCard();
     if (T.tab === 'endgames' || (M && M.type === 'eg')) { if (M && M.type === 'eg') { const r = EGM.view(); body = r.body; bd = r.bd; cap = r.cap; } else body = EGM.home(); }
@@ -454,14 +455,14 @@ export function createTrain(x) {
     if (MM && MM.sess) { if (['pz-next', 'mk-next', 'ln-next', 'sess-next'].includes(a)) return sessNext(); if (['pz-quit', 'mk-quit', 'ln-quit', 'sess-stop'].includes(a)) { T.mode = null; T.tab = 'today'; return show(); } }
     if (a === 'sess-min') { DY.D.min = +v; DY.save(); return show(); } if (a === 'sess-go') { DY.start(+v, await sessHave()); return sessStep(); } if (a === 'sess-on') return sessStep(); if (a === 'sess-end') { T.mode = null; return show(); }
     if (a === 'leak-l') return academy && academy.open(v); if (a === 'leak-p') return openPatterns && openPatterns();
-    if (a === 'set-new') { b.disabled = true; const s = await P.makeSet(20, T.opts.theme, P.target(T.opts.level || 'mine')); if (!s.p.length) return toast('No puzzles for that choice. Try Mixed.', 'warn'); newRound(s); return setPuzzle(s); }
+    if (a === 'set-new') { b.disabled = true; const s = await P.makeSet(20, T.opts.theme, P.target(T.opts.level || 'mine')); if (!s) { b.disabled = false; return toast('No puzzles for that choice. Try Mixed.', 'warn'); } newRound(s); return setPuzzle(s); }
     if (a === 'set-go') { const s = (P.state.sets || []).find((z) => z.id === v); if (!s) return; if (!s.cur) newRound(s); return setPuzzle(s); } if (a === 'set-x') { P.state.sets = P.state.sets.filter((z) => z.id !== v); P.save(); return show(); }
     if (a === 'pz-next' && MM && MM.set) return setNext(); if (a === 'rush-miss') { T.missed = MM.R.miss.slice(); return missNext(); } if (a === 'pz-next' && MM && MM.kind === 'miss') return missNext();
     if (a === 'ac-open') return academy && academy.open();
     if (a === 'pz-rated') return startPuzzle('rated');
     if (a === 'pz-daily') return startPuzzle('daily');
     if (a === 'pz-next') return startPuzzle(T.mode && T.mode.kind === 'daily' ? 'rated' : T.mode.kind);
-    if (a === 'pz-hint') { T.mode.hint = true; if (T.mode.rated && !T.mode.failed) { T.mode.failed = true; finishPuzzle(false); } return show(); }
+    if (a === 'pz-hint') { T.mode.hint = true; if ((T.mode.rated || T.mode.set) && !T.mode.failed) { T.mode.failed = true; finishPuzzle(false); } return show(); }
     if (a === 'pz-solve') return showSolution();
     if (a === 'pz-quit') { T.mode = null; return show(); }
     if (a === 'rush') return startRush(+v, +(b.dataset.m || 3));
@@ -509,7 +510,7 @@ export function createTrain(x) {
     draw: () => { LK = null; show(); },
     tap(s) {
       const M = T.mode; if (!M) return;
-      if (M.type === 'puzzle' && !M.done && M.g.turn() === M.me) tapMove(M.g.fen(), s, puzzleMove);
+      if (M.type === 'puzzle' && !M.done && !M.showing && M.g.turn() === M.me) tapMove(M.g.fen(), s, puzzleMove);
       else if (M.type === 'line' && !M.done && M.g.turn() === M.me) tapMove(M.g.fen(), s, lineMove);
       else if (M.type === 'mistake' && !M.done) tapMove(M.d.fen, s, mistakeMove);
       else if (M.type === 'eg') EGM.tap(s);

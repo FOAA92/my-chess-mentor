@@ -47,8 +47,8 @@ export function createProgressUI(x) {
 
   // ---------------- your year (numbers: js/archive.js year()) ----------------
   function yearHtml(st) {
-    if (!S.yd) { yearData().then((d) => { S.yd = d; if (S.tab === 'year' && !el().hidden) draw(); }).catch(() => { S.yd = { online: [], own: [] }; draw(); }); return '<div class="card"><p class="small">Adding up your year.</p></div>'; }
-    const now = new Date().getFullYear(), src = S.ysrc || (S.yd.online.length ? 'online' : 'own'), G = S.yd[src], ys = [...new Set([now, ...S.yd.online.concat(S.yd.own).map((g) => new Date(g.t * 1000).getFullYear()), ...Object.keys(st.days).map((k) => +k.slice(0, 4))])].sort((a, b) => b - a), y = ys.includes(S.y) ? S.y : now, Y = year(y, G, st.days, st.goal), mx = Math.max(1, ...Y.months), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = (v) => (v * 100).toFixed(2) + '%';
+    if (!S.yd) { yearData().then((d) => { S.yd = d; if (S.tab === 'year' && !el().hidden) draw(); }).catch(() => { S.yd = { online: [], own: [] }; if (S.tab === 'year' && !el().hidden) draw(); }); return '<div class="card"><p class="small">Adding up your year.</p></div>'; }
+    const now = new Date().getFullYear(), src = S.ysrc || (S.yd.online.length ? 'online' : 'own'), G = S.yd[src], ys = [...new Set([now, ...S.yd.online.concat(S.yd.own).map((g) => new Date(g.t * 1000).getFullYear()), ...Object.keys(st.days).map((k) => +k.slice(0, 4))])].sort((a, b) => b - a), y = ys.includes(S.y) ? S.y : now, Y = year(y, G, st.days, st.goal, st.used), mx = Math.max(1, ...Y.months), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = (v) => (v * 100).toFixed(2) + '%';
     const fact = (t, b, s) => `<div class="card pt-card" data-nowin><span class="p-micro">${t}</span><b class="mono">${b}</b><span class="small">${s}</span></div>`;
     return `<div class="card" data-win-title="Your year"><span class="p-micro">Your year in chess</span><h2>${y}</h2><div class="fields"><select class="sel" id="yr" aria-label="Year">${ys.map((v) => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select><select class="sel" id="ysrc" aria-label="Games"><option value="online" ${src === 'online' ? 'selected' : ''}>Your online games</option><option value="own" ${src === 'own' ? 'selected' : ''}>Games in this app</option></select></div>
       ${Y.n ? `<div class="yrb" role="img" aria-label="Games for each month: ${Y.months.map((n, i) => `${M[i]} ${n}`).join(', ')}">${Y.months.map((n, i) => `<div><b>${n || ''}</b><i style="height:${(n / mx * 100).toFixed(2)}%"></i><span>${M[i]}</span></div>`).join('')}</div>` : `<p class="empty">${src === 'online' ? 'No online games for this year here. Download them under My patterns.' : 'No finished games in this app this year.'}</p>`}</div>
@@ -151,5 +151,5 @@ export function createProgressUI(x) {
     if (a === 'kids') { Pr.setKids(!Pr.state().kids); applyKids(); return draw(); }
     if (a === 'prof') return switchProfile(v, (t) => toast(t, 'warn'));
   });
-  return { draw, tap, stop() { clearInterval(S.tick); S.G = null; }, state: () => S };
+  return { draw, tap, stop() { clearInterval(S.tick); S.G = null; S.yd = null; }, state: () => S };
 }

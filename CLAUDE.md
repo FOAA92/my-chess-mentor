@@ -265,6 +265,23 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   When the computer captures, guide.attacked() asks first (play it, or quick result; battle.ask); two contests in a row used to start by
   themselves. The board plays every move sound: never add sound.play for a move in app.js.
   Guide: the last card never puts a "go on" button where Next was, and ignores presses for 0.7 s.
+- Complete-the-app rounds (2026-12-24, Remy: "iterate 3 to 10 times ... better and more complete ... compare with Gemini"):
+  Table: js/play_table.js (clocks, piece choice, draw answer), Opponent = Another person on this device (play.two), dragging in 2D and 3D
+  (js/board.js dragPieces, js/board3d.js held): a drag is two taps, so pages keep their own rules.
+  Your own arrows and rings (right mouse button): js/boardview.js `own`, passed to both boards as `mine`; never put them in board.o.
+  Analysis board (section analyse, key A): js/move_tree.js (tree, PGN with side lines, position checks; pure) and js/analysis.js. Engine jobs
+  use engine.analyse(..., { tag, stale }) and engine.halt(tag); halt only stops that tag. The tablebase has no castling: ask it only with '-'.
+  Offline: sw.js (code and data from the site first with revalidation, assets from the copy first; a page opened from the copy stays on the copy),
+  js/offline.js (parts, status, install), offline.json from tools/build_offline_list.mjs: REBUILD IT AFTER ANY CHANGE to a shipped file
+  (test_offline_list.mjs fails otherwise). Maia, Champions and packs keep their own caches. Tests must block service workers or use another port.
+  Train: js/daily.js (today's session; plan() is pure), js/endgames.js + data/drills.json (23 endings, 204 positions checked with the tablebase,
+  tools/build_drills.mjs), js/see_ahead.js (See ahead, Guess the move), js/puzzles.js (skill ratings, Survival and Streak, levels, sets to repeat).
+  A session task has T.mode.sess; sessBar() reads the result once through stepOver().
+  Opponents: js/opponents.js (ladder of 12, starting positions as opp.start 'pos:<id>'); measure strength with tools/measure_climb.mjs after any
+  change to slip, randomness, attack or guard. Games that do not begin at the start have a FEN header: replay from it, never from new Chess().
+  Archive: js/archive.js (IndexedDB mcm-archive, key '<profile>:<id>', no limit); store.games keeps the last 60 with their reviews. Backup,
+  restore, reset and profile deletion include it. year() feeds Progress > Your year.
+  The gear is gone: glow, glass and colour-blind settings are under Look and feel > Effects.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

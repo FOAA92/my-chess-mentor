@@ -4,8 +4,8 @@
 // often was measured with games between them (tools/measure_climb.mjs).
 const KEY = 'mcm.climb.v1';
 export const CLIMB = [
-  { id: 'c400', elo: 400, piece: 'p', name: 'Just learned the rules', slip: 0.28, randomness: 1, attack: 0, note: 'Moves the pieces correctly and forgets most of the rest. A good first win.' },
-  { id: 'c500', elo: 500, piece: 'p', name: 'Takes everything', slip: 0.05, randomness: 0.8, attack: 1.5, note: 'If something can be taken, it gets taken. Offer it a poisoned pawn.' },
+  { id: 'c400', elo: 400, piece: 'p', name: 'Just learned the rules', slip: 0.05, randomness: 0.8, attack: 0, note: 'Moves the pieces correctly and forgets most of the rest. A good first win.' },
+  { id: 'c500', elo: 500, piece: 'p', name: 'Takes everything', slip: 0.02, randomness: 0.65, attack: 0.8, note: 'If something can be taken, it gets taken. Offer it a poisoned pawn.' },
   { id: 'c600', elo: 600, piece: 'p', name: 'Beginner', randomness: 0.6, attack: 0, note: 'Knows the openings by name and leaves pieces hanging.' },
   { id: 'c800', elo: 800, piece: 'n', name: 'Early queen', randomness: 0.5, attack: 1.2, note: 'Hunts for a quick mate. Defend calmly and you win the queen.' },
   { id: 'c1000', elo: 1000, piece: 'n', name: 'Careful player', randomness: 0.3, attack: -1, note: 'Avoids trouble. You have to make the plan.' },
@@ -14,8 +14,8 @@ export const CLIMB = [
   { id: 'c1600', elo: 1600, piece: 'r', name: 'Solid club player', randomness: 0.1, attack: -0.8, note: 'Few gifts. Expect a long game and an ending.' },
   { id: 'c1800', elo: 1800, piece: 'r', name: 'Tournament player', randomness: 0.1, attack: 0, note: 'Punishes loose pieces and knows the standard plans.' },
   { id: 'c2000', elo: 2000, piece: 'q', name: 'Sharp attacker', randomness: 0.2, attack: 1, note: 'Every open line towards your king will be used.' },
-  { id: 'c2200', elo: 2200, piece: 'q', name: 'Expert', randomness: 0, attack: 0, note: 'Plays the move most experts would play.' },
-  { id: 'c2400', elo: 2400, piece: 'k', name: 'Master', randomness: 0, attack: 0, note: 'The top of the ladder.' },
+  { id: 'c2200', elo: 2200, piece: 'q', name: 'Expert', randomness: 0, attack: 0, guard: 260, note: 'Plays the move most experts would play, and checks it for mistakes.' },
+  { id: 'c2400', elo: 2400, piece: 'k', name: 'Master', randomness: 0, attack: 0, guard: 100, note: 'Very few mistakes. The top of the ladder.' },
 ].map((c) => ({ ...c, kind: 'climb', model: Math.max(600, c.elo) }));
 export const climbOf = (id) => CLIMB.find((c) => c.id === id) || CLIMB[0];
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }; const R = read();
@@ -26,6 +26,13 @@ export const nextUp = () => CLIMB.find((c) => !record(c.id).w) || CLIMB[CLIMB.le
 export function finished(id, score, clean) { const r = { ...record(id) }, first = score === 1 && !r.w; if (score === 1) { r.w++; if (clean) r.clean++; } else if (score === 0) r.l++; else r.d++; R[id] = r; try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) { /* kept for this visit */ } return first; }
 // A random legal move now and then (only below 600). Returns a uci or null.
 export function slip(c, g, rnd = Math.random) { if (!c.slip || rnd() >= c.slip) return null; const L = g.moves({ verbose: true }); const m = L[Math.floor(rnd() * L.length)]; return m ? m.from + m.to + (m.promotion || '') : null; }
+
+// The top two think like a person but check the move first: the most typical move that loses at most `guard` hundredths of a
+// pawn. lines: engine lines in White's view, best first. Returns a uci (the model's own choice when no line fits).
+export function guarded(c, pred, lines, turn) {
+  const v = (l) => (turn === 'w' ? 1 : -1) * (l.kind === 'mate' ? (l.value > 0 ? 1 : -1) * (10000 - Math.abs(l.value)) : l.value); if (!lines.length) return pred.moves[0].uci;
+  const top = v(lines[0]), ok = new Map(lines.filter((l) => top - v(l) <= c.guard).map((l) => [l.pv[0], 1])), m = pred.moves.find((x) => ok.has(x.uci)); return m && m.p > 0.02 ? m.uci : lines[0].pv[0];
+}
 
 const FULL = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';
 const drop = { queen: ['d', 'q'], rook: ['a', 'r'], knight: ['b', 'n'], two: ['', ''] };

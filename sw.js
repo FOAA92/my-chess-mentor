@@ -5,12 +5,15 @@
 const CACHE = 'mcm-app-v1', OWN = /\/(vendor\/maia3\/|vendor\/onnxruntime\/.*\.wasm|assets\/champions\/.*\.(glb|jpg|webp|png)|assets\/packs\/.*\.(jpg|webp|hdr|png))/;
 const SCOPE = new URL(self.registration.scope), CODE = /\.(html|js|mjs|css|json|webmanifest)$/, offline = new Set();   // pages opened from the copy stay on the copy, so files never mix
 const keyOf = (u) => (u.pathname === SCOPE.pathname || u.pathname === SCOPE.pathname + 'index.html' ? SCOPE.href : u.origin + u.pathname);
-self.addEventListener('install', (e) => e.waitUntil((async () => { const c = await caches.open(CACHE), r = await fetch(SCOPE.href, { cache: 'no-cache' }); if (r.ok) await c.put(SCOPE.href, r); await self.skipWaiting(); })()));
+self.addEventListener('install', (e) => e.waitUntil((async () => { 
+  // the whole shell or nothing: a page without its code would be a blank page
+  const c = await caches.open(CACHE), L = (await (await fetch(SCOPE.href + 'offline.json', { cache: 'no-cache' })).json()).parts.start.map((x) => x[0]).filter((f) => /\.(html|js|mjs|css|json|webmanifest|woff2|svg)$/.test(f));
+  await Promise.all(L.map(async (f) => { const u = SCOPE.href + (f === 'index.html' ? '' : f), r = await fetch(u); if (!r.ok) throw new Error(f); await c.put(u, r); })); await self.skipWaiting(); })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('mcm-app-') && k !== CACHE) await caches.delete(k); await self.clients.claim(); })()));
 const tag = (r) => r.headers.get('etag') || r.headers.get('last-modified');
 async function keep(key, r) { if (!r || !r.ok || r.type !== 'basic') return; try { await (await caches.open(CACHE)).put(key, r); } catch (e) { /* storage full: the app still works online */ } }
 async function fresh(e, u, key) {   // site first
-  const net = fetch(u.href, { cache: 'no-cache', credentials: 'same-origin' }).then((r) => { e.waitUntil(keep(key, r.clone())); return r; });
+  const net = fetch(u.href, { cache: 'no-cache', credentials: 'same-origin' }).then((r) => { if (r.status >= 500) throw new Error('server ' + r.status); e.waitUntil(keep(key, r.clone())); return r; });
   const nav = e.request.mode === 'navigate', copy = () => caches.open(CACHE).then((c) => c.match(key));
   try {
     if (!nav) return await net;
@@ -27,5 +30,6 @@ async function copyFirst(e, u, key) {
 self.addEventListener('fetch', (e) => {
   const q = e.request, u = new URL(q.url); if (q.method !== 'GET' || u.origin !== SCOPE.origin || !u.pathname.startsWith(SCOPE.pathname) || q.headers.has('range') || u.pathname.endsWith('/offline.json')) return;
   const key = keyOf(u), code = q.mode === 'navigate' || CODE.test(u.pathname); if (!code && OWN.test(u.pathname)) return;
-  if (code && !offline.has(e.clientId)) e.respondWith(fresh(e, u, key)); else e.respondWith(copyFirst(e, u, key));
+  const now = q.cache === 'no-cache' || q.cache === 'reload'; if (now && !code) return;   // js/offline.js fetches the new file itself
+  if (code && (now || !offline.has(e.clientId))) e.respondWith(fresh(e, u, key)); else e.respondWith(copyFirst(e, u, key));
 });

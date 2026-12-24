@@ -38,6 +38,7 @@ export function createAnalysis(x) {
     drawBoard(); tree(); drawLines(); theory(); think();
   }
   function drawBoard() {
+    if (!here()) return;
     const n = S.at, g = new Chess(n.fen); x.bars('White', 'Black');
     board.set({ fen: n.fen, flip: S.flip, last: n.uci ? n.uci.slice(0, 4) : null, pick: S.pick, dots: S.pick ? legalTo(n.fen, S.pick) : [], check: g.in_check() ? kingOf(g) : null, arrows: S.arrow ? [S.arrow] : D.on && S.lines[0] && S.lines[0].pv && S.lines[0].pv[0] ? [S.lines[0].pv[0]] : [] });
     caption(g.in_checkmate() ? 'Checkmate.' : g.in_stalemate() ? 'Stalemate: a draw.' : `${n.fen.split(' ')[1] === 'w' ? 'White' : 'Black'} to move. Move either side; every try is kept.`);
@@ -78,7 +79,7 @@ export function createAnalysis(x) {
   function go(n) { if (!n) return; S.at = n; S.pick = S.arrow = S.ideas = null; S.lines = []; S.depth = 0; const t = $('#an-note'); if (t) t.value = n.note; const i = $('#an-ideas'); if (i) i.innerHTML = ''; save(); drawBoard(); tree(); theory(); think(); }
   const last = (n) => { while (n.kids[0]) n = n.kids[0]; return n; };
   function nav(k) {
-    const n = S.at; if (k === 'first') return go(S.T.root); if (k === 'last') return go(last(n)); if (k === 'prev') return n.up && go(n.up); if (k === 'next') return n.kids[0] && go(n.kids[0]);
+    if (S.edit && k !== 'flip') return; const n = S.at; if (k === 'first') return go(S.T.root); if (k === 'last') return go(last(n)); if (k === 'prev') return n.up && go(n.up); if (k === 'next') return n.kids[0] && go(n.kids[0]);
     if (k === 'down' || k === 'up') { const K = n.up && n.up.kids; if (!K || K.length < 2) return; const i = (K.indexOf(n) + (k === 'down' ? 1 : K.length - 1)) % K.length; go(K[i]); }
     if (k === 'flip') { S.flip = !S.flip; if (S.edit) drawEditBoard(); else { drawBoard(); drawLines(); } }
   }
@@ -126,16 +127,17 @@ export function createAnalysis(x) {
     if (b.dataset.tool) { S.edit.tool = b.dataset.tool; S.edit.from = null; return drawEdit(); }
     if (a === 'on') { D.on = !D.on; save(); b.setAttribute('aria-checked', D.on); if (!D.on) { S.tok++; engine.halt('board'); S.busy = false; } drawLines(); drawBoard(); return think(); }
     if (a === 'up') { if (!n.up) return; promote(n); save(); tree(); return toast('This is now the main line.', 'check'); }
-    if (a === 'del') { if (!n.up) return toast('Go to the move you want to delete first.', 'info'); const m = 1 + count(n), old = n, up = n.up, i = up.kids.indexOf(n); go(remove(n)); return x.undoToast(`${m} move${m > 1 ? 's' : ''} deleted.`, () => { up.kids.splice(i, 0, old); go(old); }); }
-    if (a === 'edit') return openEdit(); if (a === 'new') { const T0 = S.T, A0 = S.at; start(START); return x.undoToast('New board.', () => { S.T = T0; go(A0); draw(); }); }
+    if (a === 'del') { if (!n.up) return toast('Go to the move you want to delete first.', 'info'); const m = 1 + count(n), old = n, T0 = S.T, up = n.up, i = up.kids.indexOf(n); go(remove(n)); return x.undoToast(`${m} move${m > 1 ? 's' : ''} deleted.`, () => { S.T = T0; const k = up.kids.findIndex((z) => z.uci === old.uci); if (k >= 0) up.kids.splice(k, 1); up.kids.splice(Math.min(i, up.kids.length), 0, old); S.at = old; S.lines = []; save(); if (here()) draw(); }); }
+    if (a === 'edit') return openEdit(); if (a === 'new') { const T0 = S.T, A0 = S.at; start(START); return x.undoToast('New board.', () => { S.T = T0; S.at = A0; S.lines = []; save(); if (here()) draw(); }); }
     if (a === 'vs') { const why = new Chess(n.fen).game_over(); return why ? toast('The game is over in this position.', 'warn') : playFrom(n.fen, b.dataset.v, null, 'Started from the analysis board.'); }
     if (a === 'load') return load($('#an-in').value); if (a === 'cpgn') return copy(toPgn(S.T), 'Game'); if (a === 'cfen') return copy(n.fen, 'Position');
     if (a === 'save') { const nm = $('#an-name').value.trim() || $('#an-open').textContent.slice(0, 60) || `Board ${D.saved.length + 1}`; D.saved = [{ name: nm, pgn: toPgn(S.T), t: Date.now() }, ...D.saved.filter((s) => s.name !== nm)].slice(0, 60); save(); draw(); return toast(`Saved as ${nm}.`, 'check'); }
-    if (a === 'open') { load(D.saved[+b.dataset.v].pgn); return; } if (a === 'drop') { const s = D.saved.splice(+b.dataset.v, 1)[0]; save(); draw(); return x.undoToast(`${s.name} deleted.`, () => { D.saved.unshift(s); save(); draw(); }); }
+    if (a === 'open') { load(D.saved[+b.dataset.v].pgn); return; } if (a === 'drop') { const s = D.saved.splice(+b.dataset.v, 1)[0]; save(); draw(); return x.undoToast(`${s.name} deleted.`, () => { D.saved.unshift(s); save(); if (here()) draw(); }); }
+    if (a === 'ideas' || a === 'danger') { S.tok++; engine.halt('board'); S.busy = false; if (new Chess(n.fen).game_over()) { $('#an-ideas').innerHTML = '<p class="small">The game is over in this position.</p>'; return; } }
     if (a === 'ideas') { const box = $('#an-ideas'); box.innerHTML = '<p class="small">Comparing the best moves.</p>'; const cs = await coach.candidates(n.fen, n.fen.split(' ')[1], 3); if (S.at !== n || !$('#an-ideas')) return; $('#an-ideas').innerHTML = `<div class="cands">${cs.map((c) => `<button class="cand" data-uci="${c.uci}"><span class="hd"><b>${esc(c.san)}</b><span class="tg">${c.kind}</span><span class="mono">${esc(c.eval)}</span></span>${c.pro.length ? `<span class="pc pro">${esc(c.pro.join(' '))}</span>` : ''}${c.con.length ? `<span class="pc con">${esc(c.con.join(' '))}</span>` : ''}</button>`).join('')}</div>`; return think(); }
     if (a === 'danger') {   // let the other side move twice: what would they do?
       const g = new Chess(n.fen), box = $('#an-ideas'); if (g.in_check()) { box.innerHTML = '<p class="small">The king is in check. That comes first.</p>'; return; } const p = n.fen.split(' '); p[1] = p[1] === 'w' ? 'b' : 'w'; p[3] = '-'; const f = p.join(' ');
-      box.innerHTML = '<p class="small">Looking.</p>'; const r = await engine.analyse(f, { depth: 12 }); if (S.at !== n || !$('#an-ideas')) return; const L = playLine(f, r.lines[0] && r.lines[0].pv, 1)[0]; if (!L) return; S.arrow = L.uci; drawBoard(); $('#an-ideas').innerHTML = `<p>If ${p[1] === 'w' ? 'White' : 'Black'} could move now: <b>${esc(L.san)}</b>${L.mv.captured ? ', winning or trading a ' + PN[L.mv.captured] : ''}. The arrow shows it.</p>`; return think();
+      box.innerHTML = '<p class="small">Looking.</p>'; const r = await engine.analyse(f, { depth: 12 }); if (S.at !== n || !$('#an-ideas')) return; const L = playLine(f, r.lines[0] && r.lines[0].pv, 1)[0]; if (!L) { $('#an-ideas').innerHTML = '<p class="small">Nothing: the other side would have no legal move.</p>'; return think(); } S.arrow = L.uci; drawBoard(); $('#an-ideas').innerHTML = `<p>If ${p[1] === 'w' ? 'White' : 'Black'} could move now: <b>${esc(L.san)}</b>${L.mv.captured ? ', winning or trading a ' + PN[L.mv.captured] : ''}. The arrow shows it.</p>`; return think();
     }
     if (a === 'e-clear') { S.edit.map = { e1: 'K', e8: 'k' }; return drawEdit(); } if (a === 'e-start') { S.edit = { ...S.edit, map: toMap(START), turn: 'w', castle: { K: true, Q: true, k: true, q: true } }; return drawEdit(); }
     if (a === 'e-no') { S.edit = null; return draw(); } if (a === 'e-ok') return start(editFen()); if (a === 'e-play') { const f = editFen(); if (new Chess(f).game_over()) return toast('The game is already over in this position.', 'warn'); start(f); return playFrom(f, b.dataset.v, null, 'Started from a position you set up.'); }
@@ -145,6 +147,6 @@ export function createAnalysis(x) {
     draw, tap, nav, edit: () => openEdit(), leave() { S.tok++; if (S.busy) engine.halt('board'); S.busy = false; }, state: () => S, moves: () => count(S.T.root),
     openPgn(pgn, ply, flip) { try { S.T = fromPgn(Chess, pgn); S.at = S.T.root; for (let i = 0; i <= ply && S.at.kids[0]; i++) S.at = S.at.kids[0]; S.flip = !!flip; S.edit = null; S.lines = []; save(); return true; } catch (e) { toast(e.message, 'warn'); return false; } },
     openFen(fen, flip) { S.T = makeTree(Chess, fen); S.at = S.T.root; S.flip = !!flip; S.edit = null; S.lines = []; save(); },
-    key(k) { if (S.edit) return false; const M = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last', ArrowDown: 'down', ArrowUp: 'up', f: 'flip' }; if (M[k]) { nav(M[k]); return true; } if (k === 'e') { el().querySelector('[data-a="on"]').click(); return true; } if (k === 't') { el().querySelector('[data-a="danger"]').click(); return true; } if (k === ' ' && S.lines[0]) { el().querySelector('[data-line="0"]').click(); return true; } return false; },
+    key(k) { if (S.edit) return false; const M = { ArrowLeft: 'prev', ArrowRight: 'next', Home: 'first', End: 'last', ArrowDown: 'down', ArrowUp: 'up', f: 'flip' }; if (M[k]) { nav(M[k]); return true; } if (k === 'e') { el().querySelector('[data-a="on"]').click(); return true; } if (k === 't') { el().querySelector('[data-a="danger"]').click(); return true; } if (k === ' ' && D.on && S.lines[0] && el().querySelector('[data-line="0"]')) { el().querySelector('[data-line="0"]').click(); return true; } return false; },
   };
 }

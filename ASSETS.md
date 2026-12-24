@@ -127,3 +127,5 @@ head of the Chess Set by Riley Queen listed above (CC0).
 | Rosewood | rosewood*.webp | Poly Haven, "Rosewood Veneer1" by Jenelle van Heerden, https://polyhaven.com/a/rosewood_veneer1 | CC0 |
 | Mahogany (sapele) | mahogany*.webp | Poly Haven, "Sapele Veneer" by Jenelle van Heerden, https://polyhaven.com/a/sapele_veneer | CC0 |
 | Ash | ash*.webp | Poly Haven, "Ash Veneer" by Jenelle van Heerden, https://polyhaven.com/a/ash_veneer | CC0 |
+| App icons | img/icon_*.png, img/icon-*.png | Rendered from img/logo.svg | Original work, GPL-3.0 with the app |
+| Endgame drills | data/drills.json | Positions made for this app with tools/build_drills.mjs; results checked with the Lichess tablebase | Original work, GPL-3.0 with the app |

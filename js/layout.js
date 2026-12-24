@@ -37,7 +37,7 @@ export function arrange(section) {
       const t = titleOf(el), base = slug(t), k = seen[base] ? `${base}-${++seen[base]}` : ((seen[base] = 1), base);
       const w = C.w[k] || (C.w[k] = { side: n % 2 === 1 ? 'l' : 'r', closed: false, min: false, order: n });
       n++;
-      el.dataset.win = k; el.classList.add('win'); el.classList.toggle('win-min', !!w.min); el.hidden = !!w.closed;
+      el.dataset.win = k; el.classList.add('win'); el.classList.toggle('win-min', !!w.min); el.hidden = !!w.closed && innerWidth > 1060;
       const mic = el.querySelector(':scope > .p-micro'); if (mic) mic.classList.toggle('win-dup', mic.textContent.trim().toLowerCase() === t.toLowerCase());
       if (!el.querySelector(':scope > .win-h')) {
         const h = document.createElement('div'); h.className = 'win-h'; h.draggable = true;
@@ -48,7 +48,7 @@ export function arrange(section) {
     });
     const wins = items.filter((el) => el._w).sort((a, b) => a._w.order - b._w.order);
     lead.forEach((el) => dr.appendChild(el));
-    wins.forEach((el) => { const d = el._w.side === 'l' ? dl : dr; d.appendChild(el); (el._tail || []).forEach((t) => { const hide = !!(el._w.closed || el._w.min); if (hide) { if (!t.hidden) { t.hidden = true; t.dataset.wh = '1'; } } else if (t.dataset.wh) { t.hidden = false; delete t.dataset.wh; } d.appendChild(t); }); });
+    wins.forEach((el) => { const d = el._w.side === 'l' ? dl : dr; d.appendChild(el); (el._tail || []).forEach((t) => { const hide = !!((el._w.closed && innerWidth > 1060) || el._w.min); if (hide) { if (!t.hidden) { t.hidden = true; t.dataset.wh = '1'; } } else if (t.dataset.wh) { t.hidden = false; delete t.dataset.wh; } d.appendChild(t); }); });
     section.append(dl, dr);
     const sc = scrolls[sec] || {}; dl.scrollTop = sc.l || 0; dr.scrollTop = sc.r || 0;
     dl.addEventListener('scroll', () => { (scrolls[sec] ||= {}).l = dl.scrollTop; }, { passive: true });

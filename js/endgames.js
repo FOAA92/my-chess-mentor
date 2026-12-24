@@ -31,22 +31,22 @@ export function createEndgames(x) {
     await load(); const d = all().find((z) => z.id === id); if (!d) return toast('The endings could not be loaded.', 'warn');
     const s = stateOf(id), k = d.pos.length > 1 ? (T.lastEg === id ? 1 + Math.floor(Math.random() * (d.pos.length - 1)) : s.n) % d.pos.length : 0; T.lastEg = id; begin(d, d.pos[k], sess);
   }
-  function begin(d, pos, sess) { T.mode = { type: 'eg', d, pos, g: new Chess(pos[0]), me: d.me, mine: 0, hist: [], last: null, msg: '', info: '', slip: false, busy: false, done: false, clean: true, sess }; if (!sess) T.tab = 'endgames'; show(); focus(); info(); if (T.mode.g.turn() !== d.me) reply(); }
+  function begin(d, pos, sess) { T.mode = { type: 'eg', d, pos, g: new Chess(pos[0]), me: d.me, mine: 0, hist: [], last: null, msg: '', info: '', slip: false, busy: false, done: false, clean: true, sess }; T.tab = 'endgames'; show(); focus(); info(); if (T.mode.g.turn() !== d.me) reply(); }
   async function info() { const M = T.mode, fen = M.g.fen(), r = await tb(fen); if (T.mode !== M || M.g.fen() !== fen || M.done) return; M.off = !r; const v = verdict(r, fen, M.me), n = r && r.dtm != null ? Math.ceil(Math.abs(r.dtm) / 2) : null; M.info = !r ? 'No internet: the engine answers, and slips are judged by the engine.' : v === 'win' ? `Won${n ? `: mate in ${n} with perfect play` : ' with perfect play'}.` : v === 'draw' ? 'A draw with perfect play.' : ''; show(); }
   async function move(from, to) {
     const M = T.mode, g = M.g, pr = promotes(g, from, to) ? await askPiece(g.turn()) : 'q'; if (T.mode !== M) return; if (!pr) return show();
     const before = g.fen(), mv = g.move({ from, to, promotion: pr }); if (!mv) return show();
-    M.hist.push(before); M.last = from + to; M.mine++; M.msg = ''; M.hl = null; M.lastMv = mv; M.busy = true; show();
-    const after = g.fen(), dead = g.game_over() && !reached(M.d, g, M.mine, mv), r = dead ? null : await tb(after); if (T.mode !== M) return;
+    M.hist.push(before); M.last = from + to; M.mine++; M.msg = ''; M.hl = null; M.lastMv = mv; M.busy = true; M.tok = (M.tok || 0) + 1; show();
+    const after = g.fen(), tok = M.tok, dead = g.game_over() && !reached(M.d, g, M.mine, mv), r = dead ? null : await tb(after); if (T.mode !== M || M.tok !== tok) return;
     let bad = dead, how = dead ? (g.in_stalemate() ? 'Stalemate: he has no move, so it is only a draw.' : 'That lets the win go: the game is drawn.') : '';
     if (!dead && r) { const v = verdict(r, after, M.me); if (v && v !== M.d.goal && !(M.d.goal === 'draw' && v === 'win')) { bad = true; how = M.d.goal === 'draw' ? 'After that he wins with perfect play.' : v === 'draw' ? 'After that it is only a draw.' : 'After that you even lose.'; } }
-    else if (!dead && !g.game_over()) { const e = (await engine.analyse(after, { depth: 14 })).lines[0]; if (T.mode !== M) return; const w = e ? (M.me === 'w' ? 1 : -1) * (e.kind === 'mate' ? Math.sign(e.value) * 9999 : e.value) : 0; if (M.d.goal === 'win' ? w < 120 : w < -350) { bad = true; how = 'The engine says that lets it go.'; } }
+    else if (!dead && !g.game_over()) { const e = (await engine.analyse(after, { depth: 14 })).lines[0]; if (T.mode !== M || M.tok !== tok) return; const w = e ? (M.me === 'w' ? 1 : -1) * (e.kind === 'mate' ? Math.sign(e.value) * 9999 : e.value) : 0; if (M.d.goal === 'win' ? w < 120 : w < -350) { bad = true; how = 'The engine says that lets it go.'; } }
     M.busy = false; if (bad) { M.slip = true; M.clean = false; M.msg = how + ' Take it back and look again.'; return show(); }
     if (reached(M.d, g, M.mine, mv)) return finish(); reply(); info();
   }
   async function reply() {
-    const M = T.mode, g = M.g, fen = g.fen(), t0 = Date.now(); M.busy = true; const r = await tb(fen); let u = r && r.moves && r.moves[0] && r.moves[0].uci; if (!u) u = (await engine.analyse(fen, { depth: 14 })).bestmove; if (T.mode !== M || g.fen() !== fen) return;
-    setTimeout(() => { if (T.mode !== M || g.fen() !== fen || !u) return; const mv = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); M.last = mv.from + mv.to; M.busy = false; if (reached(M.d, g, M.mine, null)) return finish(); if (g.game_over()) { M.slip = true; M.clean = false; M.msg = g.in_checkmate() ? 'Checkmate, but for him. Take it back.' : 'The game is drawn. Take it back.'; } show(); info(); }, Math.max(0, 420 - (Date.now() - t0)));
+    const M = T.mode, g = M.g, fen = g.fen(), t0 = Date.now(), tok = M.tok; M.busy = true; const r = await tb(fen); let u = r && r.moves && r.moves[0] && r.moves[0].uci; if (!u) u = (await engine.analyse(fen, { depth: 14 })).bestmove; if (T.mode !== M || M.tok !== tok || g.fen() !== fen) return;
+    setTimeout(() => { if (T.mode !== M || M.tok !== tok || g.fen() !== fen || !u) return; const mv = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' }); M.last = mv.from + mv.to; M.busy = false; if (reached(M.d, g, M.mine, null)) return finish(); if (g.game_over()) { M.slip = true; M.clean = false; M.msg = g.in_checkmate() ? 'Checkmate, but for him. Take it back.' : 'The game is drawn. Take it back.'; } show(); info(); }, Math.max(0, 420 - (Date.now() - t0)));
   }
   function finish() { const M = T.mode, best = M.pos[1]; M.done = true; M.busy = false; M.st = grade(M.d.id, M.clean, M.d.goal === 'draw' || M.d.until !== 'mate' || !best || M.mine <= best * 1.5 + 3); window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'task', n: 2, extra: { endgames: 1 } } })); show(); }
   function view() {
@@ -68,7 +68,7 @@ export function createEndgames(x) {
   async function click(a, v) {
     const M = T.mode; if (a === 'eg') return open(v); if (a === 'eg-again') return open(M.d.id); if (a === 'eg-quit') { T.mode = null; return show(); }
     if (a === 'eg-restart') { const c = M.hist.length ? false : M.clean; begin(M.d, M.pos, M.sess); T.mode.clean = c; return; }
-    if (a === 'eg-back') { let f = M.hist.pop(); if (!f) return; M.g.load(f); M.mine = Math.max(0, M.mine - 1); M.slip = false; M.clean = false; M.busy = false; M.msg = ''; M.last = null; show(); return info(); }
+    if (a === 'eg-back') { let f = M.hist.pop(); if (!f) return; M.tok = (M.tok || 0) + 1; M.g.load(f); M.mine = Math.max(0, M.mine - 1); M.slip = false; M.clean = false; M.busy = false; M.msg = ''; M.last = null; show(); return info(); }
     if (a === 'eg-hint') { const fen = M.g.fen(), r = await tb(fen), u = r && r.moves[0] ? r.moves[0].uci : (await engine.analyse(fen, { depth: 14 })).bestmove; if (T.mode !== M || M.g.fen() !== fen) return; M.clean = false; if (M.hl && M.hl[0] === u.slice(0, 2)) M.hl = [u.slice(0, 2), u.slice(2, 4)]; else M.hl = [u.slice(0, 2)]; M.msg = M.hl.length > 1 ? 'From there to there.' : 'Move this piece. Press Hint again to see where.'; return show(); }
   }
   return { open, view, home, click, tap: (s) => { const M = T.mode; if (!M.done && !M.slip && !M.busy && M.g.turn() === M.me) tapMove(M.g.fen(), s, move); } };

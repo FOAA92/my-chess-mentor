@@ -690,3 +690,8 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin: 0 2px; 
 .yrb { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 150px; margin-top: 14px; } .yrb div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; } .yrb i { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--ui-accent); } .yrb b { font: 500 var(--ui-fs-xs) var(--ui-mono); color: var(--ui-t2); } .yrb span { font-size: 11px; color: var(--ui-t3); }
 .ahead { font-size: var(--ui-fs-lg); color: var(--ui-t1); padding: 10px 12px; border-radius: 10px; background: var(--ui-s3); border: 1px solid var(--ui-line-2); }
 .p-tabs button { white-space: nowrap; } #s-progress .p-tabs button { padding-inline: 9px; } .rung.won { padding-right: 24px; }
+
+/* ---------- phones: no window buttons, a cue that the bar slides, settings fold away during a game ---------- */
+.setup > summary { display: none; } .capacts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+@media (max-width: 1060px) { .win-b [data-winop="close"], .wm-btn { display: none; } .setup > summary:not(:empty) { display: flex; align-items: center; min-height: 44px; color: var(--ui-t2); font-size: var(--ui-fs-sm); cursor: pointer; } }
+@media (max-width: 640px) { .p-rail.more { mask-image: linear-gradient(to right, #000 82%, transparent 99%); -webkit-mask-image: linear-gradient(to right, #000 82%, transparent 99%); } }

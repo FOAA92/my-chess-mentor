@@ -8,7 +8,7 @@ import * as Data from './patterns_data.js';
 import { replaceAll, freeze, isFull } from './storage_guard.js';
 
 const META = 'mcm.profiles.v1', BUNDLE = 'mcm.bundle.';
-const personal = (k) => (k.startsWith('mcm.') && k !== META && !k.startsWith(BUNDLE)) || k === 'ui-appearance';
+const personal = (k) => (k.startsWith('mcm.') && k !== META && k !== 'mcm.packs.v1' && !k.startsWith(BUNDLE)) || k === 'ui-appearance';
 const keys = () => Object.keys(localStorage).filter(personal);
 const GROUPS = [['mcm.v1', 'Your games and reviews, chess.com username'], ['mcm.analysis.v1', 'Analysis board and saved boards'], ['mcm.puzzles.v1', 'Puzzle rating and history'], ['mcm.academy.v1', 'Academy progress'],
   ['mcm.openings.v1', 'Opening line progress'], ['mcm.openings.user.v1', 'Your imported opening sets'], ['mcm.drills.v1', 'Mistakes deck'], ['mcm.ahead.v1', 'See ahead and Guess the move'], ['mcm.climb.v1', 'The ladder of opponents'], ['mcm.endgames.v1', 'Endgame drills'], ['mcm.daily.v1', 'Daily sessions'], ['mcm.personas.v1', 'Personalities and player simulations'],
@@ -61,7 +61,7 @@ export function createDataPanel(x) {
   async function refresh() {
     try { S.players = await Data.players(); } catch (e) { S.players = {}; }
     try { S.est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; S.persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; } catch (e) { /* not supported */ }
-    draw(); offline();
+    const f = document.activeElement; if (!(f && f.tagName === 'INPUT' && el().contains(f))) draw(); offline();
   }
   const offline = async () => { S.off = await Offline.status(); const f = document.activeElement; if (!el().hidden && !(f && f.tagName === 'INPUT' && el().contains(f))) draw(); }; window.addEventListener('mcm:offline', () => { if (!el().hidden) offline(); });
   function draw() {
@@ -117,15 +117,15 @@ export function createDataPanel(x) {
     if (a === 'install') return Offline.install();
     if (a === 'off' || a === 'offall') {
       const P = a === 'off' ? [v] : Object.keys(S.off.parts).filter((k) => S.off.parts[k].need); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-      try { for (const p of P) if (!(await Offline.fill(p))) return toast('Another download is still running. Try again in a moment.', 'info'); toast('Ready to use without internet.', 'check'); } catch (er) { toast('The download stopped. What arrived is kept; press it again to go on.', 'warn'); } return refresh();
+      try { for (const p of P) await Offline.fill(p); toast('Ready to use without internet.', 'check'); } catch (er) { toast('The download stopped. What arrived is kept; press it again to go on.', 'warn'); } return refresh();
     }
     if (a === 'persist') { const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; toast(ok ? 'Protected.' : 'The browser said no (it often grants this after you use the app for a while, or once it is installed).', ok ? 'check' : 'warn'); return refresh(); }
     if (a === 'export') return exportNow(false);
     if (a === 'exportall') return exportNow(true);
     if (a === 'cancel') { S.pending = null; return draw(); }
-    if (a === 'dorestore') { const p = S.pending.data; try { replaceAll(keys(), entries(p.storage)); } catch (er) { S.pending = null; draw(); return toast(isFull(er) ? FULL : 'That backup could not be restored, so nothing was changed.', 'warn'); } freeze(); for (const pl of p.players || []) await Data.importPlayer(pl); if (Array.isArray(p.archive)) await Arch.restore(m.active, p.archive).catch(() => {}); S.pending = null; toast('Restored. Reloading.', 'check'); return setTimeout(() => location.reload(), 600); }
+    if (a === 'dorestore') { const p = S.pending.data; try { replaceAll(keys(), entries(p.storage)); } catch (er) { S.pending = null; draw(); return toast(isFull(er) ? FULL : 'That backup could not be restored, so nothing was changed.', 'warn'); } freeze(); for (const pl of p.players || []) await Data.importPlayer(pl); await Arch.restore(m.active, Array.isArray(p.archive) ? p.archive : []).catch(() => {}); S.pending = null; toast('Restored. Reloading.', 'check'); return setTimeout(() => location.reload(), 600); }
     if (a === 'resetprof') { if (!arm('rp')) return; await Arch.clear(m.active).catch(() => {}); for (const u of onlyUsedBy(m.active)) await Data.clear(u); clearPersonal(); freeze(); return location.reload(); }
-    if (a === 'resetall') { if (!arm('ra')) return; Object.keys(localStorage).filter((k) => k.startsWith('mcm.') || k === 'ui-appearance').forEach((k) => localStorage.removeItem(k)); await Data.deleteAll(); await Arch.wipe(); try { (await caches.keys()).filter((k) => k.startsWith('mcm-')).forEach((k) => caches.delete(k)); } catch (er) { /* none */ } return setTimeout(() => location.reload(), 300); }
+    if (a === 'resetall') { if (!arm('ra')) return; Object.keys(localStorage).filter((k) => k.startsWith('mcm.') || k === 'ui-appearance').forEach((k) => localStorage.removeItem(k)); freeze(); await Data.deleteAll(); await Arch.wipe(); try { await Promise.all((await caches.keys()).filter((k) => k.startsWith('mcm-')).map((k) => caches.delete(k))); } catch (er) { /* none */ } return setTimeout(() => location.reload(), 300); }
   });
   el().addEventListener('change', async (e) => {
     if (!e.target.hasAttribute('data-d-file')) return; const f = e.target.files[0]; if (!f) return;

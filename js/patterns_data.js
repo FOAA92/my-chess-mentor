@@ -178,4 +178,4 @@ export async function players() {
   keys.forEach((k) => { const u = String(k).split(':')[0]; n[u] = (n[u] || 0) + 1; });
   return n;
 }
-export function deleteAll() { dbp = null; return new Promise((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); }); }
+export async function deleteAll() { try { if (dbp) (await dbp).close(); } catch (e) { /* not open */ } dbp = null; return new Promise((res) => { const r = indexedDB.deleteDatabase(DB); r.onsuccess = r.onerror = r.onblocked = () => res(); }); }

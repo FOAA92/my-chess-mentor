@@ -2,6 +2,7 @@
 // the opponent model). Everything personal lives in this browser: settings and progress in localStorage, downloaded
 // games in IndexedDB. Each profile has its own copy of the personal settings and progress; switching swaps them.
 // Backup writes one file you keep; restore reads it back; reset wipes a profile or the whole app on this device.
+import * as Arch from './archive.js';
 import * as Offline from './offline.js';
 import * as Data from './patterns_data.js';
 import { replaceAll, freeze, isFull } from './storage_guard.js';
@@ -10,7 +11,7 @@ const META = 'mcm.profiles.v1', BUNDLE = 'mcm.bundle.';
 const personal = (k) => (k.startsWith('mcm.') && k !== META && !k.startsWith(BUNDLE)) || k === 'ui-appearance';
 const keys = () => Object.keys(localStorage).filter(personal);
 const GROUPS = [['mcm.v1', 'Your games and reviews, chess.com username'], ['mcm.analysis.v1', 'Analysis board and saved boards'], ['mcm.puzzles.v1', 'Puzzle rating and history'], ['mcm.academy.v1', 'Academy progress'],
-  ['mcm.openings.v1', 'Opening line progress'], ['mcm.openings.user.v1', 'Your imported opening sets'], ['mcm.drills.v1', 'Mistakes deck'], ['mcm.endgames.v1', 'Endgame drills'], ['mcm.daily.v1', 'Daily sessions'], ['mcm.personas.v1', 'Personalities and player simulations'],
+  ['mcm.openings.v1', 'Opening line progress'], ['mcm.openings.user.v1', 'Your imported opening sets'], ['mcm.drills.v1', 'Mistakes deck'], ['mcm.ahead.v1', 'See ahead and Guess the move'], ['mcm.climb.v1', 'The ladder of opponents'], ['mcm.endgames.v1', 'Endgame drills'], ['mcm.daily.v1', 'Daily sessions'], ['mcm.personas.v1', 'Personalities and player simulations'],
   ['mcm.opponent.v1', 'Opponent tab: players looked up'], ['mcm.opponent_play.v1', 'Opponent choice in Play'], ['mcm.patterns.v1', 'My patterns filters'], ['mcm.coach.v1', 'Coach settings'],
   ['mcm.train.v1', 'Train settings'], ['mcm.board.v1', 'Board look and sound'], ['mcm.battle.v1', 'Battle chess settings'], ['mcm.ladder.v1', 'Fight ladder results'], ['mcm.party.v1', 'Party minigame results'], ['mcm.guide.v1', 'Guide: tours you finished'], ['ui-appearance', 'Glow, glass and colour-blind setting']];
 
@@ -97,7 +98,7 @@ export function createDataPanel(x) {
   }
   async function exportNow(withGames) {
     const m = meta(), cur = m.list.find((p) => p.id === m.active), snap = snapshot(), d = new Date();
-    const out = { app: 'My Chess Mentor', kind: 'profile-backup', version: 1, exported: d.toISOString(), profile: { name: cur.name }, storage: snap, players: [] };
+    const out = { app: 'My Chess Mentor', kind: 'profile-backup', version: 1, exported: d.toISOString(), profile: { name: cur.name }, storage: snap, players: [], archive: await Arch.dump(m.active) };
     if (withGames) for (const u of usersOf(snap)) { try { out.players.push(await Data.exportPlayer(u)); } catch (e) { /* skip */ } }
     const day = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
     download(out, `My-Chess-Mentor_Backup_${cur.name.replace(/[^A-Za-z0-9-]+/g, '-')}_${day}.json`);
@@ -110,7 +111,7 @@ export function createDataPanel(x) {
     if (a === 'switch') return switchTo(v, (t) => toast(t, 'warn'));
     if (a === 'addprof') { const n = (el().querySelector('#newprof').value || '').trim(); if (!n) return toast('Type a name first.', 'warn'); const id = 'p' + Date.now().toString(36); m.list.push({ id, name: n.slice(0, 40), created: Date.now() }); saveMeta(m); toast(`Profile ${n} added. Switch to it to start fresh.`, 'check'); return draw(); }
     if (a === 'rename') { const old = m.list.find((p) => p.id === v), row = b.closest('.grow'), first = row.firstElementChild; if (!row.querySelector('#renm')) { first.innerHTML = `<input class="sel" id="renm" maxlength="40" aria-label="Profile name">`; const f = row.querySelector('#renm'); f.value = old.name; f.focus(); f.select(); f.addEventListener('keydown', (k) => { if (k.key === 'Enter') b.click(); if (k.key === 'Escape') draw(); }); b.textContent = 'Save name'; return; } const n = row.querySelector('#renm').value.trim(); if (!n) return toast('Type a name first.', 'warn'); m.list.find((p) => p.id === v).name = n.slice(0, 40); saveMeta(m); return draw(); }
-    if (a === 'delprof') { if (!arm('del' + v)) return; for (const u of onlyUsedBy(v)) await Data.clear(u); localStorage.removeItem(BUNDLE + v); m.list = m.list.filter((p) => p.id !== v); saveMeta(m); toast('Profile deleted.', 'trash'); return refresh(); }
+    if (a === 'delprof') { if (!arm('del' + v)) return; await Arch.clear(v).catch(() => {}); for (const u of onlyUsedBy(v)) await Data.clear(u); localStorage.removeItem(BUNDLE + v); m.list = m.list.filter((p) => p.id !== v); saveMeta(m); toast('Profile deleted.', 'trash'); return refresh(); }
     if (a === 'delplayer') { if (!arm('pl' + v)) return; await Data.clear(v); toast(`${v}'s games removed from this device.`, 'trash'); return refresh(); }
     if (a === 'freeup') { const n = x.freeSpace ? x.freeSpace() : 0; toast(n > 0 ? `Freed ${kb(n)}. Reviews are worked out again when you open them.` : 'No saved engine reviews to remove.', n > 0 ? 'check' : 'info'); return refresh(); }
     if (a === 'install') return Offline.install();
@@ -122,9 +123,9 @@ export function createDataPanel(x) {
     if (a === 'export') return exportNow(false);
     if (a === 'exportall') return exportNow(true);
     if (a === 'cancel') { S.pending = null; return draw(); }
-    if (a === 'dorestore') { const p = S.pending.data; try { replaceAll(keys(), entries(p.storage)); } catch (er) { S.pending = null; draw(); return toast(isFull(er) ? FULL : 'That backup could not be restored, so nothing was changed.', 'warn'); } freeze(); for (const pl of p.players || []) await Data.importPlayer(pl); S.pending = null; toast('Restored. Reloading.', 'check'); return setTimeout(() => location.reload(), 600); }
-    if (a === 'resetprof') { if (!arm('rp')) return; for (const u of onlyUsedBy(m.active)) await Data.clear(u); clearPersonal(); freeze(); return location.reload(); }
-    if (a === 'resetall') { if (!arm('ra')) return; Object.keys(localStorage).filter((k) => k.startsWith('mcm.') || k === 'ui-appearance').forEach((k) => localStorage.removeItem(k)); await Data.deleteAll(); try { (await caches.keys()).filter((k) => k.startsWith('mcm-')).forEach((k) => caches.delete(k)); } catch (er) { /* none */ } return setTimeout(() => location.reload(), 300); }
+    if (a === 'dorestore') { const p = S.pending.data; try { replaceAll(keys(), entries(p.storage)); } catch (er) { S.pending = null; draw(); return toast(isFull(er) ? FULL : 'That backup could not be restored, so nothing was changed.', 'warn'); } freeze(); for (const pl of p.players || []) await Data.importPlayer(pl); if (Array.isArray(p.archive)) await Arch.restore(m.active, p.archive).catch(() => {}); S.pending = null; toast('Restored. Reloading.', 'check'); return setTimeout(() => location.reload(), 600); }
+    if (a === 'resetprof') { if (!arm('rp')) return; await Arch.clear(m.active).catch(() => {}); for (const u of onlyUsedBy(m.active)) await Data.clear(u); clearPersonal(); freeze(); return location.reload(); }
+    if (a === 'resetall') { if (!arm('ra')) return; Object.keys(localStorage).filter((k) => k.startsWith('mcm.') || k === 'ui-appearance').forEach((k) => localStorage.removeItem(k)); await Data.deleteAll(); await Arch.wipe(); try { (await caches.keys()).filter((k) => k.startsWith('mcm-')).forEach((k) => caches.delete(k)); } catch (er) { /* none */ } return setTimeout(() => location.reload(), 300); }
   });
   el().addEventListener('change', async (e) => {
     if (!e.target.hasAttribute('data-d-file')) return; const f = e.target.files[0]; if (!f) return;

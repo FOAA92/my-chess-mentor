@@ -677,3 +677,16 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin: 0 2px; 
 .skills { display: grid; gap: 12px; margin-top: 10px; } .sk { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: var(--ui-fs-sm); color: var(--ui-t1); } .sk .p-meter { grid-column: 1 / -1; grid-row: 2; } .sk .small { grid-column: 1 / -1; margin: 0; } .sk b { font-weight: 500; } .sk em { font-style: normal; color: var(--ui-warn); margin-left: 6px; } .sk .up { color: var(--ui-ok); } .sk .down { color: var(--ui-bad); }
 .eg-stars { color: var(--ui-warn); letter-spacing: 2px; white-space: nowrap; } .eg-stars i { font-style: normal; color: var(--ui-line-3); }
 [data-train] button { padding-inline: 9px; }
+
+/* ---------- the ladder of opponents (js/opponents.js) ---------- */
+.climb { display: grid; grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); gap: 8px; margin-top: 12px; } .rung { position: relative; display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px; min-height: 58px; padding: 8px; text-align: left; border-radius: 12px; border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t1); cursor: pointer; }
+.rung:hover, .rung:focus-visible { border-color: var(--ui-accent-line); outline: none; } .rung.on { border-color: var(--ui-accent-hi); background: var(--ui-accent-soft); } .rung svg { width: 34px; height: 34px; fill: url(#gw); stroke: var(--ui-bg); stroke-width: 1.4; --det: var(--ui-s4); } .rung em svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.rung b { display: block; font-weight: 500; font-size: var(--ui-fs-sm); line-height: 1.25; } .rung i { font: 500 var(--ui-fs-xs) var(--ui-mono); color: var(--ui-t2); } .rung em { position: absolute; right: 6px; top: 6px; color: var(--ui-ok); } .rung.won { border-color: color-mix(in srgb, var(--ui-ok) 45%, transparent); }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ---------- your games, your year, see ahead ---------- */
+.ar { flex-wrap: wrap; } .ar .an-open { display: grid; gap: 2px; min-width: 0; } .ar .an-open b { font-weight: 500; font-size: var(--ui-fs-sm); } .ar i { font-style: normal; } .ar-ok { color: var(--ui-ok); } .ar-bad { color: var(--ui-bad); } .ar-n { color: var(--ui-info) !important; } .ar .p-icon-btn.on { color: var(--ui-warn); } .ar-edit { flex: 1 1 100%; display: grid; gap: 8px; justify-items: start; } .ar-edit .ta { min-height: 60px; }
+.clrow { display: grid; justify-items: start; margin-bottom: 6px; } .clrow .clg { width: 100%; }
+.yrb { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 150px; margin-top: 14px; } .yrb div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; min-width: 0; } .yrb i { width: 100%; min-height: 2px; border-radius: 4px 4px 0 0; background: var(--ui-accent); } .yrb b { font: 500 var(--ui-fs-xs) var(--ui-mono); color: var(--ui-t2); } .yrb span { font-size: 11px; color: var(--ui-t3); }
+.ahead { font-size: var(--ui-fs-lg); color: var(--ui-t1); padding: 10px 12px; border-radius: 10px; background: var(--ui-s3); border: 1px solid var(--ui-line-2); }
+.p-tabs button { white-space: nowrap; } #s-progress .p-tabs button { padding-inline: 9px; } .rung.won { padding-right: 24px; }

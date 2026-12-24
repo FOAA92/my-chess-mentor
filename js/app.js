@@ -33,6 +33,8 @@ import { CLASSES as BCLASSES } from './battle_rules.js';
 import { initLayout, sectionShown, reveal } from './layout.js';
 import { createGuide } from './guide.js';
 import * as Offline from './offline.js';
+import * as Arch from './archive.js';
+import * as Climb from './opponents.js';
 import { createAnalysis } from './analysis.js';
 import { TIMES, parseTime, Clock, clockText, clkTag, canMate, promotes, askPiece, acceptsDraw } from './play_table.js';
 
@@ -173,15 +175,20 @@ document.addEventListener('keydown', (e) => {
 const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '', btlOn: false, btl: { hp: {}, log: [] } };
 // The game in progress survives a reload (phones reload tabs that use a lot of memory): saved after every move.
 const PLAY_KEY = 'mcm.play_current.v1';
-function savePlay() { try { if (play.over || (!play.game.history().length && !play.btlOn)) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), fen: play.game.fen(), me: play.me, level: play.level, clock: play.clock ? play.clock.save() : null, two: play.two || null, result: null, userFlip: play.userFlip, btlOn: !!play.btlOn, btl: play.btl, ranked: play.ranked || null })); } catch (e) { /* not saved */ } }
-(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; let g = new Chess(); if (!g.load_pgn(d.pgn)) { g = new Chess(); if (!d.fen || !g.load(d.fen)) return; } Object.assign(play, { two: d.two || null, clock: d.clock ? Clock.load(d.clock) : null, btlOn: !!d.btlOn, btl: d.btl || { hp: {}, log: [] }, game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, ranked: d.ranked || null, msg: d.ranked ? 'Your ranked game is back where you left it.' : 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
+function savePlay() { try { if (play.over || (!play.game.history().length && !play.btlOn)) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), fen: play.game.fen(), me: play.me, level: play.level, clock: play.clock ? play.clock.save() : null, two: play.two || null, result: null, userFlip: play.userFlip, undos: play.undos || 0, btlOn: !!play.btlOn, btl: play.btl, ranked: play.ranked || null })); } catch (e) { /* not saved */ } }
+(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; let g = new Chess(); if (!g.load_pgn(d.pgn)) { g = new Chess(); if (!d.fen || !g.load(d.fen)) return; } Object.assign(play, { undos: d.undos || 0, two: d.two || null, clock: d.clock ? Clock.load(d.clock) : null, btlOn: !!d.btlOn, btl: d.btl || { hp: {}, log: [] }, game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, ranked: d.ranked || null, msg: d.ranked ? 'Your ranked game is back where you left it.' : 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
 // Opponent settings: Stockfish levels, or the human-like opponent (Maia-3) at a rating. Kept on this device.
 const opp = Object.assign({ kind: 'engine', elo: 1200, variety: true, htime: true, start: 'std', persona: 'steady', great: 'great-capablanca', gelo: 2600, tc: 'none', names: ['', ''], turnBoard: true }, (() => { try { return JSON.parse(localStorage.getItem('mcm.opponent_play.v1') || '{}'); } catch (e) { return {}; } })());
 const saveOpp = () => { try { localStorage.setItem('mcm.opponent_play.v1', JSON.stringify(opp)); } catch (e) { /* ignore */ } };
 const maia = new Maia(); let maiaMsg = '', oppSets = [], eloHint = '';
 openingSets().then((x) => { oppSets = x; }).catch(() => {});
-const oppPersona = () => (opp.kind === 'persona' ? Personas.get(opp.persona) || Personas.get('steady') : opp.kind === 'great' ? Personas.get(opp.great) || Personas.greats()[0] || null : null);
-const oppName = () => (play.two ? play.two[play.me === 'w' ? 1 : 0] : opp.kind === 'two' ? 'Another person' : opp.kind === 'great' && oppPersona() ? `${oppPersona().name} style (${opp.gelo})` : opp.kind === 'persona' ? oppPersona().name : opp.kind === 'human' ? 'Human-like ' + opp.elo : 'Engine level ' + play.level);
+const oppPersona = () => (opp.kind === 'climb' ? Climb.climbOf(opp.climb || Climb.nextUp().id) : opp.kind === 'persona' ? Personas.get(opp.persona) || Personas.get('steady') : opp.kind === 'great' ? Personas.get(opp.great) || Personas.greats()[0] || null : null);
+const oppName = () => (play.two ? play.two[play.me === 'w' ? 1 : 0] : opp.kind === 'two' ? 'Another person' : opp.kind === 'great' && oppPersona() ? `${oppPersona().name} style (${opp.gelo})` : opp.kind === 'climb' ? `${oppPersona().name} (${oppPersona().elo})` : opp.kind === 'persona' ? oppPersona().name : opp.kind === 'human' ? 'Human-like ' + opp.elo : 'Engine level ' + play.level);
+function climbHtml() {
+  const C = oppPersona(), R = Climb.record(C.id);
+  return `<div class="climb" role="list">${Climb.CLIMB.map((c) => { const r = Climb.record(c.id); return `<button class="rung${c.id === C.id ? ' on' : ''}${r.w ? ' won' : ''}" data-climb="${c.id}" aria-pressed="${c.id === C.id}"><svg viewBox="0 0 45 45" class="pw" aria-hidden="true"><use href="#pc-${c.piece}"/></svg><span><b>${esc(c.name)}</b><i>${c.elo}</i></span>${r.w ? `<em>${icon('check')}<span class="vh">beaten</span></em>` : ''}</button>`; }).join('')}</div>
+    <p class="small">${esc(C.note)} ${R.w + R.d + R.l ? `Your results: ${R.w} won, ${R.d} drawn, ${R.l} lost.` : 'Not played yet.'} Beaten so far: ${Climb.beaten()} of ${Climb.CLIMB.length}. A win counts when you take back no move. Ratings are about the Lichess blitz scale.</p>${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}`;
+}
 Personas.loadGreats().then(() => { if (sec === 'play') drawPlay(); });
 const GSTR = [[2600, 'Full strength (2600, the top of the model)'], [2200, 'Master (2200)'], [1800, 'Strong club (1800)'], [1500, 'Club (1500)'], [1200, 'Improver (1200)'], [1000, 'Beginner (1000)']];
 function greatsHtml() {
@@ -228,9 +235,9 @@ function drawPlay() {
   $('#s-play').innerHTML = `<div class="card"><span class="p-micro">New game</span>
     <div class="fields" style="margin-top:8px">
       <label class="field" ${opp.kind === 'two' ? 'hidden' : ''}><span class="p-micro">Your colour</span><select class="sel" id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
-      <label class="field"><span class="p-micro">Opponent</span><select class="sel" id="oppkind"><option value="engine" ${opp.kind === 'engine' ? 'selected' : ''}>Computer: engine, levels 1 to 20</option><option value="human" ${opp.kind === 'human' ? 'selected' : ''}>Computer that plays like a person (by rating)</option><option value="two" ${opp.kind === 'two' ? 'selected' : ''}>Another person, on this device</option><option value="great" ${opp.kind === 'great' ? 'selected' : ''}>Famous player (${Personas.greats().length || 17} greats)</option><option value="persona" ${opp.kind === 'persona' ? 'selected' : ''}>Play styles and your simulations</option></select></label>
+      <label class="field"><span class="p-micro">Opponent</span><select class="sel" id="oppkind"><option value="engine" ${opp.kind === 'engine' ? 'selected' : ''}>Computer: engine, levels 1 to 20</option><option value="climb" ${opp.kind === 'climb' ? 'selected' : ''}>The ladder: 12 opponents from 400 to 2400</option><option value="human" ${opp.kind === 'human' ? 'selected' : ''}>Computer that plays like a person (by rating)</option><option value="two" ${opp.kind === 'two' ? 'selected' : ''}>Another person, on this device</option><option value="great" ${opp.kind === 'great' ? 'selected' : ''}>Famous player (${Personas.greats().length || 17} greats)</option><option value="persona" ${opp.kind === 'persona' ? 'selected' : ''}>Play styles and your simulations</option></select></label>
       ${opp.kind === 'two' ? `<label class="field"><span class="p-micro">White is</span><input class="sel" id="nmw" maxlength="24" placeholder="White" value="${esc(opp.names[0])}"></label><label class="field"><span class="p-micro">Black is</span><input class="sel" id="nmb" maxlength="24" placeholder="Black" value="${esc(opp.names[1])}"></label>` : opp.kind === 'engine' ? `<label class="field"><span class="p-micro">Engine level</span><select class="sel" id="level">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${i + 1 === play.level ? 'selected' : ''}>Level ${i + 1}${i === 0 ? ' (easiest)' : i === 19 ? ' (full strength)' : ''}</option>`).join('')}</select></label>`
-        : opp.kind === 'great' ? `<label class="field"><span class="p-micro">Their strength</span><select class="sel" id="gelo">${GSTR.map(([v, t]) => `<option value="${v}" ${+opp.gelo === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`
+        : opp.kind === 'climb' ? '' : opp.kind === 'great' ? `<label class="field"><span class="p-micro">Their strength</span><select class="sel" id="gelo">${GSTR.map(([v, t]) => `<option value="${v}" ${+opp.gelo === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`
         : opp.kind === 'persona' ? `<label class="field"><span class="p-micro">Personality</span><select class="sel" id="persona">${Personas.all().filter((x) => x.kind !== 'great').map((x) => `<option value="${esc(x.id)}" ${opp.persona === x.id ? 'selected' : ''}>${esc(x.name)} (${x.elo})</option>`).join('')}</select></label>`
         : `<label class="field"><span class="p-micro">Its rating (600 to 2600)</span><input class="sel" id="elo" type="number" min="600" max="2600" step="10" value="${opp.elo}"></label>`}
       <label class="field"><span class="p-micro">Clock</span><select class="sel" id="tc" ${battle.mode !== 'off' && opp.kind !== 'two' ? 'disabled title="Battle chess is played without a clock"' : ''}>${TIMES.map(([v, t]) => `<option value="${v}" ${opp.tc === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -241,8 +248,9 @@ function drawPlay() {
       ${battle.team.startsWith('champ') ? `<figure class="champ-prev"><img src="assets/champions/preview.jpg" alt="The Champions: six Heroic fighters and six Undead skeleton fighters" loading="lazy"><figcaption class="small">Champions HD: 12 fighters made for this app. About ${champMB} downloaded on the first fight, then kept on this device (works offline). Phones may load them more slowly.</figcaption></figure>` : ''}
       <label class="field"><span class="p-micro">His fighting skill</span><select class="sel" id="bfoe">${BFOES.map(([v, t]) => `<option value="${v}" ${battle.foe === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${battle.resolve !== 'quick' ? `<label class="field"><span class="p-micro">Fight graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}` : ''}`}
-      <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option><optgroup label="Practise against an opening">${Personas.GYM.map(([n], i) => `<option value="gym:${i}" ${opp.start === 'gym:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Your lines in Train">${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select></label>
+      <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option>${Climb.STARTS.map(([g, L]) => `<optgroup label="${g}">${L.map(([id, n]) => `<option value="pos:${id}" ${opp.start === 'pos:' + id ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}<optgroup label="Practise against an opening">${Personas.GYM.map(([n], i) => `<option value="gym:${i}" ${opp.start === 'gym:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Your lines in Train">${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select></label>
     </div>
+    ${opp.kind === 'climb' ? climbHtml() + `<div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>` : ''}
     ${opp.kind === 'great' ? greatsHtml() + `<div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
     ${opp.kind === 'persona' ? `<p class="small">${esc(oppPersona().note || '')} Rating ${oppPersona().elo}${oppPersona().source ? ' (' + esc(oppPersona().source) + ')' : ''}, randomness ${(oppPersona().randomness * 100).toFixed(2)}%, attack ${oppPersona().attack >= 0 ? '+' : ''}${oppPersona().attack.toFixed(2)}.</p><div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>${oppPersona().kind === 'player' ? '<div class="acts"><button class="p-btn ghost" id="delpersona">Remove this simulation</button></div>' : ''}${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
     ${opp.kind === 'human' ? `<p class="small">Plays the moves a real player of that rating tends to play, mistakes included (Maia-3, University of Toronto). Ratings are on the Lichess blitz scale, which usually runs about 100 to 200 points above chess.com.${eloHint ? ' ' + esc(eloHint) : ''}</p>
@@ -275,7 +283,7 @@ const kingOf = (g) => { const b = g.board(); for (let r = 0; r < 8; r++) for (le
 function status(t, cls) { play.msg = t; play.cls = cls || ''; const m = $('#pmsg'); if (m) { m.textContent = t; m.className = 'status ' + (cls || ''); } }
 // Points and records for a finished game: score 1, 0.5 or 0 for you.
 function gameXp(score) {
-  if (play.two) return;
+  if (play.two) return; if (opp.kind === 'climb' && !play.btlOn && !play.book) climbDone(score);
   const P = oppPersona(), great = opp.kind === 'great' && P;
   if (play.game.history().length >= 10) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'game', extra: { beatGreat: great && score === 1 ? 1 : 0 } } }));
   if (score === 1) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'win' } }));
@@ -395,10 +403,10 @@ async function humanMove(g) {
   const t0 = performance.now();
   try { if (!maia.session) { status('Loading the human-like opponent...'); await maia.load(maiaProgress); maiaMsg = ''; } }
   catch (e) { status('The human-like opponent could not load (' + e.message + '). Switch to Engine.'); return null; }
-  const c = new Chess(), fens = [c.fen()], hist = g.history(); hist.forEach((m) => { c.move(m); fens.push(c.fen()); });
-  const P = oppPersona(), elo = P ? (P.kind === 'great' ? +opp.gelo : P.elo) : opp.elo;
+  const c = g.header().FEN ? new Chess(g.header().FEN) : new Chess(), fens = [c.fen()], hist = g.history(), std = !g.header().FEN; hist.forEach((m) => { c.move(m); fens.push(c.fen()); });
+  const P = oppPersona(), elo = P ? (P.kind === 'great' ? +opp.gelo : P.model || P.elo) : opp.elo; const odd = P && P.kind === 'climb' ? Climb.slip(P, g) : null;
   // 1. a player's own book  2. what real players at this rating play in a practice opening  3. the human-like model
-  let san = P ? Personas.bookMove(P, hist) : null;
+  let san = odd ? new Chess(g.fen()).move({ from: odd.slice(0, 2), to: odd.slice(2, 4), promotion: odd[4] }).san : P && std ? Personas.bookMove(P, hist) : null;
   if (!san && opp.start && opp.start.startsWith('gym:') && hist.length < 20) san = await Personas.explorerMove(g.fen(), elo);
   if (san) { const t = new Chess(g.fen()), mv = t.move(san, { sloppy: true }); if (mv) { if (opp.htime) await new Promise((r) => setTimeout(r, Math.max(0, Math.min(900 + Math.random() * 1500, spare()) - (performance.now() - t0)))); return mv.from + mv.to + (mv.promotion || ''); } }
   const pred = await maia.predict(fens, elo, elo), pick = P ? Personas.styled(pred, P) : Maia.choose(pred, opp.variety && hist.length < 12);
@@ -438,6 +446,12 @@ function finishGame(result, text) {
   if (play.over) return; if (play.clock) play.clock.pause(); const score = result === '1/2-1/2' ? 0.5 : (result === '1-0') === (play.me === 'w') ? 1 : 0;
   gameXp(score); play.over = true; play.thinking = false; play.result = result; play.askDraw = play.askResign = false; cst.verdict = null; cst.checking = false; sound.play('end'); if (!play.btlOn && play.game.history().length) keepGame(pgnOf(play.game, result), 'play'); status(text, score === 1 && !play.two ? 'ok' : ''); drawPlay();
 }
+function climbDone(score) {
+  if (play.game.header().FEN || play.game.history().length < 6 && score !== 1) return; const C = oppPersona(), clean = !play.undos;
+  if (score === 1 && !clean) return toast(`You won. To beat ${C.name} on the ladder, win without taking a move back.`, 'info', 5000);
+  const first = Climb.finished(C.id, score, clean); if (!first) return; const n = Climb.nextUp(); window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'win', extra: { climb: 1 } } }));
+  setTimeout(() => toast(`${C.name} beaten: ${Climb.beaten()} of ${Climb.CLIMB.length}. ${n.id !== C.id && !Climb.record(n.id).w ? `Next: ${n.name} (${n.elo}).` : 'You beat the whole ladder.'}`, 'check', 6000), 900);
+}
 async function offerDraw() {
   const g = play.game; if (play.over || play.btlOn) return;
   if (play.two) { if (!play.askDraw) { play.askDraw = true; drawPlay(); return toast('If both of you agree, press it again.', 'info'); } return finishGame('1/2-1/2', 'Draw agreed.'); }
@@ -464,12 +478,13 @@ $('#s-play').addEventListener('click', async (e) => {
   const t = e.target.closest('button'); if (!t) return; if (t.id !== 'resign' && play.askResign) { play.askResign = false; } if (t.id !== 'offerdraw') play.askDraw = false;
   if (t.id === 'offerdraw') return offerDraw();
   if (t.id === 'turnb') { opp.turnBoard = !opp.turnBoard; saveOpp(); if (play.two) twoSide(play.game.turn()); drawPlay(); return; }
+  if (t.dataset.climb) { if (!play.over && opp.climb !== t.dataset.climb && play.game.history().length) toast('Your choice starts with the next New game.', 'info'); opp.climb = t.dataset.climb; saveOpp(); drawPlay(); return; }
   if (t.dataset.great) { opp.great = t.dataset.great; saveOpp(); drawPlay(); return; }
-  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; if ($('#nmw')) opp.names = [$('#nmw').value.trim(), $('#nmb').value.trim()]; saveOpp(); if (play.ranked && !play.over && play.game.history().length >= 2) finishGame(play.me === 'w' ? '0-1' : '1-0', 'You left a ranked game: it counts as a loss.'); endRanked(); play.drawAt = null; play.askDraw = play.askResign = false; play.two = opp.kind === 'two' ? [opp.names[0] || 'White', opp.names[1] || 'Black'] : null; play.book = null; play.cast = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; { const L0 = startLine(); if (L0) play.me = L0.color; } if (play.two) play.me = 'w'; play.btl = newBattleState(play.me); play.btlOn = !play.two && play.btl.on; play.clock = parseTime(opp.tc) && !play.btlOn ? new Clock(parseTime(opp.tc)) : null; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; if (play.two) play.me = play.game.turn(); }
-    status(play.two ? `${play.game.turn() === 'w' ? play.two[0] : play.two[1]} to move.` : (line ? `Started from: ${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
+  if (t.id === 'newgame') { if (opp.kind === 'climb') opp.climb = oppPersona().id; if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; if ($('#nmw')) opp.names = [$('#nmw').value.trim(), $('#nmb').value.trim()]; saveOpp(); if (play.ranked && !play.over && play.game.history().length >= 2) finishGame(play.me === 'w' ? '0-1' : '1-0', 'You left a ranked game: it counts as a loss.'); endRanked(); play.drawAt = null; play.askDraw = play.askResign = false; play.two = opp.kind === 'two' ? [opp.names[0] || 'White', opp.names[1] || 'Black'] : null; play.book = null; play.cast = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; { const L0 = startLine(); if (L0 && L0.color) play.me = L0.color; } if (play.two) play.me = 'w'; play.undos = 0; play.btl = newBattleState(play.me); play.btlOn = !play.two && play.btl.on && !String(opp.start).startsWith('pos:'); play.clock = parseTime(opp.tc) && !play.btlOn ? new Clock(parseTime(opp.tc)) : null; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line && line.fen) { play.game = new Chess(line.fen(play.me)); play.note = `${line.name}. ${line.tip}`; if (play.two) play.me = play.game.turn(); } else if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; if (play.two) play.me = play.game.turn(); }
+    status(play.two ? `${play.game.turn() === 'w' ? play.two[0] : play.two[1]} to move.` : (line ? `${line.fen ? '' : 'Started from: '}${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
   if (t.id === 'undo' && play.ranked && !play.over) { toast('Ranked game: no take-backs.', 'warn'); return; }
   if (t.id === 'undo' && play.btlOn && !play.over) { toast('Battle game: fights cannot be taken back.', 'warn'); return; }
-  if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); let nb = 1; if (play.two) twoSide(g.turn()); else if (g.turn() !== play.me && g.history().length) { g.undo(); nb = 2; } if (play.clock) { play.clock.back(nb); if (g.history().length) play.clock.start(g.turn()); else play.clock.pause(); } play.over = false; play.result = null; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
+  if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); play.undos = (play.undos || 0) + 1; let nb = 1; if (play.two) twoSide(g.turn()); else if (g.turn() !== play.me && g.history().length) { g.undo(); nb = 2; } if (play.clock) { play.clock.back(nb); if (g.history().length) play.clock.start(g.turn()); else play.clock.pause(); } play.over = false; play.result = null; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
   if (t.id === 'pflip') { play.userFlip = !play.userFlip; drawPlay(); }
   if (t.id === 'variety' || t.id === 'htime') { opp[t.id] = !opp[t.id]; saveOpp(); drawPlay(); return; }
   if (t.id === 'delpersona') { Personas.remove(opp.persona); opp.persona = 'steady'; saveOpp(); drawPlay(); return; }
@@ -510,6 +525,7 @@ $('#s-play').addEventListener('change', (e) => {
 });
 function startLine() {
   if (!opp.start || opp.start === 'std') return null;
+  if (opp.start.startsWith('pos:')) { const s = Climb.startOf(opp.start.slice(4)); return s ? { color: null, moves: [], name: s[1], fen: s[2], tip: s[3] } : null; }
   if (opp.start.startsWith('gym:')) { const gy = Personas.GYM[+opp.start.slice(4)]; if (!gy) return null; return { color: play.me, moves: gy[1].split(' '), name: gy[0] }; }
   const set = oppSets.find((x) => x.id === opp.start); if (!set) return null;
   const lines = set.lines.filter((l) => !l.avoid && l.moves.length); if (!lines.length) return null;
@@ -633,7 +649,7 @@ function drawFocus() {
   const o = $('#opn'); if (o) o.innerHTML = rev.opening ? `<span class="p-micro">Opening</span> ${esc(rev.opening)}` : '';
   setBars(rev.names.w, rev.names.b); trays();
   if (rev.step === 'moments' && rev.mode !== 'free') { el.innerHTML = ''; return; }
-  if (!rev.revealed) { el.innerHTML = `<div class="card focus"><span class="p-micro">This move</span><p class="small">The coach is hidden so you can judge your moves first (step 1). Reveal it to see, for every move: its label, the best move, what happened and your options.</p><div class="acts"><button class="p-btn primary" id="revealBtn2">${icon('eye')}Reveal the coach</button></div></div>`; return; }
+  if (!rev.revealed) { el.innerHTML = `<div class="card focus"><span class="p-micro">This move</span><p class="small">The coach is hidden so you can judge your moves first (step 1). Reveal it to see, for every move: its label, the best move, what happened and your options.</p>${rev.step === 'take' ? '' : `<div class="acts"><button class="p-btn primary" id="revealBtn2">${icon('eye')}Reveal the coach</button></div>`}</div>`; return; }
   const rows = R(), i = rev.ply;
   if (i < 0) { el.innerHTML = `<div class="card focus"><span class="p-micro">This move</span><p class="small">Start position. Press the right arrow key or Next to go through the game: the coach explains every move here, yours and your opponent's.</p><div class="acts"><button class="p-btn primary" data-fnav="next">Start the walk-through ${icon('chev')}</button><button class="p-btn ghost" data-fnav="mine">First of your moves</button></div></div>`; return; }
   const r = rows[i], n = noteAt(i), mine = r.color === rev.my, who = mine ? 'You' : 'Your opponent', side = SIDE[r.color];
@@ -665,7 +681,7 @@ $('#s-review').addEventListener('click', (e) => {
   if (t.id === 'run') return runReview();
   if (t.dataset.step) return setStep(t.dataset.step);
   // your take
-  if (t.classList.contains('mvc')) { const i = +t.dataset.i; if (rev.flagged.has(i)) rev.flagged.delete(i); else if (rev.flagged.size < 3) rev.flagged.add(i); else toast('Three flags max. Untap one first.', 'warn'); persist(); free(i); drawTake(); return; }
+  if (t.classList.contains('mvc')) { const i = +t.dataset.i; if (rev.ply !== i) { free(i); drawTake(); return; } if (rev.flagged.has(i)) rev.flagged.delete(i); else if (rev.flagged.size < 3) rev.flagged.add(i); else toast('Three flags max. Untap one first.', 'warn'); persist(); free(i); drawTake(); return; }
   if (t.id === 'revealBtn' || t.id === 'revealBtn2') { rev.revealed = !rev.revealed; persist(); if (rev.step === 'take') drawTake(); drawBoard(); trace(); drawFocus(); if (rev.revealed && $('#calib')) $('#calib').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); return; }
   if (t.id === 'rvBack') return show('games');
   if (t.id === 'rvShare') return shareReview();
@@ -751,7 +767,7 @@ new ResizeObserver(() => { trace(); tbars(); }).observe($('#trace'));
 function drawTake() {
   const rows = R(), mine = rows.filter((r) => r.color === rev.my), clk = rev.rv.hasClock;
   $('#rv-body').innerHTML = `<div class="card"><span class="p-micro">Step 1 of 3 · before the engine</span><h2>Where did this game turn?</h2>
-    <p class="lead">Tap up to 3 of your moves where you felt unsure or think it went wrong. Tapping shows the position. The engine stays hidden until you reveal it: finding it yourself first is what makes it stick.</p>
+    <p class="lead">Tap a move to see it. Tap it again to flag it: up to 3 moves where you felt unsure or think it went wrong. The engine stays hidden until you reveal it: finding it yourself first is what makes it stick.</p>
     <div class="mvgrid">${mine.map((r) => { const long = r.spent != null && r.spent >= 30; return `<button class="mvc${long ? ' long' : ''}" data-i="${r.i}" aria-pressed="${rev.flagged.has(r.i)}"><span>${esc(moveNo(r.i) + r.san)}</span>${clk ? `<span class="t">${long ? icon('clock') : ''}${secs(r)}</span>` : ''}</button>`; }).join('')}</div>
     ${clk ? '<p class="small" style="margin-top:8px">Time spent per move from your clock. Amber: 30 s or more.</p>' : ''}
     <div class="note"><label class="p-micro" for="plan">Your plan or feeling, one line (optional, voice typing works)</label>
@@ -933,7 +949,8 @@ window.addEventListener('mcm:gameover', (e) => {
 });
 // Progress: points, daily goal, streak, badges, mini-games, family (js/progress.js, js/progress_ui.js)
 const applyKids = () => document.body.classList.toggle('kids', !!Progress.state().kids);
-const progressUI = createProgressUI({ board, $, esc, icon, toast, caption, boardIntoView: () => boardIntoView(), profiles: () => profileMeta(), switchProfile: (id, fail) => switchProfile(id, fail), applyKids });
+const progressUI = createProgressUI({ board, $, esc, icon, toast, caption, boardIntoView: () => boardIntoView(), profiles: () => profileMeta(), switchProfile: (id, fail) => switchProfile(id, fail), applyKids,
+  yearData: async () => { const recs = (await patterns.recordsNow()).map((r) => ({ t: r.t, col: r.col, res: r.res, op: r.op, opn: r.opn, open: openingName(r.slug).family.replace('Unknown opening', ''), plies: r.plies })), own = (await Arch.dump(PROF)).filter((g) => g.source === 'play' && g.res).map((g) => ({ t: g.t / 1000, col: g.my, res: g.res, op: +(g.opp.match(/\((\d+)\)|Human-like (\d+)/) || []).slice(1).find(Boolean) || null, opn: g.opp, open: g.open.replace(/ \(.*$/, '').split(':')[0], plies: g.pgn.replace(/\{[^}]*\}|^\[.*$/gm, ' ').split(/\s+/).filter((z) => /^[a-hKQRBNO]/.test(z)).length })); return { online: recs, own }; } });
 applyKids();
 function streakBadge() { const b = $('#prBadge'); if (!b) return; const n = Progress.streak(); b.hidden = !n; b.textContent = n; }
 window.addEventListener('mcm:xp', (e) => {
@@ -951,7 +968,7 @@ const playbookUI = createPlaybookUI({ board, $, esc, icon, toast, caption, legal
 const analysis = createAnalysis({ $, esc, icon, board, toast, undoToast, caption, evalBar, engine, legalTo, ownPiece, kingOf, coach: pc, playFrom: (f, me, nm, note) => playFrom(f, me, nm, note), bars: (w, b) => setBars(w, b),
   opening: async (fens) => { try { if (!ECO) ECO = await (await fetch('data/eco.json')).json(); } catch (e) { return ''; } for (let i = Math.min(fens.length, 40); i-- > 0;) { const o = ECO[fens[i].split(' ').slice(0, 3).join(' ')]; if (o) return `${o[1]} (${o[0]})`; } return ''; } });
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
-const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), engine, playFrom: (fen, me, name) => playFrom(fen, me, name), leaks: () => patterns.leaksNow(), openPatterns: () => show('patterns'), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
+const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), engine, playFrom: (fen, me, name) => playFrom(fen, me, name), leaks: () => patterns.leaksNow(), openPatterns: () => show('patterns'), openReview: (p, c) => openReview(p, c), pickClassic: () => { gamesTab = 'classics'; show('games'); toast('Press Guess the moves under a game.', 'info', 4000); }, academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
 const dataPanel = createDataPanel({ $, esc, icon, toast,
   freeSpace: () => { const was = JSON.stringify(store).length; store.games.forEach((g) => { if (g.id !== rev.id) delete g.rv; }); save(); return was - JSON.stringify(store).length; } });
@@ -975,7 +992,7 @@ function classicsHtml() {
   if (!CLASSICS) { loadClassics().then(() => { if (sec === 'games') drawGames(); }); return '<p class="small">Loading.</p>'; }
   const q = clQ.toLowerCase();
   const L = CLASSICS.filter((c) => (clG === 'all' || c.group === clG) && (!q || [c.title, c.white, c.black, c.event, c.year, c.note].join(' ').toLowerCase().includes(q)));
-  const row = (c) => `<button class="grow clg" data-cl="${esc(c.id)}"><span><b>${esc(c.title)}</b><span class="small ac-sub">${esc(c.white)} vs ${esc(c.black)} · ${esc(c.event)} ${esc(c.year)} · ${esc(c.result)}</span><span class="small ac-sub">${esc(c.note)}</span></span><span class="s">${Math.ceil(c.plies / 2)} moves</span></button>`;
+  const row = (c) => `<div class="clrow"><button class="grow clg" data-cl="${esc(c.id)}"><span><b>${esc(c.title)}</b><span class="small ac-sub">${esc(c.white)} vs ${esc(c.black)} · ${esc(c.event)} ${esc(c.year)} · ${esc(c.result)}</span><span class="small ac-sub">${esc(c.note)}</span></span><span class="s">${Math.ceil(c.plies / 2)} moves</span></button><button class="p-btn ghost" data-guess="${esc(c.id)}">Guess the moves${trainer.guessBest(c.id) != null ? ` · ${trainer.guessBest(c.id).toFixed(2)}%` : ''}</button></div>`;
   const chips = `<div class="chips cl-groups" role="group" aria-label="Groups"><button class="pt-chip" data-clg="all" aria-pressed="${clG === 'all'}">All ${CLASSICS.length}</button>${CLGROUPS.map((g) => `<button class="pt-chip" data-clg="${g.id}" aria-pressed="${clG === g.id}">${esc(g.name)} ${CLASSICS.filter((c) => c.group === g.id).length}</button>`).join('')}</div>`;
   const groups = CLGROUPS.length ? CLGROUPS : [{ id: undefined, name: '' }];
   const body = groups.map((g) => { const G = L.filter((c) => g.id === undefined || c.group === g.id); return G.length ? `${g.name ? `<h3 class="cl-h">${esc(g.name)}</h3>` : ''}<div class="glist">${G.map(row).join('')}</div>` : ''; }).join('');
@@ -992,13 +1009,14 @@ function drawGames() {
     <div class="fields" style="margin-top:8px">${PD.siteSelect('usite', store.user)}<label class="p-input">${icon('user')}<input id="user" aria-label="Username" value="${esc(PD.splitUser(store.user || '').name)}" autocomplete="off"></label><button class="p-btn primary" id="fetch">${icon('download')}Load my latest games</button></div>
     <p class="small" style="margin-top:8px">${esc(cmsg)}</p>
     <div class="glist" style="margin-top:8px">${cgames.map((x, i) => { const meW = x.white.username.toLowerCase() === u, me = meW ? x.white : x.black, op = meW ? x.black : x.white; const d = new Date(x.end_time * 1000); return `<button class="grow" data-ci="${i}"><span>${meW ? 'White' : 'Black'} vs ${esc(op.username)} (${op.rating})</span><span class="res" style="color:${me.result === 'win' ? 'var(--ui-ok)' : /agreed|repetition|stalemate|insufficient|50move/.test(me.result) ? 'var(--ui-t2)' : 'var(--ui-bad)'}">${esc(RESULT[me.result] || me.result)}</span><span class="s">${d.toLocaleDateString('en-CA')} · ${esc(x.time_class)}</span></button>`; }).join('')}</div></div>
-    <div class="card"><span class="p-micro">Paste a game (PGN)</span><textarea class="ta" id="pgn" style="margin-top:8px" aria-label="PGN text" placeholder='[Event "Live Chess"] ... 1. e4 e5 2. Nf3 Nc6 3. c3'></textarea><div class="acts"><button class="p-btn primary" id="loadpgn">Open in Review</button></div></div>
-    <div class="card"><span class="p-micro">Saved on this device</span><div class="glist" style="margin-top:8px">${store.games.length ? store.games.map((g) => `<button class="grow" data-id="${g.id}"><span>${esc(g.title)}</span><span class="s">${g.rv && g.rv.v === VERSION ? 'reviewed' : ''}</span></button>`).join('') : '<p class="empty">Nothing yet.</p>'}</div></div>`;
+    <div class="card"><span class="p-micro">Paste a game (PGN)</span><textarea class="ta" id="pgn" style="margin-top:8px" aria-label="PGN text" placeholder='[Event "Live Chess"] ... 1. e4 e5 2. Nf3 Nc6 3. c3'></textarea><div class="acts"><button class="p-btn primary" id="loadpgn">Open in Review</button></div></div>${archiveHtml()}`;
   board.set({ fen: 'start', flip: false }); caption(''); evalBar(null);
 }
-$('#s-games').addEventListener('input', (e) => { if (e.target.id === 'clq') { clQ = e.target.value; const pos = e.target.selectionStart; drawGames(); const i = $('#clq'); i.focus(); i.setSelectionRange(pos, pos); } });
+$('#s-games').addEventListener('change', (e) => { if (e.target.id === 'arf') { arF = e.target.value; arN = 40; drawGames(); } });
+$('#s-games').addEventListener('input', (e) => { if (e.target.id === 'arq') { arQ = e.target.value; arN = 40; const p = e.target.selectionStart; drawGames(); const i = $('#arq'); i.focus(); i.setSelectionRange(p, p); } if (e.target.id === 'clq') { clQ = e.target.value; const pos = e.target.selectionStart; drawGames(); const i = $('#clq'); i.focus(); i.setSelectionRange(pos, pos); } });
 $('#s-games').addEventListener('click', async (e) => {
-  const t = e.target.closest('button'); if (!t) return;
+  const t = e.target.closest('button'); if (!t) return; if (arL && await archiveClick(t)) return;
+  if (t.dataset.guess) { const c = CLASSICS.find((x) => x.id === t.dataset.guess); if (c) { show('train'); trainer.guess(c); } return; }
   if (t.dataset.gtab) { gamesTab = t.dataset.gtab; return drawGames(); }
   if (t.dataset.clg) { clG = t.dataset.clg; return drawGames(); }
   if (t.dataset.cl) { const c = CLASSICS.find((x) => x.id === t.dataset.cl); return c && openReview(c.pgn, c.result === '0-1' ? 'b' : 'w'); }
@@ -1029,12 +1047,37 @@ $('#s-games').addEventListener('click', async (e) => {
     drawGames();
   }
 });
+// Every game also goes to the archive, which has no limit (js/archive.js).
+const PROF = profileMeta().active;
+async function archive(id) {
+  const x = store.games.find((g) => g.id === id); if (!x) return; try { const h = new Chess(); h.load_pgn(tidy(x.pgn), { sloppy: true }); const nm = await nameOpening(h); await Arch.add(PROF, Arch.entry(id, x.pgn, x.source, x.title, Date.now(), nm ? nm.replace(/, book until.*/, '') : '')); arL = null; if (sec === 'games' && gamesTab === 'mine') drawGames(); } catch (e) { /* no database here (private mode): the last 60 are still kept */ }
+}
+setTimeout(async () => { try { const have = new Set((await Arch.all(PROF)).map((g) => g.id)); for (const g of store.games.slice().reverse()) if (!have.has(g.id)) await archive(g.id); } catch (e) { /* private mode */ } }, 4000);
+let arQ = '', arF = 'all', arN = 40, arNote = null, arL = null;
+function archiveHtml() {
+  if (!arL) { Arch.all(PROF).catch(() => store.games.map((g) => Arch.entry(g.id, g.pgn, g.source, g.title))).then((L) => { arL = L; if (sec === 'games' && gamesTab === 'mine') drawGames(); }); return '<div class="card" data-win-title="Your games"><p class="small">Loading your games.</p></div>'; }
+  const L = Arch.search(arL, arQ, arF), C = { W: ['Won', 'ok'], L: ['Lost', 'bad'], D: ['Draw', ''] };
+  return `<div class="card" data-win-title="Your games"><span class="p-micro">Your games · ${arL.length} kept, ${L.length} shown</span><div class="fields" style="margin-top:8px"><label class="p-input">${icon('search')}<input id="arq" aria-label="Search your games" placeholder="Opponent, opening, note" value="${esc(arQ)}"></label><select class="sel" id="arf" aria-label="Show">${[['all', 'All'], ['mine', 'Played here'], ['W', 'Won'], ['L', 'Lost'], ['D', 'Drawn'], ['star', 'Starred'], ['note', 'With a note']].map(([v, t]) => `<option value="${v}" ${arF === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="glist" style="margin-top:8px">${L.slice(0, arN).map((g) => `<div class="grow ar"><button class="an-open" data-id="${g.id}" data-arc="1"><b>${esc(g.title)}</b><span class="small">${g.res ? `<i class="ar-${C[g.res][1]}">${C[g.res][0]}</i> · ` : ''}${g.open ? esc(g.open) + ' · ' : ''}${new Date(g.t).toLocaleDateString('en-CA')}</span>${g.note && arNote !== g.id ? `<span class="small ar-n">${esc(g.note)}</span>` : ''}</button><button class="p-icon-btn${g.star ? ' on' : ''}" data-star="${g.id}" aria-pressed="${!!g.star}" aria-label="Star">${g.star ? '★' : '☆'}</button><button class="p-icon-btn" data-note="${g.id}" aria-label="Note">${icon('edit')}</button><button class="p-icon-btn" data-gdel="${g.id}" aria-label="Delete">${icon('x')}</button>${arNote === g.id ? `<div class="ar-edit"><textarea class="ta" id="arnote" rows="2" maxlength="600" aria-label="Your note">${esc(g.note)}</textarea><button class="p-btn primary" data-nsave="${g.id}">Save note</button></div>` : ''}</div>`).join('') || `<p class="empty">${arL.length ? 'No game matches.' : 'Nothing yet. Games you play or open here are kept for good.'}</p>`}</div>
+    <div class="acts">${L.length > arN ? `<button class="p-btn ghost" id="armore">Show more (${L.length - arN} left)</button>` : ''}${L.length ? `<button class="p-btn ghost" id="arpgn">${icon('download')}Download ${L.length === arL.length ? 'all' : 'these'} as PGN</button>` : ''}</div></div>`;
+}
+async function archiveClick(t) {
+  const d = t.dataset, find = (id) => arL.find((g) => g.id === id);
+  if (d.star) { const g = find(d.star); await Arch.change(PROF, g.id, { star: g.star ? 0 : 1 }); drawGames(); return true; }
+  if (d.note) { arNote = arNote === d.note ? null : d.note; drawGames(); if (arNote) $('#arnote').focus(); return true; }
+  if (d.nsave) { await Arch.change(PROF, d.nsave, { note: $('#arnote').value.trim() }); arNote = null; drawGames(); return true; }
+  if (d.gdel) { const e = await Arch.remove(PROF, d.gdel), i = store.games.findIndex((g) => g.id === d.gdel), old = i >= 0 ? store.games.splice(i, 1)[0] : null; save(); arL = null; drawGames(); undoToast('Game deleted.', async () => { await Arch.add(PROF, e); if (old) { store.games.splice(i, 0, old); save(); } arL = null; drawGames(); }); return true; }
+  if (t.id === 'armore') { arN += 60; drawGames(); return true; }
+  if (t.id === 'arpgn') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([Arch.pgnFile(Arch.search(arL, arQ, arF))], { type: 'application/x-chess-pgn' })); a.download = 'My-Chess-Games.pgn'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); return true; }
+  if (d.arc) { const g = find(d.id), s = store.games.find((x) => x.id === g.id); if (s) openReview(s.pgn, s.my || g.my || undefined, s.id); else openReview(g.pgn, g.my || undefined); return true; }
+  return false;
+}
 function keepGame(pgn, source) {
   const id = 'g' + hash(pgn);
   if (!store.games.find((x) => x.id === id)) {
     const h = new Chess(); h.load_pgn(tidy(pgn), { sloppy: true }); const hd = h.header();
     store.games.unshift({ id, pgn, source, title: `${hd.White || 'White'} vs ${hd.Black || 'Black'}${gameDate(hd.Date) ? ', ' + gameDate(hd.Date) : ''}${hd.Result ? ', ' + hd.Result : ''}` });
-    store.games = store.games.slice(0, 60); save();
+    store.games = store.games.slice(0, 60); save(); archive(id);
   }
   return id;
 }

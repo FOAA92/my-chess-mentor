@@ -59,6 +59,8 @@ export const BADGES = [
   { id: 'session-1', name: 'First session', why: 'Finish one daily session.', test: (p) => (p.c.sessions || 0) >= 1 },
   { id: 'session-20', name: 'Twenty sessions', why: 'Finish 20 daily sessions.', test: (p) => (p.c.sessions || 0) >= 20 },
   { id: 'endings-10', name: 'Ten endings', why: 'Finish 10 endgame drills.', test: (p) => (p.c.endgames || 0) >= 10 },
+  { id: 'ladder-3', name: 'Three rungs up', why: 'Beat 3 opponents on the ladder.', test: (p) => (p.c.climb || 0) >= 3 },
+  { id: 'ladder-8', name: 'Eight rungs up', why: 'Beat 8 opponents on the ladder.', test: (p) => (p.c.climb || 0) >= 8 },
   { id: 'puzzles-25', name: '25 puzzles', why: 'Solve 25 puzzles.', test: (p) => (p.c.puzzle || 0) >= 25 },
   { id: 'puzzles-100', name: '100 puzzles', why: 'Solve 100 puzzles.', test: (p) => (p.c.puzzle || 0) >= 100 },
   { id: 'lines-25', name: 'Opening memory', why: 'Play 25 opening lines cleanly in drills.', test: (p) => (p.c.line || 0) >= 25 },

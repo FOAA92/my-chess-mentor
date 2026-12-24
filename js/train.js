@@ -10,9 +10,10 @@ import * as TR from './opening_traps.js';
 import * as PB from './playbooks.js';
 import * as EG from './endgames.js';
 import * as DY from './daily.js';
+import { createAhead } from './see_ahead.js';
 
 export function createTrain(x) {
-  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy, engine, playFrom, leaks, openPatterns } = x;
+  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy, engine, playFrom, leaks, openPatterns, openReview, pickClassic } = x;
   const focus = () => setTimeout(() => boardIntoView && boardIntoView(), 50);
   const el = () => $('#s-train');
   const T = { tab: 'today', sets: null, mode: null, pick: null, lib: null, q: '', libN: 40, famOpen: null, opts: { theme: 'mix', masters: true, src: '', side: 'any', first: 'any', reply: 'any', eco: 'any' } };
@@ -33,7 +34,7 @@ export function createTrain(x) {
   }
   // A delayed step belongs to the task that started it: if you have moved on to another line, chapter or tab, it does nothing.
   const later = (ms, f) => { const M = T.mode, run = M && M.run; setTimeout(() => { if (T.mode === M && (M && M.run) === run) f(); }, ms); };
-  let TUT = null, TRP = null, EGM = null;   // made below, once show() exists
+  let TUT = null, TRP = null, EGM = null, AH = null;   // made below, once show() exists
 
   // ================= PUZZLES =================
   async function startPuzzle(kind, opts = {}) {
@@ -266,7 +267,8 @@ export function createTrain(x) {
     let body = '', bd = { fen: 'start', flip: false }, cap = '';
     if (T.tab === 'today') body = sessCard() + (M && M.type === 'sessend' ? '' : todayHtml(sets) + leakCard()) + skillsCard();
     if (T.tab === 'endgames' || (M && M.type === 'eg')) { if (M && M.type === 'eg') { const r = EGM.view(); body = r.body; bd = r.bd; cap = r.cap; } else body = EGM.home(); }
-    if (T.tab === 'puzzles') {
+    if (T.tab === 'puzzles' && M && (M.type === 'ahead' || M.type === 'guess')) { const r = AH.view(); body = r.body; bd = r.bd; cap = r.cap; }
+    else if (T.tab === 'puzzles') {
       if (M && M.type === 'puzzle') {
         const p = M.p, g = M.g, yourTurn = !M.done && g.turn() === M.me;
         bd = { fen: g.fen(), flip: M.me === 'b', last: M.last, pick: T.pick, dots: T.pick ? legalTo(g.fen(), T.pick) : [], check: g.in_check() ? kingOf(g) : null, hl: M.hint && yourTurn ? [p.moves[M.step].slice(0, 2)] : [], arrows: M.wrong ? [] : [] };
@@ -282,7 +284,7 @@ export function createTrain(x) {
         body = `<div class="card"><span class="p-micro">${M.R.name}</span><h2>${M.R.solved} solved${M.record ? ' · new best' : ''}</h2><p class="lead">Best before: ${M.best}. Misses: ${M.R.strikes} of ${M.R.max}.</p>
           <div class="acts">${M.R.miss.length ? `<button class="p-btn primary" data-a="rush-miss">Solve the ${M.R.miss.length === 1 ? 'one' : M.R.miss.length} you missed</button>` : ''}<button class="p-btn ${M.R.miss.length ? '' : 'primary'}" data-a="rush" data-v="${M.R.min}" data-m="${M.R.max}">Again</button><button class="p-btn ghost" data-a="pz-quit">Back</button></div></div>`;
       } else if (M && M.type === 'setend') { const s = M.s, a = s.rounds[s.rounds.length - 1], b = s.rounds[s.rounds.length - 2]; body = `<div class="card"><span class="p-micro">${esc(s.name)}</span><h2>Round ${s.rounds.length}: ${a.right} of ${s.p.length}</h2><p class="lead">Time: ${span(a.ms)}${b ? `, the round before: ${b.right} of ${s.p.length} in ${span(b.ms)}` : ''}. ${a.right === s.p.length ? 'All right. Do it once more in a week, or make a harder set.' : 'Take a day off, then do the same set again. The aim: all of them right, in half the time.'}</p><div class="acts"><button class="p-btn primary" data-a="set-go" data-v="${s.id}">Next round</button><button class="p-btn ghost" data-a="pz-quit">Back</button></div></div>`;
-      } else body = puzzlesHome() + skillsCard();
+      } else body = puzzlesHome() + AH.homeCard() + skillsCard();
     }
     if (T.tab === 'openings') {
       if (M && ['tut', 'trap', 'club'].includes(M.type)) { const r = M.type === 'tut' ? TUT.view() : TRP.view(); body = r.body; bd = r.bd; cap = r.cap; }
@@ -440,7 +442,7 @@ export function createTrain(x) {
   el().addEventListener('click', async (e) => {
     const sb = e.target.closest('[data-src]'); if (sb) { T.opts.src = sb.dataset.src; T.libN = 40; T.famOpen = null; saveOpts(); return show(); }
     const b = e.target.closest('[data-a],[data-tab],[data-masters]'); if (!b) return;
-    if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(T.mode.type === 'puzzle' && T.tab === 'puzzles') && !(['line', 'tut', 'trap', 'club'].includes(T.mode.type) && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes') && !(T.mode.type === 'eg' && T.tab === 'endgames')) T.mode = null; return show(); }
+    if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(['puzzle', 'ahead', 'guess'].includes(T.mode.type) && T.tab === 'puzzles') && !(['line', 'tut', 'trap', 'club'].includes(T.mode.type) && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes') && !(T.mode.type === 'eg' && T.tab === 'endgames')) T.mode = null; return show(); }
     if (b.hasAttribute('data-masters')) { T.opts.masters = !T.opts.masters; saveOpts(); return show(); }
     const a = b.dataset.a, v = b.dataset.v;
     if (a && a.startsWith('tut-') && TUT.click(a, v)) return;
@@ -448,7 +450,7 @@ export function createTrain(x) {
     if (a === 'ln-book') { const M = T.mode; return addToBook({ name: M.line.name, moves: M.line.moves, color: M.me }); }
     if (a === 'ln-play') { const M = T.mode; return playFrom(M.g.fen(), M.me, M.line.name); }
     if (a === 'bk-new' || a === 'bk-in' || a === 'bk-x') return bookPick(a, v);
-    const MM = T.mode; if (a.startsWith('eg')) return EGM.click(a, v);
+    const MM = T.mode; if (a.startsWith('eg')) return EGM.click(a, v); if (/^(ah|gs)-/.test(a) && AH.click(a, v)) return;
     if (MM && MM.sess) { if (['pz-next', 'mk-next', 'ln-next', 'sess-next'].includes(a)) return sessNext(); if (['pz-quit', 'mk-quit', 'ln-quit', 'sess-stop'].includes(a)) { T.mode = null; T.tab = 'today'; return show(); } }
     if (a === 'sess-min') { DY.D.min = +v; DY.save(); return show(); } if (a === 'sess-go') { DY.start(+v, await sessHave()); return sessStep(); } if (a === 'sess-on') return sessStep(); if (a === 'sess-end') { T.mode = null; return show(); }
     if (a === 'leak-l') return academy && academy.open(v); if (a === 'leak-p') return openPatterns && openPatterns();
@@ -501,7 +503,9 @@ export function createTrain(x) {
   TUT = TU.createTutorial({ T, show, esc, icon, toast, later, plain, sideName, focus, legalTo, kingOf, tapMove, schedule: scheduleTut, extras: (name) => TRP.forCourse(name), addToBook, playFrom });
   TRP = TR.createTraps({ T, show, esc, icon, toast, later, sideName, focus, legalTo, kingOf, tapMove, engine, openTutorial: (n) => TUT.open(n) });
   EGM = EG.createEndgames({ T, show, esc, icon, toast, later, sideName, focus, legalTo, kingOf, tapMove, engine });
+  AH = createAhead({ T, show, esc, icon, toast, later, sideName, focus, legalTo, kingOf, tapMove, engine, ownPiece, openReview, pickClassic });
   return {
+    guess: (c) => AH.guess(c), guessBest: (id) => AH.bestOf(id),
     draw: () => { LK = null; show(); },
     tap(s) {
       const M = T.mode; if (!M) return;
@@ -509,6 +513,7 @@ export function createTrain(x) {
       else if (M.type === 'line' && !M.done && M.g.turn() === M.me) tapMove(M.g.fen(), s, lineMove);
       else if (M.type === 'mistake' && !M.done) tapMove(M.d.fen, s, mistakeMove);
       else if (M.type === 'eg') EGM.tap(s);
+      else if (M.type === 'ahead' || M.type === 'guess') AH.tap(s);
       else if (M.type === 'tut') TUT.tap(s);
       else if (M.type === 'trap' || M.type === 'club') TRP.tap(s);
     },

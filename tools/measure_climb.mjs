@@ -1,0 +1,7 @@
+// How strong are the first rungs of the ladder? Games between them with the app's own model; prints scores with a 95% range.
+// Run: node tools/measure_climb.mjs c400 c600 40
+import { loadMaia } from './maia_node.mjs'; const { styled } = await import('../js/personas.js'), O = await import('../js/opponents.js');
+const [a, b, n] = [process.argv[2], process.argv[3], +process.argv[4] || 40], A = O.climbOf(a), B = O.climbOf(b), m = await loadMaia(), V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }; if (process.argv[5]) A.slip = +process.argv[5]; let s = 0, W = 0, D = 0;
+for (let k = 0; k < n; k++) { const g = new Chess(), f = [g.fen()], w = k % 2 ? B : A; while (!g.game_over() && g.history().length < 200) { const P = g.turn() === 'w' ? w : w === A ? B : A; const u = O.slip(P, g) || styled(await m.predict(f, P.model, P.model), P).uci; g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); f.push(g.fen()); }
+  let r = 0.5; if (g.in_checkmate()) r = (g.turn() === 'b') === (w === A) ? 1 : 0; else if (!g.game_over()) { const e = g.board().flat().filter(Boolean).reduce((x, p) => x + V[p.type] * (p.color === 'w' ? 1 : -1), 0) * (w === A ? 1 : -1); r = e > 4 ? 1 : e < -4 ? 0 : 0.5; } s += r; if (r === 1) W++; if (r === 0.5) D++; }
+const p = s / n, se = 1.96 * Math.sqrt(p * (1 - p) / n), elo = (x) => (-400 * Math.log10(1 / Math.min(0.995, Math.max(0.005, x)) - 1)).toFixed(0); console.log(`${a} against ${b}: ${s} of ${n} (${W} won, ${D} drawn), ${(p * 100).toFixed(2)}%, difference about ${elo(p)} (${elo(p - se)} to ${elo(p + se)})`);

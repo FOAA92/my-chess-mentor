@@ -1,5 +1,6 @@
 // My Chess Mentor: Progress section. Today (goal, streak, week), Mini-games (board sight), Badges, Family
 // (who is playing, kids mode, daily goal). Mini-games run on the main board, 60 seconds each, best score kept.
+import { year } from './archive.js';
 import * as Pr from './progress.js';
 
 const F = 'abcdefgh';
@@ -20,12 +21,12 @@ export const GAMES = [
 ];
 
 export function createProgressUI(x) {
-  const { board, $, esc, icon, toast, caption, profiles, switchProfile, applyKids, boardIntoView } = x;
+  const { board, $, esc, icon, toast, caption, profiles, switchProfile, applyKids, yearData, boardIntoView } = x;
   const S = { tab: 'today', G: null };
   const el = () => $('#s-progress');
 
   function draw() {
-    const TABS = [['today', 'Today'], ['games', 'Mini-games'], ['badges', 'Badges'], ['family', 'Family']];
+    const TABS = [['today', 'Today'], ['games', 'Mini-games'], ['year', 'Your year'], ['badges', 'Badges'], ['family', 'Family']];
     const st = Pr.state(), s = Pr.streak(), t = Pr.today(), w = Pr.week(), mx = Math.max(st.goal, ...w.map((d) => d.pts));
     let body = '';
     if (S.tab === 'today') body = `<div class="card"><span class="p-micro">Today</span><h2>${t} of ${st.goal} points${t >= st.goal ? ' · goal met' : ''}</h2>
@@ -34,6 +35,7 @@ export function createProgressUI(x) {
       <p class="small">Points come only from real practice: puzzle solved ${Pr.POINTS.puzzle}, opening line played cleanly ${Pr.POINTS.line}, Academy task ${Pr.POINTS.task}, lesson finished ${Pr.POINTS.lesson}, game of 10 moves or more ${Pr.POINTS.game} (win +${Pr.POINTS.win}), game reviewed ${Pr.POINTS.review}, mini-game point ${Pr.POINTS.mini}. Every 7 days of streak earns a freeze (2 at most); a freeze saves the streak on a day you miss.</p></div>
       <div class="card"><span class="p-micro">This week</span><div class="wk">${w.map((d) => `<div class="wkd${d.pts >= st.goal ? ' met' : ''}${d.frozen ? ' fz' : ''}"><i style="height:${mx ? (d.pts / mx * 100).toFixed(2) : 0}%"></i><b>${d.pts}</b><span>${esc(d.d)}${d.frozen ? ' (freeze)' : ''}</span></div>`).join('')}</div></div>`;
     if (S.tab === 'games') body = S.G ? gameCard() : GAMES.map((g) => `<div class="card"><div class="oset-h"><div><span class="p-micro">60 seconds</span><h3>${esc(g.name)}</h3><p class="small">${esc(g.why)}</p></div><div class="oset-n"><b>${Pr.bestOf(g.id)}</b><span class="small">your best</span></div></div><div class="acts"><button class="p-btn primary" data-a="go" data-v="${g.id}">${icon('play')}Play</button></div></div>`).join('');
+    if (S.tab === 'year') body = yearHtml(st);
     if (S.tab === 'badges') body = `<div class="card"><span class="p-micro">${Object.keys(st.badges).length} of ${Pr.BADGES.length} badges</span><div class="badges">${Pr.BADGES.map((b) => `<div class="bdg${st.badges[b.id] ? ' on' : ''}">${icon(st.badges[b.id] ? 'check' : 'lock')}<b>${esc(b.name)}</b><span>${esc(b.why)}</span>${st.badges[b.id] ? `<span class="small">${new Date(st.badges[b.id]).toLocaleDateString()}</span>` : ''}</div>`).join('')}</div></div>`;
     if (S.tab === 'family') { const P = profiles();
       body = `<div class="card"><span class="p-micro">Who is playing?</span><p class="small">Each person has a profile with their own progress, games and settings. Switching reloads the app.</p><div class="acts">${P.list.map((p) => `<button class="p-btn ${p.id === P.active ? 'primary' : 'ghost'}" data-a="prof" data-v="${esc(p.id)}" ${p.id === P.active ? 'aria-pressed="true"' : ''}>${icon('user')}${esc(p.name)}</button>`).join('')}</div><p class="small">Add or rename profiles in Profiles and data.</p></div>
@@ -43,6 +45,15 @@ export function createProgressUI(x) {
     if (!S.G) { board.set({ fen: 'start' }); caption(''); }
   }
 
+  // ---------------- your year (numbers: js/archive.js year()) ----------------
+  function yearHtml(st) {
+    if (!S.yd) { yearData().then((d) => { S.yd = d; if (S.tab === 'year' && !el().hidden) draw(); }).catch(() => { S.yd = { online: [], own: [] }; draw(); }); return '<div class="card"><p class="small">Adding up your year.</p></div>'; }
+    const now = new Date().getFullYear(), src = S.ysrc || (S.yd.online.length ? 'online' : 'own'), G = S.yd[src], ys = [...new Set([now, ...S.yd.online.concat(S.yd.own).map((g) => new Date(g.t * 1000).getFullYear()), ...Object.keys(st.days).map((k) => +k.slice(0, 4))])].sort((a, b) => b - a), y = ys.includes(S.y) ? S.y : now, Y = year(y, G, st.days, st.goal), mx = Math.max(1, ...Y.months), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], p2 = (v) => (v * 100).toFixed(2) + '%';
+    const fact = (t, b, s) => `<div class="card pt-card" data-nowin><span class="p-micro">${t}</span><b class="mono">${b}</b><span class="small">${s}</span></div>`;
+    return `<div class="card" data-win-title="Your year"><span class="p-micro">Your year in chess</span><h2>${y}</h2><div class="fields"><select class="sel" id="yr" aria-label="Year">${ys.map((v) => `<option ${v === y ? 'selected' : ''}>${v}</option>`).join('')}</select><select class="sel" id="ysrc" aria-label="Games"><option value="online" ${src === 'online' ? 'selected' : ''}>Your online games</option><option value="own" ${src === 'own' ? 'selected' : ''}>Games in this app</option></select></div>
+      ${Y.n ? `<div class="yrb" role="img" aria-label="Games for each month: ${Y.months.map((n, i) => `${M[i]} ${n}`).join(', ')}">${Y.months.map((n, i) => `<div><b>${n || ''}</b><i style="height:${(n / mx * 100).toFixed(2)}%"></i><span>${M[i]}</span></div>`).join('')}</div>` : `<p class="empty">${src === 'online' ? 'No online games for this year here. Download them under My patterns.' : 'No finished games in this app this year.'}</p>`}</div>
+      <div class="pt-cards">${Y.n ? fact('Games', Y.n, `${Y.W} won, ${Y.D} drawn, ${Y.L} lost`) + fact('Score', p2(Y.score), `best run: ${Y.winRun} won in a row`) + (Y.bestWin ? fact('Best win', Y.bestWin.op, `against ${esc(Y.bestWin.opn)}`) : '') + (Y.longest ? fact('Longest game', Math.ceil(Y.longest.plies / 2), `moves, against ${esc(Y.longest.opn)}`) : '') + (Y.white && Y.white.name ? fact('As White', p2(Y.white.score), `${esc(Y.white.name)}, ${Y.white.n} game${Y.white.n === 1 ? '' : 's'}`) : '') + (Y.black && Y.black.name ? fact('As Black', p2(Y.black.score), `${esc(Y.black.name)}, ${Y.black.n} game${Y.black.n === 1 ? '' : 's'}`) : '') + (Y.rival && Y.rival.n > 1 ? fact('Most games against', Y.rival.n, `${esc(Y.rival.name)}, you scored ${p2(Y.rival.score)}`) : '') : ''}${fact('Practice days', Y.days, `${Y.points} points in this app`)}${fact('Longest streak', Y.streak, 'days in a row at your daily goal')}</div>`;
+  }
   // ---------------- mini-games ----------------
   // Medals: bronze, silver and gold scores for 60 seconds. Reaching bronze is a win.
   const MEDAL = ['bronze', 'silver', 'gold'];
@@ -127,6 +138,7 @@ export function createProgressUI(x) {
     }
   }
 
+  el().addEventListener('change', (e) => { if (e.target.id === 'yr') { S.y = +e.target.value; draw(); } if (e.target.id === 'ysrc') { S.ysrc = e.target.value; draw(); } });
   el().addEventListener('click', (e) => {
     const b = e.target.closest('[data-a],[data-tab]'); if (!b) return;
     if (b.dataset.tab) { S.tab = b.dataset.tab; if (S.G && !S.G.over) { clearInterval(S.tick); } S.G = null; return draw(); }

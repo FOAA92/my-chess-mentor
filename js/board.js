@@ -3,17 +3,35 @@
 const F = 'abcdefgh', S = 40;
 export const GLYPH = { best: '★', only: '!', good: '✓', inacc: '?!', mistake: '?', blunder: '??', missed: '×' };
 
+// Which piece stands on a square, and is it that side's turn?
+const pieceOn = (o, s) => { const fen = o.fen === 'start' ? 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w' : o.fen || ''; const [pl, turn] = fen.split(' '), row = (pl.split('/')[8 - +s[1]] || ''); let f = 0; for (const ch of row) { if (/\d/.test(ch)) { f += +ch; continue; } if (F[f] === s[0]) return { ch, turn: (ch === ch.toUpperCase() ? 'w' : 'b') === (turn || 'w') }; f++; } return null; };
+// Dragging is two taps in one: pick the piece up, tap the square where it is let go. Pages keep their own rules:
+// if the page does not accept the piece (it is not your move, or there is nothing to play), nothing is dragged.
+function dragPieces(svg, B, { squareAt }) {
+  let d = null; const ghost = () => { const p = pieceOn(B.o, d.sq), w = svg.getBoundingClientRect().width / 8, g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('viewBox', '0 0 45 45'); g.setAttribute('class', `dragghost ${p.ch === p.ch.toUpperCase() ? 'pw' : 'pb'}`); g.innerHTML = `<use href="#pc-${p.ch.toLowerCase()}"/>`; const k = d.touch ? 1.7 : 1.12; g.style.width = g.style.height = w * k + 'px'; d.off = d.touch ? w * 0.75 : 0; document.body.appendChild(g); return g; };
+  const move = (x, y) => { d.g.style.left = x + 'px'; d.g.style.top = y - d.off + 'px'; const s = squareAt(x, y); if (s !== d.over) { d.over = s; svg.querySelectorAll('.dropsq').forEach((e) => e.remove()); if (s && (B.o.dots || []).includes(s)) { const [a, b] = B.xy(s), r = document.createElementNS('http://www.w3.org/2000/svg', 'rect'); r.setAttribute('class', 'dropsq'); r.setAttribute('x', a + 1); r.setAttribute('y', b + 1); r.setAttribute('width', 38); r.setAttribute('height', 38); svg.appendChild(r); } } };
+  const end = () => { if (!d) return; if (d.g) d.g.remove(); svg.querySelectorAll('.dropsq').forEach((e) => e.remove()); const u = svg.querySelector(`use[data-sq="${d.sq}"]`); if (u) u.style.opacity = ''; d = null; };
+  svg.addEventListener('pointerdown', (e) => { if (e.button) return; const sq = squareAt(e.clientX, e.clientY), p = sq && pieceOn(B.o, sq); B.dragged = false; d = p && p.turn ? { sq, x: e.clientX, y: e.clientY, id: e.pointerId, touch: e.pointerType !== 'mouse' } : null; });
+  svg.addEventListener('touchmove', (e) => { if (d && e.cancelable) e.preventDefault(); }, { passive: false });   // the page does not scroll while a piece is held
+  addEventListener('pointermove', (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.g) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return; if (B.o.pick !== d.sq && B.onTap) B.onTap(d.sq); if (B.o.pick !== d.sq) { d = null; return; } B.dragged = true; d.g = ghost(); const u = svg.querySelector(`use[data-sq="${d.sq}"]`); if (u) u.style.opacity = 0.25; }
+    move(e.clientX, e.clientY);
+  });
+  addEventListener('pointerup', (e) => { if (!d || e.pointerId !== d.id) return; const { g, sq } = d, s = g && squareAt(e.clientX, e.clientY); end(); if (g) { if (s && s !== sq && B.onTap) B.onTap(s); setTimeout(() => { B.dragged = false; }, 60); } });
+  addEventListener('pointercancel', end);
+}
+
 export class Board {
   constructor(svg, onTap) {
     this.svg = svg; this.onTap = onTap; this.o = { fen: 'start', flip: false };
+    dragPieces(svg, this, { squareAt: (x, y) => this.squareAt(x, y) });
     svg.addEventListener('click', (e) => {
-      const b = svg.getBoundingClientRect();
-      const cx = Math.floor((e.clientX - b.left) / b.width * 8), cy = Math.floor((e.clientY - b.top) / b.height * 8);
-      if (cx < 0 || cx > 7 || cy < 0 || cy > 7) return;
-      const s = this.o.flip ? F[7 - cx] + (cy + 1) : F[cx] + (8 - cy);
-      if (this.onTap) this.onTap(s);
+      if (this.dragged) { this.dragged = false; return; }
+      const s = this.squareAt(e.clientX, e.clientY); if (s && this.onTap) this.onTap(s);
     });
   }
+  squareAt(x, y) { const b = this.svg.getBoundingClientRect(), cx = Math.floor((x - b.left) / b.width * 8), cy = Math.floor((y - b.top) / b.height * 8); return cx < 0 || cx > 7 || cy < 0 || cy > 7 ? null : this.o.flip ? F[7 - cx] + (cy + 1) : F[cx] + (8 - cy); }
   xy(s) { const f = F.indexOf(s[0]), r = +s[1] - 1; return this.o.flip ? [(7 - f) * S, r * S] : [f * S, (7 - r) * S]; }
   // o: {fen, flip, last: 'e2e4', wrong: ['d5'] (red squares), badge: {sq, key}, arrows: ['e2e4'], hl: ['f7'], pick: 'e2', dots: ['e4'], check: 'e8'}
   set(o) { this.o = Object.assign({ flip: this.o.flip }, o); this.draw(); }
@@ -42,7 +60,7 @@ export class Board {
       for (const ch of row) {
         if (/\d/.test(ch)) { f += +ch; continue; }
         const [x, y] = this.xy(F[f] + (8 - ri)), w = ch === ch.toUpperCase();
-        h += `<use href="#pc-${ch.toLowerCase()}" class="${w ? 'pw' : 'pb'}" x="${x + 1.5}" y="${y + 1.5}" width="37" height="37" stroke-linejoin="round"/>`;
+        h += `<use data-sq="${F[f] + (8 - ri)}" href="#pc-${ch.toLowerCase()}" class="${w ? 'pw' : 'pb'}" x="${x + 1.5}" y="${y + 1.5}" width="37" height="37" stroke-linejoin="round"/>`;
         f++;
       }
     });

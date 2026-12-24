@@ -1,6 +1,7 @@
 // My Chess Mentor: Playbooks section. Your own opening books: make several, add chapters (from a template, your
 // Train sets, a PGN, or lines you play on the board), write the plan and the traps, then drill, practise against the
 // computer, and check where your real games left the book.
+import { promotes, askPiece } from './play_table.js';
 import * as PB from './playbooks.js';
 import * as O from './openings.js';
 
@@ -150,11 +151,12 @@ export function createPlaybookUI(x) {
 
   return {
     draw,
-    tap(s) {
+    async tap(s) {
       if (!S.rec) return; const g = S.rec.g, fen = g.fen();
       if (!S.pick || s === S.pick) { S.pick = s === S.pick ? null : ownPiece(fen, s) ? s : null; return drawBoard(); }
       if (!legalTo(fen, S.pick).includes(s)) { S.pick = ownPiece(fen, s) ? s : null; return drawBoard(); }
-      const m = g.move({ from: S.pick, to: s, promotion: 'q' }); S.pick = null; if (m) S.rec.last = m.from + m.to; draw(); masterHint();
+      const from = S.pick, pr = promotes(g, from, s) ? await askPiece(g.turn()) : 'q'; if (!pr || !S.rec || S.rec.g !== g) { S.pick = null; return drawBoard(); }
+      const m = g.move({ from, to: s, promotion: pr }); S.pick = null; if (m) S.rec.last = m.from + m.to; draw(); masterHint();
     },
     key(k) { if (S.line >= 0 && !S.rec && (k === 'ArrowLeft' || k === 'ArrowRight')) { const b = el().querySelector(`[data-a="st"][data-v="${k === 'ArrowLeft' ? -1 : 1}"]`); if (b) b.click(); return true; } return false; },
     state: () => S,

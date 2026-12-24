@@ -3,6 +3,7 @@
 // questions, puzzles, opening lines, and endings against perfect play (Lichess tablebase). Finished lessons come back for
 // review at growing gaps. Units fold; a unit you already know can be tested out. Glossary: data/glossary.json.
 // Progress stays on this device (localStorage mcm.academy.v1).
+import { promotes, askPiece } from './play_table.js';
 import * as Drills from './drills.js';
 const KEY = 'mcm.academy.v1', DAY = 86400000, GAPS = [1, 3, 7, 14, 30, 60];
 const TB = 'https://tablebase.lichess.ovh/standard?fen=';
@@ -78,9 +79,9 @@ export function createAcademy(x) {
     return idx;
   }
   // ---------------- find the move ----------------
-  function myFind(from, to) {
-    const M = A.M, t = M.task, g = new Chess(t.fen), mv = g.move({ from, to, promotion: 'q' }); if (!mv) return show();
-    if (!t.ok.some((u) => u.slice(0, 4) === from + to)) { M.tries++; miss(`${mv.san} is not it. ${M.tries === 1 && t.hint ? t.hint : M.tries > 1 ? 'Show the answer if you are stuck.' : 'Look again.'}`); return show(); }
+  async function myFind(from, to) {
+    const M = A.M, t = M.task, g = new Chess(t.fen), pr = promotes(g, from, to) ? await askPiece(g.turn()) : 'q'; if (A.M !== M || !pr) return show(); const mv = g.move({ from, to, promotion: pr }); if (!mv) return show();
+    if (!t.ok.some((u) => u.slice(0, 4) === from + to && (!u[4] || u[4] === mv.promotion))) { M.tries++; miss(`${mv.san} is not it. ${M.tries === 1 && t.hint ? t.hint : M.tries > 1 ? 'Show the answer if you are stuck.' : 'Look again.'}`); return show(); }
     M.g = g; M.last = from + to; M.msg = `${mv.san}${plain(mv.san) === plain(t.best) ? '' : ` is as good as ${t.best}`}. ${t.why}`; M.right = true; taskDone(!M.miss);
   }
   function showFind() {
@@ -152,8 +153,8 @@ export function createAcademy(x) {
     show();
   }
   async function myTb(from, to) {
-    const M = A.M, g2 = new Chess(M.g.fen()); let mv = g2.move({ from, to, promotion: 'q' }); if (!mv) return show();
-    M.hl = null; M.hist.push(M.g.fen()); M.g.move({ from, to, promotion: 'q' }); M.last = from + to; M.msg = ''; M.mine++; M.busy = true; show();
+    const M = A.M, g2 = new Chess(M.g.fen()), pr = promotes(g2, from, to) ? await askPiece(g2.turn()) : 'q'; if (A.M !== M || !pr) return show(); let mv = g2.move({ from, to, promotion: pr }); if (!mv) return show();
+    M.hl = null; M.hist.push(M.g.fen()); M.g.move({ from, to, promotion: pr }); M.last = from + to; M.msg = ''; M.mine++; M.busy = true; show();
     const g = M.g, task = M.task;
     if (g.in_checkmate()) { M.busy = false; M.msg = `Checkmate in ${M.mine} move${M.mine === 1 ? '' : 's'}.`; return taskDone(!M.miss); }
     if (task.goal === 'draw' && g.in_draw()) { M.busy = false; M.msg = 'Draw: ' + (g.in_stalemate() ? 'stalemate.' : 'not enough material to mate.'); return taskDone(!M.miss); }
@@ -182,6 +183,7 @@ export function createAcademy(x) {
     if (A.M !== M || M.slip) return;
     const mv = uci(M.g, u); if (!mv) return; M.last = mv.from + mv.to;
     if (M.task.goal === 'draw' && M.g.in_draw()) { M.msg = 'Draw: ' + (M.g.in_stalemate() ? 'stalemate.' : 'not enough material to mate.'); return taskDone(!M.miss); }
+    if (M.g.game_over()) { M.slip = true; miss(M.g.in_checkmate() ? 'Checkmate against you. Take back and try another way.' : 'That is a draw, and this one can be won. Take back and try another way.'); return show(); }
     show(); refreshInfo();
   }
   async function oppTb() {

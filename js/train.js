@@ -85,7 +85,7 @@ export function createTrain(x) {
   // Rush: puzzles get harder each time you solve one; three misses or the clock ends it.
   function startRush(min) {
     const rush = { min, solved: 0, strikes: 0, seen: {}, end: Date.now() + min * 60000 }; T.mode = { rush }; startPuzzle('rush');
-    const tick = () => { if (rush.over) return; const left = rush.end - Date.now(), t = $('#rushclock'); if (t) t.textContent = left > 0 ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '0:00'; if (left <= 0) return endRush(); setTimeout(tick, 250); };
+    const tick = () => { if (rush.over) return; if (!T.mode || T.mode.rush !== rush) { rush.over = true; return; } if ($('#s-train').hidden) { rush.over = true; T.mode = null; return; } const left = rush.end - Date.now(), t = $('#rushclock'); if (t) t.textContent = left > 0 ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '0:00'; if (left <= 0) return endRush(); setTimeout(tick, 250); };
     tick();
   }
   function nextRush() { const M = T.mode; if (!M || !M.rush) return; if (M.rush.strikes >= 3 || Date.now() >= M.rush.end) return endRush(); T.mode = { rush: M.rush }; startPuzzle('rush'); }
@@ -224,7 +224,7 @@ export function createTrain(x) {
           <p class="lead">${esc(M.msg || (yourTurn ? 'One move at a time. A wrong move ends it as a miss.' : ''))}</p>
           ${M.done && M.rated ? `<p class="pz-rate">Puzzle rating <b>${r2(P.state.rating)}</b> <span class="${M.delta >= 0 ? 'up' : 'down'}">${sign(M.delta)}</span></p>` : ''}
           ${M.done || M.failed ? `<p class="small">This puzzle: ${p.rating}. Themes: ${esc(p.themes.map((t) => P.THEME_NAMES[t] || t).join(', '))}. <a href="https://lichess.org/training/${esc(p.id)}" target="_blank" rel="noopener">Open on Lichess</a></p>` : ''}
-          <div class="acts">${M.rush ? '' : M.done ? `<button class="p-btn primary" data-a="pz-next">Next puzzle ${icon('chev')}</button>` : `<button class="p-btn accent-outline" data-a="pz-hint">${icon('bulb')}Hint${M.rated ? ' (counts as a miss)' : ''}</button><button class="p-btn ghost" data-a="pz-solve">${icon('eye')}Show the solution</button>`}
+          <div class="acts">${M.rush ? '' : M.done ? `<button class="p-btn primary" data-a="pz-next">Next puzzle ${icon('chev')}</button>` : `<button class="p-btn accent-outline" data-a="pz-hint">${icon('bulb')}Hint${M.rated ? ' (counts as a miss)' : ''}</button><button class="p-btn ghost" data-a="pz-solve">${icon('eye')}Show the solution</button>`}${M.rush ? '<button class="p-btn ghost" data-a="rush-stop">Stop Rush</button>' : ''}
           ${M.rush ? '' : '<button class="p-btn ghost" data-a="pz-quit">Back</button>'}</div></div>`;
       } else if (M && M.type === 'rushend') {
         body = `<div class="card"><span class="p-micro">Rush · ${M.R.min} min</span><h2>${M.R.solved} solved${M.record ? ' · new best' : ''}</h2><p class="lead">Best before: ${M.best}. Misses: ${M.R.strikes} of 3.</p>
@@ -401,6 +401,7 @@ export function createTrain(x) {
     if (a === 'pz-solve') return showSolution();
     if (a === 'pz-quit') { T.mode = null; return show(); }
     if (a === 'rush') return startRush(+v);
+    if (a === 'rush-stop') return endRush();
     if (a === 'lib') return startLib(+b.dataset.i, b.dataset.c, b.dataset.k);
     if (a === 'ln-extend') return extendLine(6);
     if (a === 'lib-fam') { T.famOpen = T.famOpen === v ? null : v; return show(); }

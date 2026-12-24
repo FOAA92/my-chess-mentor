@@ -32,6 +32,7 @@ import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arc
 import { CLASSES as BCLASSES } from './battle_rules.js';
 import { initLayout, sectionShown, reveal } from './layout.js';
 import { createGuide } from './guide.js';
+import { TIMES, parseTime, Clock, clockText, clkTag, canMate, promotes, askPiece, acceptsDraw } from './play_table.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,15 +166,15 @@ document.addEventListener('keydown', (e) => {
 const play = { game: new Chess(), me: 'w', over: true, thinking: false, last: null, pick: null, userFlip: false, level: 4, showEval: false, msg: 'Press New game.', cls: '', btlOn: false, btl: { hp: {}, log: [] } };
 // The game in progress survives a reload (phones reload tabs that use a lot of memory): saved after every move.
 const PLAY_KEY = 'mcm.play_current.v1';
-function savePlay() { try { if (play.over || (!play.game.history().length && !play.btlOn)) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), fen: play.game.fen(), me: play.me, level: play.level, userFlip: play.userFlip, btlOn: !!play.btlOn, btl: play.btl, ranked: play.ranked || null })); } catch (e) { /* not saved */ } }
-(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; let g = new Chess(); if (!g.load_pgn(d.pgn)) { g = new Chess(); if (!d.fen || !g.load(d.fen)) return; } Object.assign(play, { btlOn: !!d.btlOn, btl: d.btl || { hp: {}, log: [] }, game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, ranked: d.ranked || null, msg: d.ranked ? 'Your ranked game is back where you left it.' : 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
+function savePlay() { try { if (play.over || (!play.game.history().length && !play.btlOn)) localStorage.removeItem(PLAY_KEY); else localStorage.setItem(PLAY_KEY, JSON.stringify({ pgn: play.game.pgn(), fen: play.game.fen(), me: play.me, level: play.level, clock: play.clock ? play.clock.save() : null, two: play.two || null, result: null, userFlip: play.userFlip, btlOn: !!play.btlOn, btl: play.btl, ranked: play.ranked || null })); } catch (e) { /* not saved */ } }
+(() => { try { const d = JSON.parse(localStorage.getItem(PLAY_KEY) || 'null'); if (!d) return; let g = new Chess(); if (!g.load_pgn(d.pgn)) { g = new Chess(); if (!d.fen || !g.load(d.fen)) return; } Object.assign(play, { two: d.two || null, clock: d.clock ? Clock.load(d.clock) : null, btlOn: !!d.btlOn, btl: d.btl || { hp: {}, log: [] }, game: g, me: d.me, level: d.level || 4, userFlip: !!d.userFlip, over: false, resume: true, ranked: d.ranked || null, msg: d.ranked ? 'Your ranked game is back where you left it.' : 'Your game is back where you left it.' }); } catch (e) { /* start fresh */ } })();
 // Opponent settings: Stockfish levels, or the human-like opponent (Maia-3) at a rating. Kept on this device.
-const opp = Object.assign({ kind: 'engine', elo: 1200, variety: true, htime: true, start: 'std', persona: 'steady', great: 'great-capablanca', gelo: 2600 }, (() => { try { return JSON.parse(localStorage.getItem('mcm.opponent_play.v1') || '{}'); } catch (e) { return {}; } })());
+const opp = Object.assign({ kind: 'engine', elo: 1200, variety: true, htime: true, start: 'std', persona: 'steady', great: 'great-capablanca', gelo: 2600, tc: 'none', names: ['', ''], turnBoard: true }, (() => { try { return JSON.parse(localStorage.getItem('mcm.opponent_play.v1') || '{}'); } catch (e) { return {}; } })());
 const saveOpp = () => { try { localStorage.setItem('mcm.opponent_play.v1', JSON.stringify(opp)); } catch (e) { /* ignore */ } };
 const maia = new Maia(); let maiaMsg = '', oppSets = [], eloHint = '';
 openingSets().then((x) => { oppSets = x; }).catch(() => {});
 const oppPersona = () => (opp.kind === 'persona' ? Personas.get(opp.persona) || Personas.get('steady') : opp.kind === 'great' ? Personas.get(opp.great) || Personas.greats()[0] || null : null);
-const oppName = () => (opp.kind === 'great' && oppPersona() ? `${oppPersona().name} style (${opp.gelo})` : opp.kind === 'persona' ? oppPersona().name : opp.kind === 'human' ? 'Human-like ' + opp.elo : 'Engine level ' + play.level);
+const oppName = () => (play.two ? play.two[play.me === 'w' ? 1 : 0] : opp.kind === 'two' ? 'Another person' : opp.kind === 'great' && oppPersona() ? `${oppPersona().name} style (${opp.gelo})` : opp.kind === 'persona' ? oppPersona().name : opp.kind === 'human' ? 'Human-like ' + opp.elo : 'Engine level ' + play.level);
 Personas.loadGreats().then(() => { if (sec === 'play') drawPlay(); });
 const GSTR = [[2600, 'Full strength (2600, the top of the model)'], [2200, 'Master (2200)'], [1800, 'Strong club (1800)'], [1500, 'Club (1500)'], [1200, 'Improver (1200)'], [1000, 'Beginner (1000)']];
 function greatsHtml() {
@@ -215,23 +216,24 @@ function coachHtml() {
 function resetCoachTurn() { cst.cands = null; cst.hint = null; cst.arrow = null; }
 function drawPlay() {
   savePlay();
-  if (play.resume) { play.resume = false; if (play.game.turn() !== play.me) setTimeout(() => engineMove(), 400); }
+  if (play.resume) { play.resume = false; if (play.clock && play.game.history().length) setTimeout(() => play.clock.resume(), 1500); if (play.game.turn() !== play.me) setTimeout(() => engineMove(), 400); }
   const g = play.game, h = g.history();
   $('#s-play').innerHTML = `<div class="card"><span class="p-micro">New game</span>
     <div class="fields" style="margin-top:8px">
-      <label class="field"><span class="p-micro">Your colour</span><select class="sel" id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
-      <label class="field"><span class="p-micro">Opponent</span><select class="sel" id="oppkind"><option value="engine" ${opp.kind === 'engine' ? 'selected' : ''}>Computer: engine, levels 1 to 20</option><option value="human" ${opp.kind === 'human' ? 'selected' : ''}>Computer that plays like a person (by rating)</option><option value="great" ${opp.kind === 'great' ? 'selected' : ''}>Famous player (${Personas.greats().length || 17} greats)</option><option value="persona" ${opp.kind === 'persona' ? 'selected' : ''}>Play styles and your simulations</option></select></label>
-      ${opp.kind === 'engine' ? `<label class="field"><span class="p-micro">Engine level</span><select class="sel" id="level">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${i + 1 === play.level ? 'selected' : ''}>Level ${i + 1}${i === 0 ? ' (easiest)' : i === 19 ? ' (full strength)' : ''}</option>`).join('')}</select></label>`
+      <label class="field" ${opp.kind === 'two' ? 'hidden' : ''}><span class="p-micro">Your colour</span><select class="sel" id="color"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select></label>
+      <label class="field"><span class="p-micro">Opponent</span><select class="sel" id="oppkind"><option value="engine" ${opp.kind === 'engine' ? 'selected' : ''}>Computer: engine, levels 1 to 20</option><option value="human" ${opp.kind === 'human' ? 'selected' : ''}>Computer that plays like a person (by rating)</option><option value="two" ${opp.kind === 'two' ? 'selected' : ''}>Another person, on this device</option><option value="great" ${opp.kind === 'great' ? 'selected' : ''}>Famous player (${Personas.greats().length || 17} greats)</option><option value="persona" ${opp.kind === 'persona' ? 'selected' : ''}>Play styles and your simulations</option></select></label>
+      ${opp.kind === 'two' ? `<label class="field"><span class="p-micro">White is</span><input class="sel" id="nmw" maxlength="24" placeholder="White" value="${esc(opp.names[0])}"></label><label class="field"><span class="p-micro">Black is</span><input class="sel" id="nmb" maxlength="24" placeholder="Black" value="${esc(opp.names[1])}"></label>` : opp.kind === 'engine' ? `<label class="field"><span class="p-micro">Engine level</span><select class="sel" id="level">${Array.from({ length: 20 }, (_, i) => `<option value="${i + 1}" ${i + 1 === play.level ? 'selected' : ''}>Level ${i + 1}${i === 0 ? ' (easiest)' : i === 19 ? ' (full strength)' : ''}</option>`).join('')}</select></label>`
         : opp.kind === 'great' ? `<label class="field"><span class="p-micro">Their strength</span><select class="sel" id="gelo">${GSTR.map(([v, t]) => `<option value="${v}" ${+opp.gelo === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`
         : opp.kind === 'persona' ? `<label class="field"><span class="p-micro">Personality</span><select class="sel" id="persona">${Personas.all().filter((x) => x.kind !== 'great').map((x) => `<option value="${esc(x.id)}" ${opp.persona === x.id ? 'selected' : ''}>${esc(x.name)} (${x.elo})</option>`).join('')}</select></label>`
         : `<label class="field"><span class="p-micro">Its rating (600 to 2600)</span><input class="sel" id="elo" type="number" min="600" max="2600" step="10" value="${opp.elo}"></label>`}
-      <label class="field"><span class="p-micro">Game type</span><select class="sel" id="bmode">${BMODES.map(([v, t]) => `<option value="${v}" ${battle.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label class="field"><span class="p-micro">Clock</span><select class="sel" id="tc" ${battle.mode !== 'off' && opp.kind !== 'two' ? 'disabled title="Battle chess is played without a clock"' : ''}>${TIMES.map(([v, t]) => `<option value="${v}" ${opp.tc === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+      ${opp.kind === 'two' ? '' : `<label class="field"><span class="p-micro">Game type</span><select class="sel" id="bmode">${BMODES.map(([v, t]) => `<option value="${v}" ${battle.mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${battle.mode !== 'off' ? `<label class="field"><span class="p-micro">A capture is settled by</span><select class="sel" id="bcontest">${BCONTESTS.map(([v, t]) => `<option value="${v}" ${battle.contest === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="field"><span class="p-micro">Who plays</span><select class="sel" id="bresolve">${BRESOLVE.map(([v, t]) => `<option value="${v}" ${battle.resolve === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <label class="field"><span class="p-micro">Your team</span><select class="sel" id="bteam">${BTEAMS.map(([v, t]) => `<option value="${v}" ${battle.team === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       ${battle.team.startsWith('champ') ? `<figure class="champ-prev"><img src="assets/champions/preview.jpg" alt="The Champions: six Heroic fighters and six Undead skeleton fighters" loading="lazy"><figcaption class="small">Champions HD: 12 fighters made for this app. About ${champMB} downloaded on the first fight, then kept on this device (works offline). Phones may load them more slowly.</figcaption></figure>` : ''}
       <label class="field"><span class="p-micro">His fighting skill</span><select class="sel" id="bfoe">${BFOES.map(([v, t]) => `<option value="${v}" ${battle.foe === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      ${battle.resolve !== 'quick' ? `<label class="field"><span class="p-micro">Fight graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}` : ''}
+      ${battle.resolve !== 'quick' ? `<label class="field"><span class="p-micro">Fight graphics</span><select class="sel" id="bgfx"><option value="auto" ${battle.gfx === 'auto' ? 'selected' : ''}>Automatic (phone level on phones)</option><option value="phone" ${battle.gfx === 'phone' ? 'selected' : ''}>Phone level (light, fast)</option><option value="full" ${battle.gfx === 'full' ? 'selected' : ''}>Full level (shadows, glow, backdrop; for a real graphics card)</option></select></label>` : ''}` : ''}`}
       <label class="field"><span class="p-micro">Start from</span><select class="sel" id="startfrom"><option value="std">The normal start</option><optgroup label="Practise against an opening">${Personas.GYM.map(([n], i) => `<option value="gym:${i}" ${opp.start === 'gym:' + i ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup><optgroup label="Your lines in Train">${oppSets.map((x) => `<option value="${esc(x.id)}" ${opp.start === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup></select></label>
     </div>
     ${opp.kind === 'great' ? greatsHtml() + `<div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
@@ -240,24 +242,25 @@ function drawPlay() {
     <div class="togrow"><button class="p-toggle" role="switch" id="variety" aria-checked="${opp.variety}" aria-label="Opening variety"></button><span>Vary the opening (its first 6 moves are drawn from what players of that rating play, so games differ)</span></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>
     ${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
-    ${battle.mode !== 'off' ? `<p class="small">Battle chess: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, a piece fighting on a square of its own colour gets +10%, and damage carries over to the next fight.${play.btlOn && play.btl.mode === battle.mode ? '' : ' Your choices here start with your next New game.'}</p>` : ''}
-    ${battle.mode !== 'off' && battle.resolve === 'fight' ? `<div class="togrow"><button class="p-toggle" role="switch" id="bask" aria-checked="${battle.ask !== false}" aria-label="Ask me first when he attacks"></button><span>Ask me first when he attacks (play it, or take the quick result)</span></div>` : ''}
-    ${battle.mode !== 'off' ? `<details class="bt-help"><summary>How fights work</summary><p class="small">Keys: A and D or the arrows move, J or Space attack, K block (hold), L dodge, I special. On a phone, the buttons on screen. Block when he swings, dodge his special, hit back while he recovers. You can always let the computer fight for you or skip to the result.</p><ul class="small">${['p', 'n', 'b', 'r', 'q', 'k'].map((t) => `<li><b>${BCLASSES[t].name}:</b> ${BCLASSES[t].hp} health. ${esc(BCLASSES[t].tip)}</li>`).join('')}</ul></details>` : ''}
-    ${battle.mode !== 'off' && battle.contest !== 'fight' ? `<details class="bt-help"><summary>How minigames work</summary><p class="small">A random minigame, 30 seconds, you against the piece you attack (or that attacks you). Win and the capture goes through; lose and the attacker is removed, as in a fight. A tie goes to the attacker. Move by touch and drag, or WASD and the arrows; Dash with the button, Space or J. Power-ups favour whoever is behind. Wounded pieces move a little slower. Practise each one in Arena, Party.</p><ul class="small">${PGAMES.map((g) => `<li><b>${g.name}:</b> ${esc(g.goal)} ${esc(g.how)}</li>`).join('')}</ul></details>` : ''}
-    ${battle.mode === 'arcade' ? `<div class="bx-list">${BEXTRAS.map(([k, n, tip]) => `<div class="togrow"><button class="p-toggle" role="switch" data-bx="${k}" aria-checked="${!!battle.extras[k]}" aria-label="${n}"></button><span><b>${n}.</b> ${tip}</span></div>`).join('')}</div>` : ''}
-    <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn danger" id="resign">Resign</button></div>
+    ${opp.kind === 'two' ? `<div class="togrow"><button class="p-toggle" role="switch" id="turnb" aria-checked="${opp.turnBoard}" aria-label="Turn the board after every move"></button><span>Turn the board after every move, so each player sees it from their own side</span></div>` : ''}
+    ${opp.kind === 'two' ? '' : battle.mode !== 'off' ? `<p class="small">Battle chess: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, a piece fighting on a square of its own colour gets +10%, and damage carries over to the next fight.${play.btlOn && play.btl.mode === battle.mode ? '' : ' Your choices here start with your next New game.'}</p>` : ''}
+    ${opp.kind !== 'two' && battle.mode !== 'off' && battle.resolve === 'fight' ? `<div class="togrow"><button class="p-toggle" role="switch" id="bask" aria-checked="${battle.ask !== false}" aria-label="Ask me first when he attacks"></button><span>Ask me first when he attacks (play it, or take the quick result)</span></div>` : ''}
+    ${opp.kind !== 'two' && battle.mode !== 'off' ? `<details class="bt-help"><summary>How fights work</summary><p class="small">Keys: A and D or the arrows move, J or Space attack, K block (hold), L dodge, I special. On a phone, the buttons on screen. Block when he swings, dodge his special, hit back while he recovers. You can always let the computer fight for you or skip to the result.</p><ul class="small">${['p', 'n', 'b', 'r', 'q', 'k'].map((t) => `<li><b>${BCLASSES[t].name}:</b> ${BCLASSES[t].hp} health. ${esc(BCLASSES[t].tip)}</li>`).join('')}</ul></details>` : ''}
+    ${opp.kind !== 'two' && battle.mode !== 'off' && battle.contest !== 'fight' ? `<details class="bt-help"><summary>How minigames work</summary><p class="small">A random minigame, 30 seconds, you against the piece you attack (or that attacks you). Win and the capture goes through; lose and the attacker is removed, as in a fight. A tie goes to the attacker. Move by touch and drag, or WASD and the arrows; Dash with the button, Space or J. Power-ups favour whoever is behind. Wounded pieces move a little slower. Practise each one in Arena, Party.</p><ul class="small">${PGAMES.map((g) => `<li><b>${g.name}:</b> ${esc(g.goal)} ${esc(g.how)}</li>`).join('')}</ul></details>` : ''}
+    ${opp.kind !== 'two' && battle.mode === 'arcade' ? `<div class="bx-list">${BEXTRAS.map(([k, n, tip]) => `<div class="togrow"><button class="p-toggle" role="switch" data-bx="${k}" aria-checked="${!!battle.extras[k]}" aria-label="${n}"></button><span><b>${n}.</b> ${tip}</span></div>`).join('')}</div>` : ''}
+    <div class="acts"><button class="p-btn primary" id="newgame">${icon('play')}New game</button><button class="p-btn" id="undo">Take back</button><button class="p-btn" id="pflip">Flip</button><button class="p-btn" id="offerdraw" ${play.over || play.btlOn ? 'disabled' : ''}>${play.askDraw ? 'Both agree: draw' : 'Offer a draw'}</button><button class="p-btn danger" id="resign">${play.askResign ? 'Yes, resign' : 'Resign'}</button></div>
     <div class="togrow"><button class="p-toggle" role="switch" id="showeval" aria-checked="${play.showEval}" aria-label="Show the engine's number"></button><span>Show the engine's number (off is better practice)</span></div></div>
     <div class="card" data-win-title="Game"><p class="status ${play.cls}" id="pmsg">${esc(play.msg)}</p>${play.note ? `<p class="small">${esc(play.note)} vs ${esc(oppName())}</p>` : `<p class="small">vs ${esc(oppName())}</p>`}
     ${play.btlOn ? battlePanel(g) : ''}
     ${(() => { const M = play.btlOn && play.btl.moves ? play.btl.moves : h; return `<div class="pmoves">${Array.from({ length: Math.ceil(M.length / 2) }, (_, i) => `<span class="n">${i + 1}.</span><span>${esc(M[2 * i])}</span><span>${esc(M[2 * i + 1] || '')}</span>`).join('')}</div>`; })()}
-    <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 || play.btlOn ? 'disabled' : ''} ${play.btlOn ? 'title="Battle games cannot be reviewed: fights change the position."' : ''}>${icon('knight')}Review this game</button></div></div>${coachHtml()}`;
+    <div class="acts"><button class="p-btn accent-outline" id="toreview" ${h.length < 2 || play.btlOn ? 'disabled' : ''} ${play.btlOn ? 'title="Battle games cannot be reviewed: fights change the position."' : ''}>${icon('knight')}Review this game</button></div></div>${play.two ? '' : coachHtml()}`;
   $('#color').value = play.me;
-  setBars(play.me === 'w' ? 'You' : oppName(), play.me === 'b' ? 'You' : oppName());
+  if (play.two) setBars(play.two[0], play.two[1]); else setBars(play.me === 'w' ? 'You' : oppName(), play.me === 'b' ? 'You' : oppName());
   const v = g.history({ verbose: true }), lm = v[v.length - 1];
   const vd = cst.verdict && cst.verdict.level === 'danger' ? cst.verdict : null;
   board.set({ fen: g.fen(), flip: play.me === 'b' ? !play.userFlip : play.userFlip, last: lm ? lm.from + lm.to : null, pick: play.pick, dots: play.pick ? legalTo(g.fen(), play.pick) : [], check: g.in_check() ? kingOf(g) : null,
     arrows: vd && vd.replyUci ? [vd.replyUci] : cst.arrow ? [cst.arrow] : [], hl: vd ? (vd.hl || []) : coach.on && cst.last ? cst.last.hl.slice(1) : [], marks: arcadeMarks(), wrong: play.btlOn && play.btl.arc ? Object.keys(play.btl.arc.chains) : [] });
-  caption(play.over ? '' : cst.checking ? 'Coach is checking your move.' : vd ? `<span class="k">Careful</span>The cyan arrow is his best answer.` : play.thinking ? (opp.kind !== 'engine' ? 'Your opponent is thinking.' : 'Engine is thinking.') : g.turn() === play.me ? 'Your move: tap a piece, then its square.' : '', !!vd);
+  caption(play.over ? '' : cst.checking ? 'Coach is checking your move.' : vd ? `<span class="k">Careful</span>The cyan arrow is his best answer.` : play.two ? `${g.turn() === 'w' ? play.two[0] : play.two[1]} to move: tap or drag a piece.` : play.thinking ? (opp.kind !== 'engine' ? 'Your opponent is thinking.' : 'Engine is thinking.') : g.turn() === play.me ? 'Your move: tap a piece and its square, or drag it.' : '', !!vd);
   if (!play.showEval) evalBar(null);
 }
 const arcadeMarks = () => { const A = play.btlOn && play.btl.arc; if (!A) return []; return [...(A.cfg.power ? POWER.map((sq) => ({ sq, kind: 'power' })) : []), ...(A.cfg.traps ? A.traps[play.me].map((sq) => ({ sq, kind: 'trap' })) : []), ...Object.keys(A.shield).map((sq) => ({ sq, kind: 'shield' }))]; };
@@ -265,6 +268,7 @@ const kingOf = (g) => { const b = g.board(); for (let r = 0; r < 8; r++) for (le
 function status(t, cls) { play.msg = t; play.cls = cls || ''; const m = $('#pmsg'); if (m) { m.textContent = t; m.className = 'status ' + (cls || ''); } }
 // Points and records for a finished game: score 1, 0.5 or 0 for you.
 function gameXp(score) {
+  if (play.two) return;
   const P = oppPersona(), great = opp.kind === 'great' && P;
   if (play.game.history().length >= 10) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'game', extra: { beatGreat: great && score === 1 ? 1 : 0 } } }));
   if (score === 1) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'win' } }));
@@ -272,15 +276,17 @@ function gameXp(score) {
 }
 function endCheck() {
   const g = play.game; let t = null;
-  if (g.in_checkmate()) t = g.turn() === play.me ? `Checkmate. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} wins.` : 'Checkmate. You win.';
-  else if (g.in_stalemate()) t = 'Stalemate. Draw.'; else if (g.in_threefold_repetition()) t = 'Draw by repetition.';
+  if (play.two) t = g.in_checkmate() ? `Checkmate. ${g.turn() === 'w' ? play.two[1] : play.two[0]} wins.` : null;
+  else if (g.in_checkmate()) t = g.turn() === play.me ? `Checkmate. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} wins.` : 'Checkmate. You win.';
+  if (t) { /* mate */ } else if (g.in_stalemate()) t = 'Stalemate. Draw.'; else if (g.in_threefold_repetition()) t = 'Draw by repetition.';
   else if (g.insufficient_material()) t = 'Draw: not enough material to mate.'; else if (g.in_draw()) t = 'Draw (50-move rule).';
-  if (t) { gameXp(g.in_checkmate() && g.turn() !== play.me ? 1 : g.in_checkmate() ? 0 : 0.5); play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); if (!play.btlOn) keepGame(pgnOf(g), 'play'); }
+  if (t) { if (play.clock) play.clock.pause(); gameXp(g.in_checkmate() && g.turn() !== play.me ? 1 : g.in_checkmate() ? 0 : 0.5); play.over = true; sound.play('end'); status(t, g.in_checkmate() && g.turn() !== play.me ? 'ok' : ''); if (!play.btlOn) keepGame(pgnOf(g), 'play'); }
   return !!t;
 }
 // Practise a playbook chapter: the computer answers with your book's lines while the game is in them, then plays normally.
 function bookNext(hist) { return [...new Set((play.book || []).filter((m) => m.length > hist.length && m.slice(0, hist.length).join(' ') === hist.join(' ')).map((m) => m[hist.length]))]; }
 function practiceBook(lines, color, name) {
+  play.clock = null; play.two = null; endRanked();
   show('play'); play.cast = null; play.game = new Chess(); play.me = color; play.btl = newBattleState(color); play.btlOn = play.btl.on; play.over = false; play.result = null; play.pick = null; play.userFlip = false;
   resetCoachTurn(); cst.last = null; cst.verdict = null; play.book = lines; play.bookOut = false; play.bookName = name;
   play.note = `Practising your playbook: ${name}. The computer answers with your book lines while you stay in them.`; engine.newGame(); drawPlay();
@@ -351,8 +357,11 @@ async function computerSpell(g) {
   B.arc = r.st; B.hp = r.hp; (B.moves ||= []).push(SPELLS[pick[0]].name + (pick[1] ? ' ' + pick[1] : '')); battleNote('His spell. ' + r.note, false); sound.play('heal');
   play.thinking = false; play.game = new Chess(r.fen); battleContinue(); return true;
 }
+// How long the computer may think: all it likes without a clock, about a 25th of what it has left with one.
+const spare = () => (play.clock ? Math.max(60, play.clock.time(play.me === 'w' ? 'b' : 'w') / 25 + play.clock.inc * 500) : 1e9);
 async function engineMove() {
   const g = play.game; if (play.over || g.turn() === play.me) return;
+  if (play.clock && play.clock.run !== g.turn()) { if (g.history().length) play.clock.press(play.me); }
   play.thinking = true; drawPlay(); status(opp.kind !== 'engine' ? 'Your opponent is thinking.' : 'Engine is thinking.');
   const fenB = g.fen(); let u;
   if (play.btlOn && play.btl.arc && await computerSpell(g)) return;
@@ -361,7 +370,7 @@ async function engineMove() {
     if (mine && exp.length && !exp.includes(mine)) { play.bookOut = true; toast(`You left your playbook. Here it plays ${exp.join(' or ')}.`, 'warn'); }
     else { const nx = bookNext(hist); if (nx.length) { const mv = new Chess(fenB).move(nx[Math.floor(Math.random() * nx.length)], { sloppy: true }); if (mv) { await new Promise((r) => setTimeout(r, 500)); u = mv.from + mv.to + (mv.promotion || ''); } } else { play.bookOut = true; toast(`End of your book in ${play.bookName}. From here the computer plays on its own.`, 'info'); } }
   }
-  if (!u) { if (opp.kind !== 'engine') u = await humanMove(g); else u = (await engine.analyse(fenB, { skill: play.level - 1, movetime: 250 + play.level * 40 })).bestmove; }
+  if (!u) { if (opp.kind !== 'engine') u = await humanMove(g); else u = (await engine.analyse(fenB, { skill: play.level - 1, movetime: Math.min(250 + play.level * 40, spare()) })).bestmove; }
   if (!u || play.game !== g || play.over) { play.thinking = false; return; }
   if (play.btlOn && play.btl.arc && !moveAllowed(Chess, play.btl, fenB, u.slice(0, 2), u.slice(2, 4))) {
     const ok = allowedMoves(Chess, play.btl, fenB), V = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -369,7 +378,7 @@ async function engineMove() {
     if (best) u = best.from + best.to + (best.promotion || '');
   }
   if (play.btlOn) { const r = await applyBattle(g, u.slice(0, 2), u.slice(2, 4), u[4]); play.thinking = false; if (!r || r.stop) return; }
-  else g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  else { g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); if (play.clock) play.clock.press(play.me === 'w' ? 'b' : 'w'); }
   play.thinking = false; resetCoachTurn(); cst.verdict = null; cst.last = null;
   const over = endCheck(); if (!over) status('Your move.' + (g.in_check() ? ' You are in check.' : ''));
   drawPlay(); if (play.showEval) evalNow();
@@ -384,46 +393,81 @@ async function humanMove(g) {
   // 1. a player's own book  2. what real players at this rating play in a practice opening  3. the human-like model
   let san = P ? Personas.bookMove(P, hist) : null;
   if (!san && opp.start && opp.start.startsWith('gym:') && hist.length < 20) san = await Personas.explorerMove(g.fen(), elo);
-  if (san) { const t = new Chess(g.fen()), mv = t.move(san, { sloppy: true }); if (mv) { if (opp.htime) await new Promise((r) => setTimeout(r, Math.max(0, 900 + Math.random() * 1500 - (performance.now() - t0)))); return mv.from + mv.to + (mv.promotion || ''); } }
+  if (san) { const t = new Chess(g.fen()), mv = t.move(san, { sloppy: true }); if (mv) { if (opp.htime) await new Promise((r) => setTimeout(r, Math.max(0, Math.min(900 + Math.random() * 1500, spare()) - (performance.now() - t0)))); return mv.from + mv.to + (mv.promotion || ''); } }
   const pred = await maia.predict(fens, elo, elo), pick = P ? Personas.styled(pred, P) : Maia.choose(pred, opp.variety && hist.length < 12);
-  if (opp.htime) { const wait = 1000 + Math.random() * 2000 - (performance.now() - t0); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); }
+  if (opp.htime) { const wait = Math.min(1000 + Math.random() * 2000, spare()) - (performance.now() - t0); if (wait > 0) await new Promise((r) => setTimeout(r, wait)); }
   return pick.uci;
 }
 function maiaProgress(part, got, total) { maiaMsg = `First time only: downloading the ${part === 'model' ? 'opponent model' : 'runtime'} (${(got / 1048576).toFixed(2)} of ${(total / 1048576).toFixed(2)} MB). Kept on this device after that.`; status(maiaMsg); }
 async function evalNow() { const r = await engine.analyse(play.game.fen(), { depth: 10 }); const l = r.lines[0]; evalBar(winPct(l), l ? (l.kind === 'mate' ? '#' + l.value : ((l.value > 0 ? '+' : '') + (l.value / 100).toFixed(2))) : ''); }
 async function checkThenReply(fenB, m) {   // blunder check: hold your move until the coach has looked at it
   if (!(coach.on && coach.check)) return engineMove();
-  const game = play.game; cst.checking = true; play.thinking = true; drawPlay();
+  const game = play.game; cst.checking = true; play.thinking = true; if (play.clock) play.clock.pause(); drawPlay();
   const v = await pc.check(fenB, m.from + m.to + (m.promotion || ''), play.me);
   if (play.game !== game) return;
   cst.checking = false; cst.verdict = v; play.thinking = false;
-  if (v && v.level === 'danger') { drawPlay(); speak(v.text); return; }
+  if (v && v.level === 'danger') { drawPlay(); speak(v.text); return; }   // the clock stands still while you read the warning
   drawPlay(); engineMove();
 }
-function playTap(s) {
+// Two people, one device: after a move the other player is at the board. "me" is always the side to move.
+let turnT;
+function twoMoved() {
+  const g = play.game, side = g.turn(); if (play.clock) play.clock.press(side === 'w' ? 'b' : 'w'); play.askDraw = play.askResign = false;
+  drawPlay(); if (endCheck()) { drawPlay(); return; }
+  clearTimeout(turnT); turnT = setTimeout(() => { if (play.game !== g || play.over) return; twoSide(side); drawPlay(); status(`${side === 'w' ? play.two[0] : play.two[1]} to move.${g.in_check() ? ' Check.' : ''}`); }, opp.turnBoard ? 650 : 0);
+}
+function twoSide(side) { const seen = play.me === 'b' ? !play.userFlip : play.userFlip; play.me = side; play.userFlip = opp.turnBoard ? false : (side === 'b' ? !seen : seen); }
+// The clock on screen, and the flag.
+function drawClock() {
+  const on = sec === 'play' && play.clock, flip = !!board.o.flip;
+  [['#pbTop', flip ? 'w' : 'b'], ['#pbBot', flip ? 'b' : 'w']].forEach(([sel, c]) => { let el = $(sel + ' .clk'); if (!on) { if (el) el.remove(); return; } if (!el) { el = document.createElement('span'); el.className = 'clk'; el.setAttribute('role', 'timer'); $(sel).appendChild(el); } const t = play.clock.time(c), x = clockText(t); if (el.textContent !== x) el.textContent = x; el.classList.toggle('run', play.clock.run === c && !play.over); el.classList.toggle('low', t < 20000 && play.clock.base > 60); });
+  if (!play.clock || play.over) return; const f = play.clock.flag(); if (!f) return;
+  play.clock.pause(); const win = f === 'w' ? 'b' : 'w', draw = !canMate(play.game.fen(), win), nm = (c) => (play.two ? play.two[c === 'w' ? 0 : 1] : c === play.me ? 'You' : 'Your opponent');
+  finishGame(draw ? '1/2-1/2' : win === 'w' ? '1-0' : '0-1', draw ? `Time is up, but the other side cannot give mate. Draw.` : `${nm(f)} ran out of time. ${play.two ? nm(win) + ' wins.' : win === play.me ? 'You win.' : 'You lose.'}`);
+}
+setInterval(drawClock, 100);
+// A game that ends away from the board: time, resignation, agreed draw.
+function finishGame(result, text) {
+  if (play.over) return; if (play.clock) play.clock.pause(); const score = result === '1/2-1/2' ? 0.5 : (result === '1-0') === (play.me === 'w') ? 1 : 0;
+  gameXp(score); play.over = true; play.thinking = false; play.result = result; play.askDraw = play.askResign = false; cst.verdict = null; cst.checking = false; sound.play('end'); if (!play.btlOn && play.game.history().length) keepGame(pgnOf(play.game, result), 'play'); status(text, score === 1 && !play.two ? 'ok' : ''); drawPlay();
+}
+async function offerDraw() {
+  const g = play.game; if (play.over || play.btlOn) return;
+  if (play.two) { if (!play.askDraw) { play.askDraw = true; drawPlay(); return toast('If both of you agree, press it again.', 'info'); } return finishGame('1/2-1/2', 'Draw agreed.'); }
+  if (g.turn() !== play.me || play.thinking) return toast('Offer a draw when it is your move.', 'info');
+  const n = g.history().length; if (play.drawAt != null && n - play.drawAt < 10) return toast('He has just said no. Try again in a few moves.', 'info');
+  const r = await engine.analyse(g.fen(), { depth: 12 }); if (play.game !== g || play.over) return; const w = winPct(r.lines[0]), a = acceptsDraw(play.me === 'w' ? 100 - w : w, n, g.fen());
+  if (a.yes) finishGame('1/2-1/2', a.why); else { play.drawAt = n; toast(a.why, 'warn'); }
+}
+async function playTap(s) {
   const g = play.game; if (play.over || play.thinking || cst.verdict && cst.verdict.level === 'danger' || g.turn() !== play.me) return;
   if (play.cast) { doCast(play.cast, s); return; }
   if (play.pick && s !== play.pick) {
-    const fenB = g.fen();
-    if (play.btlOn) { const from = play.pick; play.pick = null; if (new Chess(fenB).move({ from, to: s, promotion: 'q' }) && !moveAllowed(Chess, play.btl, fenB, from, s)) { toast(play.btl.arc.shield[s] ? 'That piece is shielded by a spell.' : 'That piece is in chains and cannot move.', 'warn'); drawPlay(); return; } if (!new Chess(fenB).move({ from, to: s, promotion: 'q' })) { play.pick = ownPiece(g.fen(), s) ? s : null; drawPlay(); return; } play.thinking = true; applyBattle(g, from, s, 'q').then((r) => { play.thinking = false; if (!r || r.stop) return; cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) engineMove(); }); return; }
-    const m = g.move({ from: play.pick, to: s, promotion: 'q' });
+    const fenB = g.fen(), from0 = play.pick; let pr = 'q';
+    if (promotes(g, from0, s)) { pr = await askPiece(g.turn()); if (play.game !== g || g.fen() !== fenB || play.over) return; if (!pr) { play.pick = null; drawPlay(); return; } play.pick = from0; }
+    if (play.btlOn) { const from = play.pick; play.pick = null; if (new Chess(fenB).move({ from, to: s, promotion: 'q' }) && !moveAllowed(Chess, play.btl, fenB, from, s)) { toast(play.btl.arc.shield[s] ? 'That piece is shielded by a spell.' : 'That piece is in chains and cannot move.', 'warn'); drawPlay(); return; } if (!new Chess(fenB).move({ from, to: s, promotion: 'q' })) { play.pick = ownPiece(g.fen(), s) ? s : null; drawPlay(); return; } play.thinking = true; applyBattle(g, from, s, pr).then((r) => { play.thinking = false; if (!r || r.stop) return; cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) engineMove(); }); return; }
+    const m = g.move({ from: play.pick, to: s, promotion: pr });
     play.pick = null;
+    if (m && play.two) return twoMoved();
     if (m) { cst.verdict = null; cst.arrow = null; drawPlay(); if (!endCheck()) checkThenReply(fenB, m); else if (play.showEval) evalNow(); return; }
   }
   play.pick = ownPiece(g.fen(), s) && play.pick !== s ? s : null; drawPlay();
 }
 $('#s-play').addEventListener('click', async (e) => {
-  const t = e.target.closest('button'); if (!t) return;
+  const t = e.target.closest('button'); if (!t) return; if (t.id !== 'resign' && play.askResign) { play.askResign = false; } if (t.id !== 'offerdraw') play.askDraw = false;
+  if (t.id === 'offerdraw') return offerDraw();
+  if (t.id === 'turnb') { opp.turnBoard = !opp.turnBoard; saveOpp(); if (play.two) twoSide(play.game.turn()); drawPlay(); return; }
   if (t.dataset.great) { opp.great = t.dataset.great; saveOpp(); drawPlay(); return; }
-  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; saveOpp(); endRanked(); play.book = null; play.cast = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; play.btl = newBattleState(play.me); play.btlOn = play.btl.on; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; }
-    status((line ? `Started from: ${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
+  if (t.id === 'newgame') { if (opp.kind === 'great') { try { await Personas.withBook(oppPersona()); } catch (err) { toast('Could not load that player\'s openings. Check the connection.', 'warn'); return; } } const c = $('#color').value; if ($('#level')) play.level = +$('#level').value; if ($('#elo')) { opp.elo = Math.max(600, Math.min(2600, +$('#elo').value || 1200)); } opp.start = $('#startfrom').value; if ($('#nmw')) opp.names = [$('#nmw').value.trim(), $('#nmb').value.trim()]; saveOpp(); if (play.ranked && !play.over && play.game.history().length >= 2) finishGame(play.me === 'w' ? '0-1' : '1-0', 'You left a ranked game: it counts as a loss.'); endRanked(); play.drawAt = null; play.askDraw = play.askResign = false; play.two = opp.kind === 'two' ? [opp.names[0] || 'White', opp.names[1] || 'Black'] : null; play.book = null; play.cast = null; play.game = new Chess(); play.me = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c; { const L0 = startLine(); if (L0) play.me = L0.color; } if (play.two) play.me = 'w'; play.btl = newBattleState(play.me); play.btlOn = !play.two && play.btl.on; play.clock = parseTime(opp.tc) && !play.btlOn ? new Clock(parseTime(opp.tc)) : null; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null; cst.uses = { cands: 0, hints: 0, saves: 0 }; await engine.newGame(); const line = startLine(); play.note = ''; if (line) { play.me = line.color; line.moves.forEach((m) => play.game.move(m, { sloppy: true })); play.note = `Started from: ${line.name}.`; if (play.two) play.me = play.game.turn(); }
+    status(play.two ? `${play.game.turn() === 'w' ? play.two[0] : play.two[1]} to move.` : (line ? `Started from: ${line.name}. ` : '') + (play.game.turn() === play.me ? `You are ${play.me === 'w' ? 'White' : 'Black'}. Your move.` : `You are ${play.me === 'w' ? 'White' : 'Black'}. ${opp.kind !== 'engine' ? 'Your opponent' : 'The engine'} starts.`)); drawPlay(); engineMove(); }
   if (t.id === 'undo' && play.ranked && !play.over) { toast('Ranked game: no take-backs.', 'warn'); return; }
   if (t.id === 'undo' && play.btlOn && !play.over) { toast('Battle game: fights cannot be taken back.', 'warn'); return; }
-  if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); if (g.turn() !== play.me && g.history().length) g.undo(); play.over = false; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
+  if (t.id === 'undo' && !play.thinking) { const g = play.game; if (!g.history().length) return; g.undo(); let nb = 1; if (play.two) twoSide(g.turn()); else if (g.turn() !== play.me && g.history().length) { g.undo(); nb = 2; } if (play.clock) { play.clock.back(nb); if (g.history().length) play.clock.start(g.turn()); else play.clock.pause(); } play.over = false; play.result = null; resetCoachTurn(); cst.verdict = null; cst.last = null; status('Move taken back. Your move.'); drawPlay(); }
   if (t.id === 'pflip') { play.userFlip = !play.userFlip; drawPlay(); }
   if (t.id === 'variety' || t.id === 'htime') { opp[t.id] = !opp[t.id]; saveOpp(); drawPlay(); return; }
   if (t.id === 'delpersona') { Personas.remove(opp.persona); opp.persona = 'steady'; saveOpp(); drawPlay(); return; }
-  if (t.id === 'resign' && !play.over && play.game.history().length) { gameXp(0); play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
+  if (t.id === 'resign' && !play.over && play.game.history().length) { if (!play.askResign) { play.askResign = true; drawPlay(); return toast('Press again to resign.', 'info'); } return finishGame(play.me === 'w' ? '0-1' : '1-0', play.two ? `${play.me === 'w' ? play.two[0] : play.two[1]} resigns. ${play.me === 'w' ? play.two[1] : play.two[0]} wins.` : 'You resigned. Review it to see where it turned.'); }
+  if (t.id === 'showeval' && play.ranked && !play.over) { toast('Ranked game: the engine number stays off until the game ends.', 'warn'); return; }
   if (t.id === 'showeval') { play.showEval = !play.showEval; drawPlay(); if (play.showEval) evalNow(); }
   if (t.id === 'toreview') openReview(pgnOf(play.game), play.me);
   if (t.id === 'bask') { battle.ask = battle.ask === false; saveBattle(); drawPlay(); return; }
@@ -437,7 +481,7 @@ $('#s-play').addEventListener('click', async (e) => {
     if (t.dataset.c === 'cands') { cst.cands = cs; cst.uses.cands++; } else { cst.hint = cs[0] ? cs[0].uci.slice(0, 2) : null; cst.uses.hints++; }
     drawPlay(); return;
   }
-  if (t.dataset.c === 'takeback') { play.game.undo(); cst.verdict = null; cst.uses.saves++; status('Taken back. Find a safer move.'); drawPlay(); return; }
+  if (t.dataset.c === 'takeback') { play.game.undo(); if (play.clock && play.game.history().length) play.clock.start(play.me); cst.verdict = null; cst.uses.saves++; status('Taken back. Find a safer move.'); drawPlay(); return; }
   if (t.dataset.c === 'anyway') { cst.verdict = null; drawPlay(); engineMove(); return; }
   const cb = e.target.closest('[data-cand]'); if (cb) { cst.arrow = cst.arrow === cb.dataset.cand ? null : cb.dataset.cand; drawPlay(); }
 });
@@ -453,6 +497,8 @@ $('#s-play').addEventListener('change', (e) => {
   if (e.target.id === 'bresolve') { battle.resolve = e.target.value; saveBattle(); drawPlay(); return; }
   if (e.target.id === 'bteam') { battle.team = e.target.value; battle.teamPicked = true; saveBattle(); if (play.btl && play.btl.on) { const B2 = newBattleState(play.me); play.btl.pack = B2.pack; } drawPlay(); return; }
   if (e.target.id === 'bgfx') { battle.gfx = e.target.value; saveBattle(); return; }
+  if (e.target.id === 'tc') { opp.tc = e.target.value; saveOpp(); return; }
+  if (e.target.id === 'nmw' || e.target.id === 'nmb') { opp.names = [$('#nmw').value.trim(), $('#nmb').value.trim()]; saveOpp(); return; }
   if (e.target.id === 'oppkind') { opp.kind = e.target.value; saveOpp(); if (opp.kind === 'human') suggestElo(); drawPlay(); }
 });
 function startLine() {
@@ -467,10 +513,13 @@ function startLine() {
 async function suggestElo() { try { const r = await patterns.latestRating(); if (r) { eloHint = `Your latest chess.com ${r.tc} rating is ${r.rating}; about ${r.rating + 100} to ${r.rating + 200} on this scale.`; drawPlay(); } } catch (e) { /* no data */ } }
 if (opp.kind === 'human') setTimeout(suggestElo, 0);
 function pgnOf(g, result) {
-  const c = new Chess(); g.history().forEach((s) => c.move(s));
-  const d = new Date(), eng = oppName();
-  c.header('Event', 'My Chess Mentor', 'Date', `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`, 'White', play.me === 'w' ? 'Me' : eng, 'Black', play.me === 'b' ? 'Me' : eng, 'Result', result || play.result || (c.in_checkmate() ? (c.turn() === 'w' ? '0-1' : '1-0') : c.in_draw() ? '1/2-1/2' : '*'));
-  return c.pgn();
+  const from = g.header().FEN, c = from ? new Chess(from) : new Chess(), H = g.history(), log = play.clock ? play.clock.log : []; H.forEach((s) => c.move(s));
+  const d = new Date(), eng = oppName(), two = play.two;
+  c.header('Event', two ? 'Two players' : 'My Chess Mentor', 'Date', `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`, 'White', two ? two[0] : play.me === 'w' ? 'Me' : eng, 'Black', two ? two[1] : play.me === 'b' ? 'Me' : eng, 'Result', result || play.result || (c.in_checkmate() ? (c.turn() === 'w' ? '0-1' : '1-0') : c.in_draw() ? '1/2-1/2' : '*'));
+  if (play.clock) c.header('TimeControl', `${play.clock.base}+${play.clock.inc}`);
+  if (!log.length || log.length !== H.length || from) return c.pgn();
+  const hd = c.pgn().split('\n').filter((l) => l.startsWith('[')).join('\n'), res = c.header().Result;   // with the time left after each move
+  return hd + '\n\n' + H.map((s, i) => `${i % 2 ? '' : i / 2 + 1 + '. '}${s} {${clkTag(log[i])}}`).join(' ') + ' ' + res;
 }
 
 // ================= REVIEW =================
@@ -842,6 +891,7 @@ function openFromLink() {
 }
 // Play any position from Review against the computer (the opponent you picked in Play).
 function playFrom(fen, me, name) {
+  play.clock = null; play.two = null; endRanked(); if (opp.kind === 'two') { opp.kind = 'engine'; saveOpp(); }
   const g = new Chess(fen); play.game = g; play.me = me || g.turn(); play.book = null; play.btlOn = false; play.over = false; play.result = null; play.pick = null; play.userFlip = false; play.note = name ? `Started from the opening: ${name}.` : 'Started from a position in Review.';
   resetCoachTurn(); cst.last = null; cst.verdict = null; show('play'); status(`${name ? 'From the end of the line' : 'From the review position'}. You are ${play.me === 'w' ? 'White' : 'Black'}. ${g.turn() === play.me ? 'Your move.' : 'The computer moves.'}`); if (g.turn() !== play.me) engineMove();
 }
@@ -861,7 +911,7 @@ $('#say').addEventListener('click', () => {
 // ================= TRAIN (js/train.js) =================
 // Arena: ranked games (no coach, no take-backs, rating in this app) and tournaments between computer players.
 const arena = createArena({ $, esc, icon, toast, caption, board, engine, maia, Maia, boardIntoView: () => boardIntoView(), ratingHint: () => null,
-  startRanked: (elo) => { show('play'); endRanked(); opp.kind = 'human'; opp.elo = elo; opp.start = 'std'; play.ranked = { elo, coach: coach.on }; coach.on = false;
+  startRanked: (elo, tc) => { play.two = null; play.clock = parseTime(tc) ? new Clock(parseTime(tc)) : null; play.showEval = false; show('play'); endRanked(); opp.kind = 'human'; opp.elo = elo; opp.start = 'std'; play.ranked = { elo, coach: coach.on }; coach.on = false;
     play.book = null; play.btlOn = false; play.btl = { hp: {}, log: [] }; play.game = new Chess(); play.me = Math.random() < 0.5 ? 'w' : 'b'; play.over = false; play.result = null; play.pick = null; play.userFlip = false; resetCoachTurn(); cst.last = null; cst.verdict = null;
     play.note = `Ranked game against a human-like ${elo}. No coach, no take-backs.`; engine.newGame(); drawPlay(); status(play.me === 'w' ? 'Ranked game. You are White. Your move.' : 'Ranked game. You are Black.'); if (play.me === 'b') engineMove(); } });
 arena.setSec(() => sec);

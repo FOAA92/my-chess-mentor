@@ -40,7 +40,7 @@ export function scoreText(l) {
 
 function walk(game) {
   const hist = game.history({ verbose: true });
-  const g = new Chess(), fens = [g.fen()], moves = [];
+  const from = game.header().FEN, g = from ? new Chess(from) : new Chess(), fens = [g.fen()], moves = [];
   hist.forEach((m) => { const fb = g.fen(); g.move(m.san); moves.push({ fenBefore: fb, fenAfter: g.fen(), san: m.san, uci: m.from + m.to + (m.promotion || ''), color: m.color, from: m.from, to: m.to }); fens.push(g.fen()); });
   return { g, fens, moves };
 }

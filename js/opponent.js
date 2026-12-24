@@ -71,7 +71,7 @@ export function createOpponent(x) {
     const me = myRecs() || [], a = S.agg(rs), last = {};
     [...rs].filter((r) => r.rated).sort((p, q) => p.t - q.t).forEach((r) => { last[r.tc] = r.me; });
     const tcCount = S.breakdown(rs, 'tc').sort((p, q) => q.n - p.n);
-    const h2h = me.filter((r) => (r.opn || '').toLowerCase() === O.user), hh = S.agg(h2h);
+    const h2h = me.filter((r) => (r.opn || '').toLowerCase() === Data.splitUser(O.user).name.toLowerCase()), hh = S.agg(h2h);
     const tcBar = `<div class="pt-frow">${S.TC.map((t) => `<button class="pt-chip" aria-pressed="${O.tc.includes(t)}" data-o="tc" data-v="${t}">${TCN[t]}</button>`).join('')}<span class="small">${O.tc.length ? '' : 'All time controls'}</span></div>`;
     const summary = `<div class="card"><div class="pt-h"><span class="p-micro">${esc(O.user)}</span><button class="p-btn ghost" data-o="fetch">${icon('refresh')}Update</button><button class="p-btn ghost" data-o="wipe">Remove from this device</button></div>${tcBar}
       <div class="pt-cards" style="margin-top:10px"><div class="pt-card"><span class="p-micro">Games</span><b class="mono">${a.n}</b><span class="small">${a.W} won · ${a.D} drawn · ${a.L} lost</span></div>

@@ -23,7 +23,9 @@ export const FOES = [['match', 'Matches his chess strength'], ['easy', 'Easy'], 
 export const TEAMS = [['heroes', 'Heroes (knights, mages, rangers)'], ['undead', 'Undead (skeleton army)'], ['mine', 'My fighters (made in Arena > My fighters)'], ['champ-heroic', 'Champions HD: you lead the Heroic army (download on first fight)'], ['champ-undead', 'Champions HD: you lead the Undead army (download on first fight)']];
 import * as Fighters from './fighter_kit.js';
 // Your own fighters stand in for your pieces when the team is 'mine' (pieces without one stay Heroes).
-function dress(f, me) { if (battle.team !== 'mine' || f.color !== me) return; const x = Fighters.forPiece(f.type); if (x) { f.pack = x.base; f.look = x; f.label = x.name; } }
+// Which fighters you and the other side field, for fights away from the board (Arena).
+export function packFor(t = battle.team) { const mine = t === 'undead' ? 'b' : t === 'champ-heroic' ? 'cw' : t === 'champ-undead' ? 'cb' : 'w'; return { mine, his: { w: 'b', b: 'w', cw: 'cb', cb: 'cw' }[mine] }; }
+export function dress(f, me) { if (battle.team !== 'mine' || f.color !== me) return; const x = Fighters.forPiece(f.type); if (x) { f.pack = x.base; f.look = x; f.label = x.name; } }
 export { EXTRAS };
 
 // A new game's battle state. me: your colour.

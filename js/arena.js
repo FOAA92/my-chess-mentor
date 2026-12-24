@@ -4,8 +4,9 @@
 // Ratings of the human-like opponents are on the Lichess blitz scale, so yours is too. Stored in mcm.ranked.v1 and
 // mcm.tourney.v1 (per profile).
 import * as Personas from './personas.js';
+import { TIMES } from './play_table.js';
 import { CLASSES } from './battle_rules.js';
-import { battle, gfxLevel } from './battle.js';
+import { battle, gfxLevel, packFor, dress } from './battle.js';
 
 const RK = 'mcm.ranked.v1', TK = 'mcm.tourney.v1', LK = 'mcm.ladder.v1', PK = 'mcm.party.v1';
 import { GAMES as PGAMES } from './party_games.js';
@@ -126,9 +127,9 @@ export function createArena(x) {
   }
   async function ladderFight() {
     const R = S.lad.run || (S.lad.run = { stage: 0, frac: 1 });
-    const myPack = battle.team === 'undead' ? 'b' : 'w', foePack = myPack === 'w' ? 'b' : 'w', foe = LADDER[R.stage];
+    const { mine: myPack, his: foePack } = packFor(), foe = LADDER[R.stage];
     const mk = (side, type, color, pack, frac) => { const max = CLASSES[type].hp * (side === 'att' ? 1.1 : 1); return { side, type, color, pack, max, hp: max * frac, bonuses: side === 'att' ? ['attacker +10%'] : [] }; };
-    const duel = { square: 'e4', att: mk('att', S.lad.me, 'w', myPack, R.frac), def: mk('def', foe, 'b', foePack, 1) };
+    const duel = { square: 'e4', att: mk('att', S.lad.me, 'w', myPack, R.frac), def: mk('def', foe, 'b', foePack, 1) }; dress(duel.att, 'w');
     const skill = 0.3 + R.stage * 0.09;
     let res;
     try { const { runDuel } = await import('./battle_view.js'); res = await runDuel({ duel, you: 'att', skill, gfx: gfxLevel() }); }
@@ -151,6 +152,7 @@ export function createArena(x) {
     return `<div class="card"><span class="p-micro">Your rating in this app · ${n} ranked game${n === 1 ? '' : 's'}</span><h2>${R.rating == null ? 'Not rated yet' : R.rating.toFixed(2)}</h2>
       ${n ? `<p class="small">Wins ${w}, draws ${d}, losses ${n - w - d}. ${n < 20 ? `Provisional: ratings move fast for the first 20 games (${20 - n} to go).` : ''}</p><svg class="p-chart rk" viewBox="0 0 300 84" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="var(--ui-accent)" stroke-width="2"/></svg>` : '<p class="small">Play ranked games to get a rating. It uses the same scale as the human-like opponents (Lichess blitz).</p>'}
       <label class="field" style="max-width:220px;margin-top:10px"><span class="p-micro">Opponent rating</span><input class="inp" type="number" id="rkElo" min="600" max="2600" step="50" value="${Math.max(600, Math.min(2600, Math.round(target / 50) * 50))}"></label>
+      <label class="field" style="max-width:320px;margin-top:10px"><span class="p-micro">Clock</span><select class="sel" id="rkTc">${TIMES.map(([v, t]) => `<option value="${v}" ${(S.tc || '600+0') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="acts"><button class="p-btn primary" data-a="rk-go">${icon('play')}Play a ranked game</button></div>
       <p class="small">Ranked rules: a human-like opponent at the rating you pick, random colour, no coach, no take-backs. Your result changes your rating; normal games never do.</p></div>
       ${n ? `<div class="card"><span class="p-micro">Last games</span><div class="glist">${R.games.slice(0, 15).map((g) => `<div class="grow"><span>${esc(g.opp)}</span><span class="res small">${g.score === 1 ? 'win' : g.score === 0.5 ? 'draw' : 'loss'}</span><span class="s">${g.delta >= 0 ? '+' : ''}${g.delta.toFixed(2)} · ${g.after.toFixed(2)}</span></div>`).join('')}</div></div>` : ''}`;
@@ -232,7 +234,7 @@ export function createArena(x) {
     if (b.dataset.tab) { S.tab = b.dataset.tab; return draw(); }
     if (b.dataset.ent) { const e = pool().find((p) => key(p) === b.dataset.ent), i = S.pick.findIndex((p) => key(p) === b.dataset.ent); if (i >= 0) S.pick.splice(i, 1); else if (S.pick.length < 8) S.pick.push(e); return draw(); }
     const a = b.dataset.a;
-    if (a === 'rk-go') { const elo = Math.max(600, Math.min(2600, +$('#rkElo').value || 1200)); return startRanked(elo); }
+    if (a === 'rk-go') { const elo = Math.max(600, Math.min(2600, +$('#rkElo').value || 1200)); S.tc = $('#rkTc').value; return startRanked(elo, S.tc); }
     if (a === 't-rand') { const P = pool().sort(() => Math.random() - 0.5); S.pick = P.slice(0, 6); return draw(); }
     if (a === 't-new') { makeT(S.pick); S.pick = []; return draw(); }
     if (a === 't-run') { S.run = !S.run; if (S.run) { boardIntoView(); runLoop(); } return draw(); }

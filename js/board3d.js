@@ -71,6 +71,23 @@ export class Board3D {
     this.ray = new THREE.Raycaster(); this.plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     let down = null;
     this.canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    // Dragging a piece: picks it up and follows the hand; letting go is a tap on that square. Anywhere else the drag turns the camera.
+    let held = null; const floor = (e, y) => { const b = this.canvas.getBoundingClientRect(); this.ray.setFromCamera(new THREE.Vector2((e.clientX - b.left) / b.width * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1), this.camera); const p = new THREE.Vector3(); return this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), p); };
+    const free = () => { this.controls.enabled = this.fine; held = null; this.canvas.style.cursor = ''; };
+    this.canvas.addEventListener('pointerdown', (e) => { if (e.button) return; const s = this.pickSquare(e.clientX, e.clientY), ch = s && this.map[s], turn = (this.o.fen || '').split(' ')[1] || 'w'; if (!ch || (ch === ch.toUpperCase() ? 'w' : 'b') !== turn) return; held = { s, x: e.clientX, y: e.clientY, id: e.pointerId }; this.controls.enabled = false; }, true);
+    this.canvas.addEventListener('touchmove', (e) => { if (held && e.cancelable) e.preventDefault(); }, { passive: false });
+    addEventListener('pointermove', (e) => {
+      if (!held || e.pointerId !== held.id) return;
+      if (!held.m) { if (Math.hypot(e.clientX - held.x, e.clientY - held.y) < 7) return; if (this.o.pick !== held.s && this.onTap) this.onTap(held.s); if (this.o.pick !== held.s || this.tweens.length) return free(); held.m = this.meshes[held.s]; down = null; this.canvas.style.cursor = 'grabbing'; }
+      const p = floor(e, 0.25); if (p) { held.m.position.set(Math.max(-4.6, Math.min(4.6, p.x)), 0.25, Math.max(-4.6, Math.min(4.6, p.z))); this.ground(held.m); this.req(); }
+    });
+    addEventListener('pointerup', (e) => {
+      if (!held || e.pointerId !== held.id) return; const { m, s } = held; free(); if (!m) return;
+      const p = m.position, f = Math.floor(p.x + 4), r = Math.floor(4 - p.z) + 1, to = f >= 0 && f < 8 && r >= 1 && r <= 8 ? F[f] + r : null;
+      this.drop = { from: s, m, pos: m.position.clone() }; if (to && to !== s && this.onTap) this.onTap(to);
+      const d = this.drop; this.drop = null; if (d && this.meshes[s] === m && !this.tweens.some((t) => t.m === m)) { this.tweens.push({ m, a: d.pos, b: sqPos(s), t0: performance.now(), dur: 160, lift: 0, motion: 'slide', hits: false }); this.req(); }
+    });
+    addEventListener('pointercancel', () => { if (held && held.m) { held.m.position.copy(sqPos(held.s)); this.ground(held.m); this.req(); } free(); });
     this.canvas.addEventListener('pointerup', (e) => { if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null; if (moved < 8 && dt < 700) { const s = this.pickSquare(e.clientX, e.clientY); if (s && this.onTap) this.onTap(s); } });
     this.canvas.addEventListener('dblclick', () => this.resetView());
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(host);
@@ -253,8 +270,9 @@ export class Board3D {
     moves.forEach(([a, b]) => {
       const m = this.meshes[a]; meshes[b] = m; m.userData.sq = b;
       const hits = !!old[b] && this.opt.capture !== 'none'; if (hits) { blow = sqPos(b).sub(sqPos(a)).normalize(); blowT = dur * (0.8 + Math.min(sqPos(a).distanceTo(sqPos(b)), 6) * 0.07) * 1.45 * (STRIKE - 0.05); }
+      const dr = this.drop && this.drop.from === a && this.drop.m === m ? this.drop : null; if (dr) { this.drop = null; if (hits) blowT = 30; }
       const knight = old[a].toLowerCase() === 'n', dist = sqPos(a).distanceTo(sqPos(b));
-      this.tweens.push({ m, a: sqPos(a), b: sqPos(b), t0, dur: dur * (0.8 + Math.min(dist, 6) * 0.07) * (hits ? 1.45 : 1.1), lift: this.liftFor(knight, dist), motion: this.opt.motion, hits,
+      this.tweens.push({ m, a: dr ? dr.pos : sqPos(a), b: sqPos(b), t0, dur: dr ? 130 : dur * (0.8 + Math.min(dist, 6) * 0.07) * (hits ? 1.45 : 1.1), lift: dr ? 0 : this.liftFor(knight, dist), motion: dr ? 'slide' : this.opt.motion, hits: hits && !dr,
         done: () => { if (old[a] !== nw[b]) { this.pieces.remove(m); const n = this.makePiece(nw[b]); this.face(n, b); n.position.copy(sqPos(b)); n.userData.sq = b; this.pieces.add(n); this.meshes[b] = n; if (this.opt.capture !== 'none') this.burst(b, nw[b] === nw[b].toUpperCase(), 1.4); } } });
     });
     gone.filter((s) => !used.has(s)).forEach((s) => { const m = this.meshes[s]; if (!m) return; const w = old[s] === old[s].toUpperCase(), cap = this.opt.capture;
@@ -265,7 +283,7 @@ export class Board3D {
     this.meshes = meshes; this.req();
   }
   // When the sound of the last move should play: as the piece touches the board.
-  landing(from, to, hit) { const d = this.dur(), k = 0.8 + Math.min(sqPos(from).distanceTo(sqPos(to)), 6) * 0.07; return hit && this.opt.capture !== 'none' ? d * k * 1.45 * (STRIKE - 0.03) : d * k * 1.02; }
+  landing(from, to, hit) { if (this.tweens.some((t) => t.dur === 130)) return 90; const d = this.dur(), k = 0.8 + Math.min(sqPos(from).distanceTo(sqPos(to)), 6) * 0.07; return hit && this.opt.capture !== 'none' ? d * k * 1.45 * (STRIKE - 0.03) : d * k * 1.02; }
   dur() { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return 0; return { slow: 620, normal: 340, fast: 170, off: 0 }[this.opt.anim] ?? 340; }
   finishTweens() {
     this.tweens.forEach((t) => { t.m.position.copy(t.b); this.ground(t.m); this.lean(t, 0); t.done && t.done(); }); this.tweens = [];

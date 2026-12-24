@@ -11,7 +11,7 @@ const keys = () => Object.keys(localStorage).filter(personal);
 const GROUPS = [['mcm.v1', 'Your games and reviews, chess.com username'], ['mcm.puzzles.v1', 'Puzzle rating and history'], ['mcm.academy.v1', 'Academy progress'],
   ['mcm.openings.v1', 'Opening line progress'], ['mcm.openings.user.v1', 'Your imported opening sets'], ['mcm.drills.v1', 'Mistakes deck'], ['mcm.personas.v1', 'Personalities and player simulations'],
   ['mcm.opponent.v1', 'Opponent tab: players looked up'], ['mcm.opponent_play.v1', 'Opponent choice in Play'], ['mcm.patterns.v1', 'My patterns filters'], ['mcm.coach.v1', 'Coach settings'],
-  ['mcm.train.v1', 'Train settings'], ['mcm.board.v1', 'Board look and sound'], ['mcm.battle.v1', 'Battle chess settings'], ['mcm.ladder.v1', 'Fight ladder results'], ['mcm.party.v1', 'Party minigame results'], ['ui-appearance', 'Light or dark appearance']];
+  ['mcm.train.v1', 'Train settings'], ['mcm.board.v1', 'Board look and sound'], ['mcm.battle.v1', 'Battle chess settings'], ['mcm.ladder.v1', 'Fight ladder results'], ['mcm.party.v1', 'Party minigame results'], ['mcm.guide.v1', 'Guide: tours you finished'], ['ui-appearance', 'Light or dark appearance']];
 
 export function meta() {
   let m = null; try { m = JSON.parse(localStorage.getItem(META) || 'null'); } catch (e) { /* new */ }

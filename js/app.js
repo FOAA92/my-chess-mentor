@@ -30,7 +30,8 @@ const PGAMES = Object.values(PGAMES_OBJ);
 import { battle, saveBattle, battleMove, lastStand, skillFor, newBattleState, moveAllowed, allowedMoves, MODES as BMODES, RESOLVE as BRESOLVE, TEAMS as BTEAMS, FOES as BFOES, EXTRAS as BEXTRAS, CONTESTS as BCONTESTS } from './battle.js';
 import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arcade.js';
 import { CLASSES as BCLASSES } from './battle_rules.js';
-import { initLayout, sectionShown } from './layout.js';
+import { initLayout, sectionShown, reveal } from './layout.js';
+import { createGuide } from './guide.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,7 +65,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, get arena() { return arena; }, playTap: (s) => playTap(s), get play() { return play; } };   // for browser tests
+window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, get arena() { return arena; }, playTap: (s) => playTap(s), get play() { return play; }, get guide() { return guide; } };   // for browser tests
 let sec = 'play';
 
 // ---------- player bars: names, captured pieces, material lead; a capture is shown on the board for a moment ----------
@@ -293,6 +294,7 @@ function battleContinue() {
   drawPlay();
 }
 async function applyBattle(g, from, to, promo) {
+  if (battle.contest === 'fight' && battle.resolve === 'fight' && g.moves({ verbose: true }).some((m) => m.from === from && m.to === to && m.captured)) { await guide.firstFight(g.turn() === play.me ? 'You attack his piece.' : 'He attacks your piece.'); if (play.game !== g) return { stop: true }; }
   const B = play.btl, r = await battleMove(Chess, g, from, to, promo, play.me, skillFor(opp, play.level, oppPersona()), B);
   if (!r || play.game !== g) return { stop: true };
   const mine = r.move.color === play.me;
@@ -1116,7 +1118,12 @@ const tip = $('#tip');
 $$('.p-rail-btn[data-tip]').forEach((b) => { b.addEventListener('mouseenter', () => { if (innerWidth <= 640) return; const r = b.getBoundingClientRect(); tip.textContent = b.dataset.tip; tip.style.left = `${r.right + 10}px`; tip.style.top = `${r.top + r.height / 2 - 14}px`; tip.classList.add('on'); }); b.addEventListener('mouseleave', () => tip.classList.remove('on')); });
 
 // ================= start =================
-if (!openFromLink()) show('play');
+// The guide: a welcome with tours on the first visit, the Guide button in the bar, and Show me on every page (js/guide.js).
+const guide = createGuide({ esc, icon, toast, show, reveal, ctx: { play, battle, coach, sec: () => sec, is3d: () => board.is3d, moves: () => play.game.history().length, running: () => !play.over && play.game.history().length > 0,
+  lastMine: () => { const h = play.game.history({ verbose: true }); return h.some((m, i) => m.color === play.me && i >= h.length - 2); }, arrow: (u) => { if (cst.arrow !== u) { cst.arrow = u; if (sec === 'play') drawPlay(); } },
+  pick: (id, v) => { const s = $('#' + id); if (s) { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); } } } });
+$('#guideBtn').addEventListener('click', () => guide.open()); $('#showme').addEventListener('click', () => guide.page(sec));
+if (!openFromLink()) { show('play'); guide.welcome(); }
 window.addEventListener('hashchange', openFromLink);
 updateBadge();
 engine.ready.then(() => { if (play.over && !play.game.history().length) status('Engine ready. Press New game.'); }).catch(() => status('The engine could not start in this browser.', 'bad'));

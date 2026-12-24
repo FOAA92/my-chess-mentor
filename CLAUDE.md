@@ -247,6 +247,12 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   picture), _back.jpg (only for Sharp), _light.hdr (what shines up from below is the table). Method and targets: FLOW
   My-Chess-Mentor/Realistic-Board. Fill lamps must not mirror into the player view (the hall's moon did). Camera Seated shows the room.
   LIVE 2026-12-23: new visitors and new profiles start on study_dusk; people who used the app before keep their look (boardview.js, OLD_START).
+- Guide (2026-12-23, Remy: "highlighted on the screen where I could go ... guide me step by step"): js/guide.js. Welcome on the first
+  visit (not from a shared link), Guide button in the bar, Show me in every page header. TOURS = 8 tours of 5 to 7 steps; a step names the
+  real element (sel), what it waits for (do: click, change, move, look) and when to leave it out (skip). The engine finds the element
+  again every 120 ms, reopens closed windows (layout.js reveal), brings it back into view and never dead ends. Progress in mcm.guide.v1.
+  A one-time card with the fight controls comes before the first fight. WHEN A PAGE CHANGES (ids, data-tab, new option): update its step,
+  then walk every tour on desktop and phone: python3 tools/walk_guide.py (local server on port 8765, Playwright).
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

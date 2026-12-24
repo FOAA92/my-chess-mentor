@@ -117,6 +117,11 @@ export function initLayout(sections, headerRight) {
   menu.addEventListener('change', (e) => { const k = e.target.dataset.wmk; if (!k || !current) return; conf(current.id.replace(/^s-/, '')).w[k].closed = !e.target.checked; relayout(current); });
   menu.addEventListener('click', (e) => { const b = e.target.closest('[data-wml]'); if (b && current) layoutPreset(current, b.dataset.wml); });
 }
+// The guide needs a window that was closed or folded: open it again.
+export function reveal(el) {
+  const card = el.closest('.win'); if (!card) return false; const s = card.closest('.sec-view'), w = conf(s.id.replace(/^s-/, '')).w[card.dataset.win]; if (!w || !(w.closed || w.min)) return false;
+  w.closed = false; w.min = false; relayout(s); return true;
+}
 export function sectionShown(section) { arrange(section); }
 // Profiles swap localStorage; read again after a switch.
 export function reload() { L = read(); }

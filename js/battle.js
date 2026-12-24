@@ -8,7 +8,7 @@ import { GAMES } from './party_games.js';
 import { newArcade, allowed, track, tick, springTrap, arcadeDuel, checkers, editFen, removeSquare, EXTRAS } from './battle_arcade.js';
 
 const KEY = 'mcm.battle.v1';
-export const battle = Object.assign({ mode: 'off', contest: 'fight', resolve: 'fight', gfx: 'auto', team: 'champ-heroic', foe: 'match', extras: { spells: true, traps: true, power: true, shifters: true, laststand: true } },
+export const battle = Object.assign({ mode: 'off', contest: 'fight', resolve: 'fight', gfx: 'auto', team: 'champ-heroic', foe: 'match', ask: true, extras: { spells: true, traps: true, power: true, shifters: true, laststand: true } },
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 // Champions HD became the default team (Remy 2026-12-21). Players still on the old default move over once;
 // anyone who picks a team after this keeps their pick (teamPicked).
@@ -36,19 +36,19 @@ export function newBattleState(me) {
 }
 const pct = (x) => (x * 100).toFixed(2) + '%';
 
-async function fight(duel, youSide, skill) {
+async function fight(duel, youSide, skill, resolve = battle.resolve) {
   if (battle.contest === 'party' || (battle.contest === 'mix' && Math.random() < 0.5)) {
     const pskill = [youSide === 'att' ? 0.6 : skill, youSide === 'att' ? skill : 0.6];
-    if (battle.resolve !== 'quick') {
-      try { const { runParty } = await import('./party.js'); return await runParty({ you: battle.resolve === 'fight' ? youSide : null, skill, att: duel.att, def: duel.def, square: duel.square, lowGfx: gfxLevel() === 'phone' }); }
+    if (resolve !== 'quick') {
+      try { const { runParty } = await import('./party.js'); return await runParty({ you: resolve === 'fight' ? youSide : null, skill, att: duel.att, def: duel.def, square: duel.square, lowGfx: gfxLevel() === 'phone' }); }
       catch (e) { /* fall back to the instant result */ }
     }
     const { simulate, GAMES } = await import('./party_games.js'), ids = Object.keys(GAMES), game = ids[(Math.random() * ids.length) | 0];
     const r = simulate(game, pskill[0], pskill[1], (Math.random() * 1e9) | 0, [duel.att.frac, duel.def.frac]);
     return { winner: r.winner, left: (r.winner === 'att' ? duel.att.frac : duel.def.frac) ?? 1, scores: r.scores, game };
   }
-  if (battle.resolve !== 'quick') {
-    try { const { runDuel } = await import('./battle_view.js'); return await runDuel({ duel, you: battle.resolve === 'fight' ? youSide : null, skill, gfx: gfxLevel() }); }
+  if (resolve !== 'quick') {
+    try { const { runDuel } = await import('./battle_view.js'); return await runDuel({ duel, you: resolve === 'fight' ? youSide : null, skill, gfx: gfxLevel() }); }
     catch (e) { /* no 3D: fall back to the instant result */ }
   }
   return autoDuel(duel.att, duel.def, youSide === 'att' ? 0.6 : skill, youSide === 'att' ? skill : 0.6, (Math.random() * 1e9) | 0);
@@ -64,7 +64,7 @@ export function allowedMoves(ChessCtor, B, fen) { const all = new ChessCtor(fen)
 
 // One move in a battle game. B: battle state (changed in place). Returns { kind: 'normal' | 'won' | 'lost' | 'kingfell',
 // move, fen (when the position was rebuilt), notes }.
-export async function battleMove(ChessCtor, g, from, to, promotion, me, skill, B) {
+export async function battleMove(ChessCtor, g, from, to, promotion, me, skill, B, resolve) {
   const fenB = g.fen(), probe = new ChessCtor(fenB), mv = probe.move({ from, to, promotion });
   if (!mv) return null;
   const notes = [];
@@ -73,7 +73,7 @@ export async function battleMove(ChessCtor, g, from, to, promotion, me, skill, B
     let duel = setupDuel(mv, B.hp);
     if (B.arc) duel = arcadeDuel(B.arc, fenB, mv, duel, CLASSES);
     duel.att.pack = B.pack[duel.att.color]; duel.def.pack = B.pack[duel.def.color]; dress(duel.att, me); dress(duel.def, me);
-    const res = await fight(duel, mv.color === me ? 'att' : 'def', skill);
+    const res = await fight(duel, mv.color === me ? 'att' : 'def', skill, resolve);
     const A = CLASSES[mv.piece].name, D = CLASSES[mv.captured].name, how = res.game ? `${GAMES[res.game].name} (${Math.max(...res.scores)} to ${Math.min(...res.scores)}${res.scores[0] === res.scores[1] ? ', tie goes to the attacker' : ''})` : 'the fight';
     if (res.winner !== 'att') {
       const L = lostAttack(fenB, mv, B.hp, res.left);

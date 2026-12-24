@@ -104,7 +104,7 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
     hub.hidden = false; const f = hub.querySelector('.gd-tour.next') || hub.querySelector('.gd-tour'); if (f) f.focus({ preventScroll: true });
   }
   function closeHub() { if (hub.hidden) return; hub.hidden = true; S.seen = true; save(); if (back && back.focus && document.contains(back)) back.focus({ preventScroll: true }); }
-  hub.addEventListener('click', (e) => { const t = e.target.closest('[data-tour]'); if (t) { closeHub(); return start(t.dataset.tour); } if (e.target.closest('[data-g="close"]') || e.target === hub) closeHub(); });
+  hub.addEventListener('click', (e) => { if (hub.classList.contains('must')) return; const t = e.target.closest('[data-tour]'); if (t) { closeHub(); return start(t.dataset.tour); } if (e.target.closest('[data-g="close"]') || e.target === hub) closeHub(); });
 
   // ---------- running a tour ----------
   function start(id) { T = TOURS.find((t) => t.id === id); if (!T) return; S.seen = true; save(); hub.hidden = true; trail = []; root.hidden = false; document.body.classList.add('guiding'); enter(0, 1); }
@@ -131,7 +131,7 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
     draw(); place(); calm = Date.now() + 250; clearInterval(timer); let n = 0, opened = false; const t0 = Date.now();
     const tick = () => {
       if (my !== token || !step) return;
-      if (document.querySelector('#battle')) { root.style.visibility = 'hidden'; return; } root.style.visibility = '';
+      if (document.querySelector('#battle, #party')) { root.style.visibility = 'hidden'; return; } root.style.visibility = '';
       let L = find();
       if (L.length && !visible(L[0]) && reveal) { reveal(L[0]); L = find(); }             // its window was closed or folded: open it
       if ((!L.length || !visible(L[0])) && step.open && !opened) { const o = document.querySelector(step.open); if (o) { opened = true; o.click(); } }
@@ -214,8 +214,8 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
   addEventListener('scroll', () => { if (step) place(); }, { capture: true, passive: true });
   // While a tour runs, single-key shortcuts stay quiet (they would jump to another page) and Esc leaves the guide.
   addEventListener('keydown', (e) => {
-    if (!hub.hidden) { if (e.key === 'Escape') { e.stopImmediatePropagation(); closeHub(); } if (e.key === 'Tab') trap(e, hub); else if (e.key.length === 1 && e.key !== ' ') e.stopImmediatePropagation(); return; }
-    if (root.hidden || document.querySelector('#battle')) return;
+    if (!hub.hidden) { if (e.key === 'Escape') { e.stopImmediatePropagation(); if (hub.classList.contains('must')) hub.querySelector('[data-f="quick"]').click(); else closeHub(); } if (e.key === 'Tab') trap(e, hub); else if (e.key.length === 1 && e.key !== ' ') e.stopImmediatePropagation(); return; }
+    if (root.hidden || document.querySelector('#battle, #party')) return;
     if (e.key === 'Escape') { e.stopImmediatePropagation(); return root.classList.contains('end') ? stop() : quit(); }
     if (!/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '') && ((e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.metaKey) || /^Arrow|Home|End/.test(e.key))) e.stopImmediatePropagation();
   }, true);
@@ -235,5 +235,17 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
       hub.addEventListener('click', on); b.focus({ preventScroll: true });
     });
   }
-  return { open: () => openHub(false), welcome: () => { if (!S.seen) openHub(true); }, page: (s) => start(PAGE[s] === 'first' && c.battle.mode !== 'off' ? 'battle' : PAGE[s] || 'first'), start, stop, firstFight, get state() { return { tour: T && T.id, i, step, S, hub: !hub.hidden }; } };
+  // He attacks one of your pieces: say so, and let the person choose. Resolves { quick, never }.
+  function attacked({ his, yours, sq, game }) {
+    stop(); const what = game === 'fight' ? 'a fight' : game === 'party' ? 'a minigame' : 'a fight or a minigame';
+    return new Promise((res) => {
+      hub.innerHTML = `<div class="gd-panel small"><h2 id="gdh-t">He attacks your ${esc(yours)} on ${esc(sq)}</h2><p class="gd-sub">His ${esc(his)} wants that square. ${what.charAt(0).toUpperCase() + what.slice(1)} decides it: win, and your ${esc(yours)} stays.</p>
+        <label class="gd-ask"><input type="checkbox" data-never> Do not ask again (you can turn this back on under Game type)</label>
+        <div class="gd-foot"><button class="p-btn ghost" data-f="quick">Just give me the result</button><button class="p-btn primary" data-f="go">${icon('shield')}Defend it</button></div></div>`;
+      const from = Date.now() + 450; hub.hidden = false; hub.classList.add('must');
+      const on = (e) => { const b = e.target.closest('[data-f]'); if (!b || Date.now() < from) return; const never = hub.querySelector('[data-never]').checked; hub.hidden = true; hub.classList.remove('must'); hub.removeEventListener('click', on); res({ quick: b.dataset.f === 'quick', never }); };
+      hub.addEventListener('click', on); hub.querySelector('[data-f="go"]').focus({ preventScroll: true });
+    });
+  }
+  return { attacked, open: () => openHub(false), welcome: () => { if (!S.seen) openHub(true); }, page: (s) => start(PAGE[s] === 'first' && c.battle.mode !== 'off' ? 'battle' : PAGE[s] || 'first'), start, stop, firstFight, get state() { return { tour: T && T.id, i, step, S, hub: !hub.hidden }; } };
 }

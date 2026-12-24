@@ -262,6 +262,8 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   jade_palace, brass_lounge. New shapes tall and club in js/piece_shapes.js (Prof = lathe profile; parts marked alt take the other side's
   material). Scanned rooms from Poly Haven HDRIs: tools/build_scanned_rooms.py; put the RIGS lamps where the photo's windows are.
   OLDER in board_styles.js: what goes under "Older looks" in Look and feel. New looks must be realistic; do not add to the older ones.
+  When the computer captures, guide.attacked() asks first (play it, or quick result; battle.ask); two contests in a row used to start by
+  themselves. The board plays every move sound: never add sound.play for a move in app.js.
   Guide: the last card never puts a "go on" button where Next was, and ignores presses for 0.7 s.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.

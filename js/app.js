@@ -241,6 +241,7 @@ function drawPlay() {
     <div class="togrow"><button class="p-toggle" role="switch" id="htime" aria-checked="${opp.htime}" aria-label="Human thinking time"></button><span>Take a human pause before moving (1 to 3 seconds)</span></div>
     ${maiaMsg ? `<p class="small">${esc(maiaMsg)}</p>` : ''}` : ''}
     ${battle.mode !== 'off' ? `<p class="small">Battle chess: the board follows normal chess, but every capture is a fight. Win it and the capture happens; lose it and your attacking piece is gone and the turn passes. The attacker gets +10% health, a piece fighting on a square of its own colour gets +10%, and damage carries over to the next fight.${play.btlOn && play.btl.mode === battle.mode ? '' : ' Your choices here start with your next New game.'}</p>` : ''}
+    ${battle.mode !== 'off' && battle.resolve === 'fight' ? `<div class="togrow"><button class="p-toggle" role="switch" id="bask" aria-checked="${battle.ask !== false}" aria-label="Ask me first when he attacks"></button><span>Ask me first when he attacks (play it, or take the quick result)</span></div>` : ''}
     ${battle.mode !== 'off' ? `<details class="bt-help"><summary>How fights work</summary><p class="small">Keys: A and D or the arrows move, J or Space attack, K block (hold), L dodge, I special. On a phone, the buttons on screen. Block when he swings, dodge his special, hit back while he recovers. You can always let the computer fight for you or skip to the result.</p><ul class="small">${['p', 'n', 'b', 'r', 'q', 'k'].map((t) => `<li><b>${BCLASSES[t].name}:</b> ${BCLASSES[t].hp} health. ${esc(BCLASSES[t].tip)}</li>`).join('')}</ul></details>` : ''}
     ${battle.mode !== 'off' && battle.contest !== 'fight' ? `<details class="bt-help"><summary>How minigames work</summary><p class="small">A random minigame, 30 seconds, you against the piece you attack (or that attacks you). Win and the capture goes through; lose and the attacker is removed, as in a fight. A tie goes to the attacker. Move by touch and drag, or WASD and the arrows; Dash with the button, Space or J. Power-ups favour whoever is behind. Wounded pieces move a little slower. Practise each one in Arena, Party.</p><ul class="small">${PGAMES.map((g) => `<li><b>${g.name}:</b> ${esc(g.goal)} ${esc(g.how)}</li>`).join('')}</ul></details>` : ''}
     ${battle.mode === 'arcade' ? `<div class="bx-list">${BEXTRAS.map(([k, n, tip]) => `<div class="togrow"><button class="p-toggle" role="switch" data-bx="${k}" aria-checked="${!!battle.extras[k]}" aria-label="${n}"></button><span><b>${n}.</b> ${tip}</span></div>`).join('')}</div>` : ''}
@@ -294,15 +295,19 @@ function battleContinue() {
   drawPlay();
 }
 async function applyBattle(g, from, to, promo) {
-  if (battle.contest === 'fight' && battle.resolve === 'fight' && g.moves({ verbose: true }).some((m) => m.from === from && m.to === to && m.captured)) { await guide.firstFight(g.turn() === play.me ? 'You attack his piece.' : 'He attacks your piece.'); if (play.game !== g) return { stop: true }; }
-  const B = play.btl, r = await battleMove(Chess, g, from, to, promo, play.me, skillFor(opp, play.level, oppPersona()), B);
+  const cap = battle.resolve === 'fight' && g.moves({ verbose: true }).find((m) => m.from === from && m.to === to && m.captured); let resolve = battle.resolve;
+  if (cap && cap.color !== play.me && battle.ask !== false) {   // he attacks: never drop anyone into a fight or a minigame without asking (Remy 2026-12-23)
+    drawPlay(); const a = await guide.attacked({ his: BCLASSES[cap.piece].name.toLowerCase(), yours: BCLASSES[cap.captured].name.toLowerCase(), sq: to, game: battle.contest }); if (play.game !== g) return { stop: true };
+    if (a.never) { battle.ask = false; saveBattle(); } if (a.quick) resolve = 'quick';
+  }
+  if (cap && resolve === 'fight' && battle.contest === 'fight') { await guide.firstFight(cap.color === play.me ? 'You attack his piece.' : 'He attacks your piece.'); if (play.game !== g) return { stop: true }; }
+  const B = play.btl, r = await battleMove(Chess, g, from, to, promo, play.me, skillFor(opp, play.level, oppPersona()), B, resolve);
   if (!r || play.game !== g) return { stop: true };
   const mine = r.move.color === play.me;
   (play.btl.moves ||= []).push(r.move.san + (r.kind === 'lost' || r.kind === 'kingfell' ? ' (lost)' : r.kind === 'trap' ? ' (trap)' : r.move.captured ? ' (won)' : ''));
   r.notes.forEach((t) => battleNote(t, r.kind === 'won' || r.kind === 'normal' ? mine : !mine));
   if (r.kind === 'kingfell') { battleOver(mine, mine ? 'Your king fell in battle.' : 'His king fell in battle.'); return { stop: true }; }
   if (r.kind === 'lost' || r.kind === 'trap') { play.game = new Chess(r.fen); battleContinue(); return { stop: true }; }
-  sound.play(r.move.captured ? 'capture' : 'move');
   if (B.arc && B.arc.cfg.laststand && g.in_checkmate()) {
     const L = await lastStand(Chess, g.fen(), play.me, skillFor(opp, play.level, oppPersona()), B);
     if (play.game !== g) return { stop: true };
@@ -421,6 +426,7 @@ $('#s-play').addEventListener('click', async (e) => {
   if (t.id === 'resign' && !play.over && play.game.history().length) { gameXp(0); play.over = true; play.result = play.me === 'w' ? '0-1' : '1-0'; status('You resigned. Review it to see where it turned.'); keepGame(pgnOf(play.game, play.me === 'w' ? '0-1' : '1-0'), 'play'); drawPlay(); }
   if (t.id === 'showeval') { play.showEval = !play.showEval; drawPlay(); if (play.showEval) evalNow(); }
   if (t.id === 'toreview') openReview(pgnOf(play.game), play.me);
+  if (t.id === 'bask') { battle.ask = battle.ask === false; saveBattle(); drawPlay(); return; }
   if (t.dataset.bx) { battle.extras[t.dataset.bx] = !battle.extras[t.dataset.bx]; saveBattle(); if (play.over || !play.game.history().length) { play.btl = newBattleState(play.me); play.btlOn = play.btl.on; } drawPlay(); return; }
   if (t.dataset.spell) { const k = t.dataset.spell; if (play.cast === k) play.cast = null; else if (SPELLS[k].target === 'none') { doCast(k, null); return; } else play.cast = k; play.pick = null; drawPlay(); return; }
   if (t.dataset.ct && play.ranked && !play.over) { toast('Ranked game: the coach stays off until the game ends.', 'warn'); return; }

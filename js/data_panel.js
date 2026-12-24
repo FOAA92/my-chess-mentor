@@ -10,7 +10,7 @@ const META = 'mcm.profiles.v1', BUNDLE = 'mcm.bundle.';
 const personal = (k) => (k.startsWith('mcm.') && k !== META && !k.startsWith(BUNDLE)) || k === 'ui-appearance';
 const keys = () => Object.keys(localStorage).filter(personal);
 const GROUPS = [['mcm.v1', 'Your games and reviews, chess.com username'], ['mcm.analysis.v1', 'Analysis board and saved boards'], ['mcm.puzzles.v1', 'Puzzle rating and history'], ['mcm.academy.v1', 'Academy progress'],
-  ['mcm.openings.v1', 'Opening line progress'], ['mcm.openings.user.v1', 'Your imported opening sets'], ['mcm.drills.v1', 'Mistakes deck'], ['mcm.personas.v1', 'Personalities and player simulations'],
+  ['mcm.openings.v1', 'Opening line progress'], ['mcm.openings.user.v1', 'Your imported opening sets'], ['mcm.drills.v1', 'Mistakes deck'], ['mcm.endgames.v1', 'Endgame drills'], ['mcm.daily.v1', 'Daily sessions'], ['mcm.personas.v1', 'Personalities and player simulations'],
   ['mcm.opponent.v1', 'Opponent tab: players looked up'], ['mcm.opponent_play.v1', 'Opponent choice in Play'], ['mcm.patterns.v1', 'My patterns filters'], ['mcm.coach.v1', 'Coach settings'],
   ['mcm.train.v1', 'Train settings'], ['mcm.board.v1', 'Board look and sound'], ['mcm.battle.v1', 'Battle chess settings'], ['mcm.ladder.v1', 'Fight ladder results'], ['mcm.party.v1', 'Party minigame results'], ['mcm.guide.v1', 'Guide: tours you finished'], ['ui-appearance', 'Glow, glass and colour-blind setting']];
 
@@ -62,7 +62,7 @@ export function createDataPanel(x) {
     try { S.est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; S.persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; } catch (e) { /* not supported */ }
     draw(); offline();
   }
-  const offline = async () => { S.off = await Offline.status(); if (!el().hidden) draw(); }; window.addEventListener('mcm:offline', () => { if (!el().hidden) offline(); });
+  const offline = async () => { S.off = await Offline.status(); const f = document.activeElement; if (!el().hidden && !(f && f.tagName === 'INPUT' && el().contains(f))) draw(); }; window.addEventListener('mcm:offline', () => { if (!el().hidden) offline(); });
   function draw() {
     const m = meta(), cur = m.list.find((p) => p.id === m.active), snap = snapshot(), mine = usersOf(snap);
     const rows = GROUPS.filter(([k]) => snap[k] != null).map(([k, t]) => `<div class="grow"><span>${esc(t)}</span><span class="s">${kb(bytes(snap[k]))}</span></div>`).join('');

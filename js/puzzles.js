@@ -32,7 +32,25 @@ export function rate(p, won) {
   state.seen[p.id] = won ? 1 : -1; state.recent.unshift({ id: p.id, r: p.rating, won, d: delta, t: Date.now() }); state.recent = state.recent.slice(0, 50); save();
   return delta;
 }
+export const target = (level) => (level === 'easy' ? state.rating - 200 : level === 'hard' ? state.rating + 200 : /^\d+$/.test(level) ? +level : state.rating);
 export function solvedToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return state.recent.filter((x) => x.t >= d.getTime()); }
+
+// Skills: a rating of its own for each kind of tactic, moved by the first try at every puzzle, so weak spots show.
+export const SKILLS = {
+  mate: ['Checkmates', ['mateIn1', 'mateIn2', 'mateIn3', 'mateIn4', 'backRankMate', 'smotheredMate', 'mate']], double: ['Forks and double attacks', ['fork', 'discoveredAttack', 'doubleCheck']],
+  lines: ['Pins and skewers', ['pin', 'skewer', 'xRayAttack']], loose: ['Loose and trapped pieces', ['hangingPiece', 'trappedPiece', 'capturingDefender']],
+  deep: ['Sacrifices and quiet ideas', ['sacrifice', 'deflection', 'attraction', 'interference', 'intermezzo', 'clearance', 'quietMove']], guard: ['Defending', ['defensiveMove', 'equality']],
+  ends: ['Endings and promotion', ['endgame', 'rookEndgame', 'pawnEndgame', 'queenEndgame', 'bishopEndgame', 'knightEndgame', 'zugzwang', 'promotion', 'advancedPawn']] };
+export const skillsOf = (p) => Object.keys(SKILLS).filter((k) => SKILLS[k][1].some((t) => p.themes.includes(t)));
+export function skill(p, won) {
+  const S = (state.skills ||= {}), d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  skillsOf(p).forEach((k) => { const s = (S[k] ||= { r: state.rating, s: state.rating, n: 0, h: [] }), K = s.n < 15 ? 40 : 24, E = 1 / (1 + 10 ** ((p.rating - s.r) / 400)); s.r += K * ((won ? 1 : 0) - E); s.n++; const l = s.h[s.h.length - 1]; if (l && l[0] === day) l[1] = +s.r.toFixed(2); else s.h.push([day, +s.r.toFixed(2)]); s.h = s.h.slice(-120); }); save();
+}
+// The skill to work on: the lowest one with at least 6 tries; before that, the one with the fewest tries.
+export function weakest() { const S = state.skills || {}, K = Object.keys(SKILLS), un = K.filter((k) => !S[k] || S[k].n < 6).sort((a, b) => ((S[a] || {}).n || 0) - ((S[b] || {}).n || 0)); const seen = K.filter((k) => S[k] && S[k].n >= 6).sort((a, b) => S[a].r - S[b].r); return seen.length >= 3 ? seen[0] : un[0] || seen[0]; }
+export async function pickSkill(k, target) { const L = SKILLS[k][1].filter((t) => THEME_NAMES[t] || t === 'equality').sort(() => Math.random() - 0.5); for (const t of L) { const p = await pick(target, t); if (p && Math.abs(p.rating - target) < 350) return p; } return pick(target); }
+// Sets you repeat until you know them by heart (the same puzzles, round after round, faster every time).
+export async function makeSet(n, theme, target) { const out = [], av = { ...state.seen }; for (let i = 0; i < n; i++) { const p = await pick(target, theme, av); if (!p) break; av[p.id] = 1; out.push(p); } const s = { id: 's' + Date.now().toString(36), name: `${THEME_NAMES[theme]}, level ${target.toFixed(2)}`, p: out, rounds: [], cur: null }; (state.sets ||= []).unshift(s); state.sets = state.sets.slice(0, 12); save(); return s; }
 
 // Lichess puzzle of the day, turned into the same shape: fen before the opponent's move, then the moves.
 export async function daily() {

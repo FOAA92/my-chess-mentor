@@ -7,3 +7,4 @@ tools/.academy_evals.json
 tools/.academy_tb.json
 tools/.mistake_evals.json
 __pycache__/
+tools/.drills_cache.json

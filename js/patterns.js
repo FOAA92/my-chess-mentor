@@ -239,6 +239,8 @@ export function createPatterns(x) {
   return {
     async draw() { if (!P.recs || (getUser() || '').toLowerCase() !== P.user) { P.recs = null; if (P.view !== 'opp') draw(); await loadAll(); } if (P.view === 'opp') await opp.ensure(); draw(); },
     opponent: () => opp.state(),
+    // The clearest things to work on in your last 500 games (for Train > Today). Empty when no games are downloaded.
+    async leaksNow() { if (!getUser()) return []; if (!P.recs || (getUser() || '').toLowerCase() !== P.user) await loadAll(); const rs = (P.recs || []).slice().sort((a, b) => b.t - a.t).slice(0, 500); return rs.length ? S.leaks(rs, scanSummary(rs)) : []; },
     async latestRating() {
       if (!P.recs) await loadAll();
       const rated = (P.recs || []).filter((r) => r.rated && r.tc !== 'daily').sort((a, b) => b.t - a.t);

@@ -951,7 +951,7 @@ const playbookUI = createPlaybookUI({ board, $, esc, icon, toast, caption, legal
 const analysis = createAnalysis({ $, esc, icon, board, toast, undoToast, caption, evalBar, engine, legalTo, ownPiece, kingOf, coach: pc, playFrom: (f, me, nm, note) => playFrom(f, me, nm, note), bars: (w, b) => setBars(w, b),
   opening: async (fens) => { try { if (!ECO) ECO = await (await fetch('data/eco.json')).json(); } catch (e) { return ''; } for (let i = Math.min(fens.length, 40); i-- > 0;) { const o = ECO[fens[i].split(' ').slice(0, 3).join(' ')]; if (o) return `${o[1]} (${o[0]})`; } return ''; } });
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
-const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), engine, playFrom: (fen, me, name) => playFrom(fen, me, name), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
+const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), engine, playFrom: (fen, me, name) => playFrom(fen, me, name), leaks: () => patterns.leaksNow(), openPatterns: () => show('patterns'), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
 const dataPanel = createDataPanel({ $, esc, icon, toast,
   freeSpace: () => { const was = JSON.stringify(store).length; store.games.forEach((g) => { if (g.id !== rev.id) delete g.rv; }); save(); return was - JSON.stringify(store).length; } });

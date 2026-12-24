@@ -233,10 +233,10 @@ textarea.ta:focus-visible { outline: none; border-color: var(--ui-accent-line); 
 .look2 .ltabs { flex-wrap: wrap; margin-bottom: 12px; }
 .look2 .lbody.off, .look2 .off { opacity: .4; pointer-events: none; }
 .look2 .row { display: flex; gap: 8px; align-items: center; }
-.look2 .seg { display: flex; flex-wrap: wrap; border: 1px solid var(--ui-line-2); border-radius: var(--ui-r-sm); overflow: hidden; margin-top: 6px; }
-.look2 .seg button { flex: 1; padding: 8px 8px; font: 500 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t2); background: transparent; border: 0; border-right: 1px solid var(--ui-line-2); min-height: 36px; cursor: pointer; }
-.look2 .seg button:last-child { border-right: 0; }
-.look2 .seg button[aria-pressed="true"] { background: var(--ui-accent-soft); color: var(--ui-t1); box-shadow: inset 0 -2px 0 var(--ui-accent); }
+.seg { display: flex; flex-wrap: wrap; border: 1px solid var(--ui-line-2); border-radius: var(--ui-r-sm); overflow: hidden; margin-top: 6px; }
+.seg button { flex: 1; padding: 8px 8px; font: 500 var(--ui-fs-sm) var(--ui-sans); color: var(--ui-t2); background: transparent; border: 0; border-right: 1px solid var(--ui-line-2); min-height: 36px; cursor: pointer; }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--ui-accent-soft); color: var(--ui-t1); box-shadow: inset 0 -2px 0 var(--ui-accent); }
 .look2 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
 .look2 .tile { display: grid; gap: 4px; padding: 6px; text-align: left; border-radius: var(--ui-r-md, 10px); border: 1px solid var(--ui-line-2); background: var(--ui-s2); color: var(--ui-t2); cursor: pointer; font: inherit; transition: border-color .15s, box-shadow .15s; }
 .look2 .tile:hover { border-color: var(--ui-line-3, var(--ui-accent-soft)); }
@@ -671,3 +671,9 @@ kbd { display: inline-block; min-width: 1.6em; padding: 2px 6px; margin: 0 2px; 
 .an-castle { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin-top: 4px; } .an-castle label { display: flex; align-items: center; gap: 8px; min-height: 36px; color: var(--ui-t2); font-size: var(--ui-fs-sm); } .an-castle input { width: 18px; height: 18px; accent-color: var(--ui-accent); }
 .warnt { color: var(--ui-warn) !important; } .okt { color: var(--ui-ok) !important; } .effects { max-width: 420px; margin-top: 10px; }
 #an-note { min-height: 56px; } #an-in { min-height: 72px; }
+
+/* ---------- daily session, skills, endgames (js/daily.js, js/endgames.js) ---------- */
+.sessbar { border-color: var(--ui-accent-line); } .sb-h { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; } .sb-d { display: flex; gap: 4px; margin: 10px 0 4px; } .sb-d i { flex: 1; height: 7px; border-radius: 4px; background: var(--ui-s4); } .sb-d i.now { background: var(--ui-accent-hi); } .sb-d i.ok { background: var(--ui-ok); } .sb-d i.no { background: var(--ui-bad); }
+.skills { display: grid; gap: 12px; margin-top: 10px; } .sk { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; font-size: var(--ui-fs-sm); color: var(--ui-t1); } .sk .p-meter { grid-column: 1 / -1; grid-row: 2; } .sk .small { grid-column: 1 / -1; margin: 0; } .sk b { font-weight: 500; } .sk em { font-style: normal; color: var(--ui-warn); margin-left: 6px; } .sk .up { color: var(--ui-ok); } .sk .down { color: var(--ui-bad); }
+.eg-stars { color: var(--ui-warn); letter-spacing: 2px; white-space: nowrap; } .eg-stars i { font-style: normal; color: var(--ui-line-3); }
+[data-train] button { padding-inline: 9px; }

@@ -43,6 +43,8 @@ export const TOURS = [
     go('academy', 'Open the Academy', 'Lessons in order, from how a rook moves to planning an attack.'),
     { sec: 'academy', sel: '#s-academy .p-btn.primary', do: 'look', t: 'Your next lesson', x: 'This button always opens the right one for you. Press Next for now and come back to it.' },
     go('train', 'Open Train', 'Short practice that adapts to you.'),
+    { sec: 'train', open: '#s-train [data-tab="today"]', sel: '#s-train [data-a="sess-go"], #s-train [data-a="sess-on"]', do: 'look', t: 'One button a day', x: 'A short mix made for you: your own mistakes, puzzles on your weak spot, an opening line and an ending.' },
+    { sec: 'train', sel: '#s-train [data-tab="endgames"]', do: 'click', t: 'Open Endgames', x: 'Play 23 kinds of endings out against perfect defence.' },
     { sec: 'train', sel: '#s-train [data-tab="puzzles"]', do: 'click', t: 'Open Puzzles', x: 'Find the winning move. The level follows your results.' },
     { sec: 'train', open: '#s-train [data-tab="puzzles"]', sel: '#s-train [data-a="pz-rated"]', do: 'look', t: 'Start here', x: 'One puzzle at a time, with a rating that is yours.' },
     { sec: 'train', sel: '#s-train [data-tab="openings"]', do: 'click', t: 'Open Openings', x: 'Learn how to start a game, and why each move is played.' },

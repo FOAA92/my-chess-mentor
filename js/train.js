@@ -8,9 +8,11 @@ import * as OL from './opening_lib.js';
 import * as TU from './opening_tutorial.js';
 import * as TR from './opening_traps.js';
 import * as PB from './playbooks.js';
+import * as EG from './endgames.js';
+import * as DY from './daily.js';
 
 export function createTrain(x) {
-  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy, engine, playFrom } = x;
+  const { board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView, academy, engine, playFrom, leaks, openPatterns } = x;
   const focus = () => setTimeout(() => boardIntoView && boardIntoView(), 50);
   const el = () => $('#s-train');
   const T = { tab: 'today', sets: null, mode: null, pick: null, lib: null, q: '', libN: 40, famOpen: null, opts: { theme: 'mix', masters: true, src: '', side: 'any', first: 'any', reply: 'any', eco: 'any' } };
@@ -31,18 +33,18 @@ export function createTrain(x) {
   }
   // A delayed step belongs to the task that started it: if you have moved on to another line, chapter or tab, it does nothing.
   const later = (ms, f) => { const M = T.mode, run = M && M.run; setTimeout(() => { if (T.mode === M && (M && M.run) === run) f(); }, ms); };
-  let TUT = null, TRP = null;   // made below, once show() exists
+  let TUT = null, TRP = null, EGM = null;   // made below, once show() exists
 
   // ================= PUZZLES =================
   async function startPuzzle(kind, opts = {}) {
-    let p;
-    if (kind === 'daily') { try { p = await P.daily(); } catch (e) { return toast('Lichess did not answer. Puzzle of the day needs the internet.', 'warn'); } }
-    else if (kind === 'rush') p = await P.pick(600 + T.mode.rush.solved * 65, 'mix', T.mode.rush.seen);
-    else p = await P.pick(P.state.rating, T.opts.theme);
+    let p; if (opts.p) p = opts.p;
+    else if (kind === 'daily') { try { p = await P.daily(); } catch (e) { return toast('Lichess did not answer. Puzzle of the day needs the internet.', 'warn'); } }
+    else if (kind === 'rush') { const R = T.mode.rush; p = await P.pick(R.min ? 600 + R.solved * 65 : Math.max(500, P.state.rating - 400) + R.solved * 30, 'mix', R.seen); if (R.over || !T.mode || T.mode.rush !== R) return; }
+    else p = await P.pick(P.target(T.opts.level || 'mine'), T.opts.theme);
     if (!p) return toast('No more puzzles for that choice. Try Mixed.', 'warn');
     const g = new Chess(p.fen); const me = g.turn() === 'w' ? 'b' : 'w';
     const rush = kind === 'rush' ? T.mode.rush : null;
-    T.mode = { type: 'puzzle', kind, p, g, me, step: 0, failed: false, hint: false, done: false, msg: '', last: null, rush, rated: kind === 'rated' };
+    T.mode = { type: 'puzzle', kind, p, g, me, step: 0, failed: false, hint: false, done: false, msg: '', last: null, rush, rated: kind === 'rated' || kind === 'sess', sess: kind === 'sess', set: opts.set || null };
     if (rush) rush.seen[p.id] = 1;
     T.tab = 'puzzles'; show(); focus();
     later(550, () => playOpp());
@@ -67,11 +69,11 @@ export function createTrain(x) {
     M.msg = 'Good. Keep going.'; show(); later(380, playOpp);
   }
   function finishPuzzle(won) {
-    const M = T.mode; won = won && !M.hint;
+    const M = T.mode; won = won && !M.hint; if (!M.set && M.kind !== 'miss') P.skill(M.p, won); if (M.set) { M.set.res.push(won ? 1 : 0); P.save(); }
     if (won) window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'puzzle' } }));
-    if (M.rush) { if (won) M.rush.solved++; else M.rush.strikes++; M.done = true; show(); return later(700, nextRush); }
+    if (M.rush) { if (won) M.rush.solved++; else { M.rush.strikes++; M.rush.miss.push(M.p); } M.done = true; show(); return later(700, nextRush); }
     if (M.rated) { M.delta = P.rate(M.p, won); }
-    if (!won) {   // a missed puzzle goes to your Mistakes deck
+    if (!won && !M.set && M.kind !== 'miss') {   // a missed puzzle goes to your Mistakes deck
       const g = new Chess(M.p.fen); uciMove(g, M.p.moves[0]); const best = new Chess(g.fen()).move({ from: M.p.moves[1].slice(0, 2), to: M.p.moves[1].slice(2, 4), promotion: M.p.moves[1][4] || 'q' });
       Drills.add({ id: 'pz:' + M.p.id, fen: g.fen(), color: M.me, accepted: [M.p.moves[1]], best: best ? best.san : M.p.moves[1], mv: 'Puzzle ' + M.p.id, rule: 'Themes: ' + M.p.themes.map((t) => P.THEME_NAMES[t] || t).join(', '), motif: P.THEME_NAMES[M.p.themes[0]] || '', hint: { text: 'Look at the piece on ' + M.p.moves[1].slice(0, 2) + '.', sq: [M.p.moves[1].slice(0, 2)] }, game: 'puzzles' });
       badge();
@@ -83,13 +85,62 @@ export function createTrain(x) {
     go();
   }
   // Rush: puzzles get harder each time you solve one; three misses or the clock ends it.
-  function startRush(min) {
-    const rush = { min, solved: 0, strikes: 0, seen: {}, end: Date.now() + min * 60000 }; T.mode = { rush }; startPuzzle('rush');
-    const tick = () => { if (rush.over) return; if (!T.mode || T.mode.rush !== rush) { rush.over = true; return; } if ($('#s-train').hidden) { rush.over = true; T.mode = null; return; } const left = rush.end - Date.now(), t = $('#rushclock'); if (t) t.textContent = left > 0 ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '0:00'; if (left <= 0) return endRush(); setTimeout(tick, 250); };
+  // Survival (three misses) and Streak (one miss) have no clock: min is 0.
+  function startRush(min, max = 3) {
+    const rush = { min, max, name: min ? `Rush, ${min} minutes` : max === 1 ? 'Streak' : 'Survival', key: min ? 'best' + min : max === 1 ? 'streak' : 'survive', solved: 0, strikes: 0, seen: {}, miss: [], end: min ? Date.now() + min * 60000 : Infinity }; T.mode = { rush }; startPuzzle('rush');
+    const tick = () => { if (rush.over) return; if (!T.mode || T.mode.rush !== rush) { rush.over = true; return; } if ($('#s-train').hidden) { rush.over = true; T.mode = null; return; } if (!min) return setTimeout(tick, 500); const left = rush.end - Date.now(), t = $('#rushclock'); if (t) t.textContent = left > 0 ? `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}` : '0:00'; if (left <= 0) return endRush(); setTimeout(tick, 250); };
     tick();
   }
-  function nextRush() { const M = T.mode; if (!M || !M.rush) return; if (M.rush.strikes >= 3 || Date.now() >= M.rush.end) return endRush(); T.mode = { rush: M.rush }; startPuzzle('rush'); }
-  function endRush() { const R = T.mode && T.mode.rush; if (!R || R.over) return; R.over = true; const k = 'best' + R.min; const best = P.state.rush[k] || 0; if (R.solved > best) { P.state.rush[k] = R.solved; P.save(); } T.mode = { type: 'rushend', R, best, record: R.solved > best }; show(); }
+  function nextRush() { const M = T.mode; if (!M || !M.rush) return; if (M.rush.strikes >= M.rush.max || Date.now() >= M.rush.end) return endRush(); T.mode = { rush: M.rush }; startPuzzle('rush'); }
+  function endRush() { const R = T.mode && T.mode.rush; if (!R || R.over) return; R.over = true; const k = R.key; const best = P.state.rush[k] || 0; if (R.solved > best) { P.state.rush[k] = R.solved; P.save(); } T.mode = { type: 'rushend', R, best, record: R.solved > best }; show(); }
+
+  // ---------- sets you repeat, and the ones you missed ----------
+  const newRound = (s) => { s.cur = { i: 0, res: [], t: Date.now(), ms: 0 }; P.save(); };
+  function setPuzzle(s) {
+    const c = s.cur; if (c.i >= s.p.length) { const right = c.res.filter(Boolean).length; s.rounds.push({ d: DY.dayKey(), right, ms: c.ms }); s.cur = null; P.save(); T.mode = { type: 'setend', s }; return show(); }
+    c.t = Date.now(); startPuzzle('set', { p: s.p[c.i], set: { s, res: c.res } });
+  }
+  const setNext = () => { const s = T.mode.set.s, c = s.cur; c.ms += Math.min(180000, Date.now() - c.t); c.i++; P.save(); setPuzzle(s); };
+  const missNext = () => { const p = (T.missed || []).shift(); if (p) return startPuzzle('miss', { p }); T.mode = null; toast('That was the last one you missed.', 'check'); show(); };
+  const span = (ms) => `${Math.floor(ms / 60000)} min ${((ms % 60000) / 1000).toFixed(1)} s`;
+
+  // ================= TODAY'S SESSION (js/daily.js) =================
+  async function sessHave() {
+    const sets = await ensureSets(); await EG.load(); const L = []; const mine = sets.filter((s) => s.playbook || s.source === 'import' || s.lines.some((l) => O.lineState(l.id)));
+    mine.forEach((s) => s.lines.forEach((l) => { if (!l.avoid && O.lineState(l.id) && O.isDue(O.lineState(l.id))) L.push([s.id, l.id, 'drill']); }));
+    mine.forEach((s) => { const l = s.lines.find((z) => !z.avoid && !O.lineState(z.id)); if (l) L.push([s.id, l.id, 'learn']); });
+    const e1 = EG.next(), e2 = e1 && EG.next([e1.id]); return { mistakes: Drills.due().map((d) => d.id), lines: L, ends: [e1, e2].filter(Boolean).map((e) => e.id) };
+  }
+  async function sessStep() {
+    const c = DY.current(); if (!c) return; const s = c.steps[c.i], R = P.state.rating; let p = null;
+    if (s.t === 'mistake') { const d = Drills.all().find((z) => z.id === s.id); if (d) { startMistake(d); T.mode.sess = true; return show(); } }
+    if (s.t === 'line') { const set = (await ensureSets()).find((z) => z.id === s.set); if (set && set.lines.some((l) => l.id === s.line)) { await startLine(s.set, s.line, s.kind); T.mode.sess = true; return show(); } }
+    if (s.t === 'end') return EGM.open(s.id, true);
+    p = s.t === 'warm' ? await P.pick(R - 250) : s.t === 'weak' ? await P.pickSkill(P.weakest(), R) : await P.pick(R); if (p) return startPuzzle('sess', { p }); sessNext();
+  }
+  function sessNext() { if (!DY.D.cur) return; DY.result(false); if (DY.advance()) return sessStep(); T.mode = { type: 'sessend' }; T.tab = 'today'; show(); window.dispatchEvent(new CustomEvent('mcm:xp', { detail: { kind: 'mini', n: 5, extra: { sessions: 1 } } })); }
+  const stepOver = (M) => (M.type === 'puzzle' ? (M.done || M.failed) && { ok: !M.failed } : M.type === 'mistake' ? M.done && { ok: M.tries === 0 } : M.type === 'line' ? M.done && { ok: M.clean !== false } : M.type === 'eg' ? M.done && { ok: M.clean } : null);
+  function sessBar() {
+    const M = T.mode, c = DY.D.cur; if (!M || !M.sess || !c) return ''; const o = stepOver(M); if (o) DY.result(o.ok);
+    return `<div class="card sessbar" data-nowin><div class="sb-h"><span class="p-micro">Today's session · ${c.i + 1} of ${c.steps.length}</span><span class="small">${DY.NAMES[c.steps[c.i].t]}</span></div><div class="sb-d">${c.steps.map((s, i) => `<i class="${c.res[i] == null ? (i === c.i ? 'now' : '') : c.res[i] ? 'ok' : 'no'}"></i>`).join('')}</div><div class="acts">${o ? `<button class="p-btn primary" data-a="sess-next">${c.i + 1 < c.steps.length ? 'Next' : 'Finish'} ${icon('chev')}</button>` : '<button class="p-btn ghost" data-a="sess-next">Skip this one</button>'}<button class="p-btn ghost" data-a="sess-stop">Stop for now</button></div></div>`;
+  }
+  function sessCard() {
+    const c = DY.current(), td = DY.doneToday(), M = T.mode;
+    if (M && M.type === 'sessend') { const h = DY.D.hist[DY.D.hist.length - 1], C = DY.D.cur; return `<div class="card" data-win-title="Today's session"><span class="p-micro">Today's session</span><h2>Done: ${h.right} of ${h.total} right at the first try</h2><div class="sb-d">${C.res.map((r) => `<i class="${r ? 'ok' : 'no'}"></i>`).join('')}</div><p class="lead">What you missed comes back in the next days. That is how it sticks.</p><div class="acts"><button class="p-btn primary" data-a="sess-end">Close</button><button class="p-btn ghost" data-a="sess-go" data-v="${DY.D.min}">One more session</button></div></div>`; }
+    const w = P.weakest(), S = DY.SIZES[DY.D.min] || DY.SIZES[10];
+    return `<div class="card" data-win-title="Today's session"><span class="p-micro">Today's session</span><h2>${c ? `Go on: ${c.i + 1} of ${c.steps.length}` : td.length ? 'Done for today' : 'Made for you, one button'}</h2>
+      <p class="lead">${c ? 'Your session is where you left it.' : td.length ? `${td.map((h) => `${h.right} of ${h.total}`).join(', ')} right at the first try. You can do another one.` : `Your own mistakes, puzzles on your weak spot (${P.SKILLS[w][0].toLowerCase()}), ${S.lines ? 'an opening line when one is due, ' : ''}${S.ends ? 'an ending, ' : ''}all mixed.`}</p>
+      <div class="seg" role="group" aria-label="About how long" data-sess>${Object.keys(DY.SIZES).map((m) => `<button data-a="sess-min" data-v="${m}" aria-pressed="${+m === DY.D.min}">${m} min</button>`).join('')}</div>
+      <div class="acts">${c ? `<button class="p-btn primary" data-a="sess-on">${icon('play')}Go on</button><button class="p-btn ghost" data-a="sess-go" data-v="${DY.D.min}">Start a new one</button>` : `<button class="p-btn primary" data-a="sess-go" data-v="${DY.D.min}">${icon('play')}Start today's session</button>`}</div></div>`;
+  }
+  function skillsCard() {
+    const S = P.state.skills || {}, K = Object.keys(P.SKILLS), any = K.some((k) => S[k]); if (!any) return ''; const w = P.weakest(), lo = 400, hi = 2800;
+    return `<div class="card" data-win-title="Your skills"><span class="p-micro">Your skills</span><p class="small">Each kind of puzzle has its own rating. The change is over the last 30 days.</p><div class="skills">${K.map((k) => { const s = S[k]; if (!s) return `<div class="sk"><span>${P.SKILLS[k][0]}</span><span class="p-meter"><i style="width:0"></i></span><b class="mono">no tries yet</b></div>`; const from = DY.dayKey(Date.now() - 30 * 86400000), o = s.h.filter((z) => z[0] < from).pop(), ch = s.r - (o ? o[1] : s.s ?? s.r); return `<div class="sk${k === w ? ' weak' : ''}"><span>${P.SKILLS[k][0]}${k === w ? ' <em>work on this</em>' : ''}</span><span class="p-meter"><i style="width:${(Math.max(0, Math.min(1, (s.r - lo) / (hi - lo))) * 100).toFixed(2)}%"></i></span><b class="mono">${r2(s.r)} <span class="${ch >= 0 ? 'up' : 'down'}">${sign(ch)}</span></b><span class="small">${s.n} tr${s.n === 1 ? 'y' : 'ies'}</span></div>`; }).join('')}</div></div>`;
+  }
+  let LK = null; const leakCard = () => {
+    if (!LK && leaks) { LK = []; leaks().then((l) => { LK = l; if (l.length && T.tab === 'today' && !T.mode && !el().hidden) show(); }).catch(() => {}); } if (!LK || !LK.length) return '';
+    return `<div class="card" data-win-title="From your own games"><span class="p-micro">From your own games</span><div class="today">${LK.slice(0, 3).map((l) => { const f = (l.fix || []).find((z) => z.kind === 'lesson'); return `<div class="trow"><span class="ic">${icon('grid')}</span><div><b>${esc(l.title)}</b><span class="small">${esc(l.evidence)}</span></div>${f ? `<button class="p-btn ghost" data-a="leak-l" data-v="${esc(f.id)}">Lesson</button>` : '<button class="p-btn ghost" data-a="leak-p">Look</button>'}</div>`; }).join('')}</div></div>`;
+  };
 
   // ================= OPENINGS =================
   async function startLine(setId, lineId, kind) {
@@ -209,17 +260,18 @@ export function createTrain(x) {
   }
 
   // ================= DRAW =================
-  const TABS = [['today', 'Today'], ['puzzles', 'Puzzles'], ['openings', 'Openings'], ['mistakes', 'Mistakes']];
+  const TABS = [['today', 'Today'], ['puzzles', 'Puzzles'], ['endgames', 'Endgames'], ['openings', 'Openings'], ['mistakes', 'Mistakes']];
   async function show() {
     const sets = await ensureSets(), M = T.mode;
     let body = '', bd = { fen: 'start', flip: false }, cap = '';
-    if (T.tab === 'today') body = todayHtml(sets);
+    if (T.tab === 'today') body = sessCard() + (M && M.type === 'sessend' ? '' : todayHtml(sets) + leakCard()) + skillsCard();
+    if (T.tab === 'endgames' || (M && M.type === 'eg')) { if (M && M.type === 'eg') { const r = EGM.view(); body = r.body; bd = r.bd; cap = r.cap; } else body = EGM.home(); }
     if (T.tab === 'puzzles') {
       if (M && M.type === 'puzzle') {
         const p = M.p, g = M.g, yourTurn = !M.done && g.turn() === M.me;
         bd = { fen: g.fen(), flip: M.me === 'b', last: M.last, pick: T.pick, dots: T.pick ? legalTo(g.fen(), T.pick) : [], check: g.in_check() ? kingOf(g) : null, hl: M.hint && yourTurn ? [p.moves[M.step].slice(0, 2)] : [], arrows: M.wrong ? [] : [] };
-        cap = yourTurn ? `<span class="k">${M.rush ? 'Rush' : M.kind === 'daily' ? 'Puzzle of the day' : 'Puzzle'}</span>Find the best move for ${sideName(M.me)}.` : '';
-        body = `<div class="card"><div class="pz-head"><span class="p-micro">${M.rush ? `Rush · ${M.rush.min} min · solved ${M.rush.solved} · misses ${M.rush.strikes} of 3` : M.kind === 'daily' ? 'Puzzle of the day (Lichess)' : M.rated ? `Rated · ${T.opts.theme === 'mix' ? 'Mixed' : P.THEME_NAMES[T.opts.theme]}` : 'Practice'}</span>${M.rush ? '<b class="mono" id="rushclock"></b>' : ''}</div>
+        cap = yourTurn ? `<span class="k">${M.rush ? M.rush.name.split(',')[0] : M.kind === 'daily' ? 'Puzzle of the day' : 'Puzzle'}</span>Find the best move for ${sideName(M.me)}.` : '';
+        body = `<div class="card"><div class="pz-head"><span class="p-micro">${M.set ? `${esc(M.set.s.name)} · round ${M.set.s.rounds.length + 1} · ${M.set.s.cur.i + 1} of ${M.set.s.p.length}` : M.kind === 'miss' ? `One you missed · ${(T.missed || []).length} more` : M.rush ? `${M.rush.name} · solved ${M.rush.solved} · misses ${M.rush.strikes} of ${M.rush.max}` : M.kind === 'daily' ? 'Puzzle of the day (Lichess)' : M.sess ? 'Puzzle' : M.rated ? `Rated · ${T.opts.theme === 'mix' ? 'Mixed' : P.THEME_NAMES[T.opts.theme]}` : 'Practice'}</span>${M.rush ? '<b class="mono" id="rushclock"></b>' : ''}</div>
           <h2>${M.done ? (M.failed ? 'Missed' : 'Solved') : `Your move as ${sideName(M.me)}`}</h2>
           <p class="lead">${esc(M.msg || (yourTurn ? 'One move at a time. A wrong move ends it as a miss.' : ''))}</p>
           ${M.done && M.rated ? `<p class="pz-rate">Puzzle rating <b>${r2(P.state.rating)}</b> <span class="${M.delta >= 0 ? 'up' : 'down'}">${sign(M.delta)}</span></p>` : ''}
@@ -227,9 +279,10 @@ export function createTrain(x) {
           <div class="acts">${M.rush ? '' : M.done ? `<button class="p-btn primary" data-a="pz-next">Next puzzle ${icon('chev')}</button>` : `<button class="p-btn accent-outline" data-a="pz-hint">${icon('bulb')}Hint${M.rated ? ' (counts as a miss)' : ''}</button><button class="p-btn ghost" data-a="pz-solve">${icon('eye')}Show the solution</button>`}${M.rush ? '<button class="p-btn ghost" data-a="rush-stop">Stop Rush</button>' : ''}
           ${M.rush ? '' : '<button class="p-btn ghost" data-a="pz-quit">Back</button>'}</div></div>`;
       } else if (M && M.type === 'rushend') {
-        body = `<div class="card"><span class="p-micro">Rush · ${M.R.min} min</span><h2>${M.R.solved} solved${M.record ? ' · new best' : ''}</h2><p class="lead">Best before: ${M.best}. Misses: ${M.R.strikes} of 3.</p>
-          <div class="acts"><button class="p-btn primary" data-a="rush" data-v="${M.R.min}">Again</button><button class="p-btn ghost" data-a="pz-quit">Back</button></div></div>`;
-      } else body = puzzlesHome();
+        body = `<div class="card"><span class="p-micro">${M.R.name}</span><h2>${M.R.solved} solved${M.record ? ' · new best' : ''}</h2><p class="lead">Best before: ${M.best}. Misses: ${M.R.strikes} of ${M.R.max}.</p>
+          <div class="acts">${M.R.miss.length ? `<button class="p-btn primary" data-a="rush-miss">Solve the ${M.R.miss.length === 1 ? 'one' : M.R.miss.length} you missed</button>` : ''}<button class="p-btn ${M.R.miss.length ? '' : 'primary'}" data-a="rush" data-v="${M.R.min}" data-m="${M.R.max}">Again</button><button class="p-btn ghost" data-a="pz-quit">Back</button></div></div>`;
+      } else if (M && M.type === 'setend') { const s = M.s, a = s.rounds[s.rounds.length - 1], b = s.rounds[s.rounds.length - 2]; body = `<div class="card"><span class="p-micro">${esc(s.name)}</span><h2>Round ${s.rounds.length}: ${a.right} of ${s.p.length}</h2><p class="lead">Time: ${span(a.ms)}${b ? `, the round before: ${b.right} of ${s.p.length} in ${span(b.ms)}` : ''}. ${a.right === s.p.length ? 'All right. Do it once more in a week, or make a harder set.' : 'Take a day off, then do the same set again. The aim: all of them right, in half the time.'}</p><div class="acts"><button class="p-btn primary" data-a="set-go" data-v="${s.id}">Next round</button><button class="p-btn ghost" data-a="pz-quit">Back</button></div></div>`;
+      } else body = puzzlesHome() + skillsCard();
     }
     if (T.tab === 'openings') {
       if (M && ['tut', 'trap', 'club'].includes(M.type)) { const r = M.type === 'tut' ? TUT.view() : TRP.view(); body = r.body; bd = r.bd; cap = r.cap; }
@@ -259,7 +312,7 @@ export function createTrain(x) {
           <div class="acts">${M.done ? `<button class="p-btn primary" data-a="mk-next">Next ${icon('chev')}</button>` : M.tries ? '<button class="p-btn accent-outline" data-a="mk-show">Show me</button>' : ''}<button class="p-btn ghost" data-a="mk-del">Remove</button><button class="p-btn ghost" data-a="mk-quit">Back</button></div></div>`;
       } else body = mistakesHome();
     }
-    el().innerHTML = `<div class="steps"><div class="p-tabs" role="tablist" aria-label="Train">${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${T.tab === k}">${t}</button>`).join('')}</div></div>${body}`;
+    el().innerHTML = `<div class="steps"><div class="p-tabs" role="tablist" aria-label="Train" data-train>${TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${T.tab === k}">${t}</button>`).join('')}</div></div>${sessBar()}${body}`;
     board.set(bd); caption(cap, !!cap); evalBar(null); badge();
   }
   function todayHtml(sets) {
@@ -278,8 +331,10 @@ export function createTrain(x) {
     const st = P.state, rec = st.recent.slice(0, 10);
     return `<div class="card"><span class="p-micro">Your puzzle rating</span><div class="pz-big">${r2(st.rating)}</div><p class="small">${st.played} played · ${st.played ? (st.won / st.played * 100).toFixed(2) : '0.00'}% solved. 9,177 puzzles from the Lichess database (CC0) ship with the app and work offline.</p>
       <label class="field" style="margin-top:10px"><span class="p-micro">Theme</span><select class="sel" data-theme>${P.THEME_MENU.map((t) => `<option value="${t}" ${T.opts.theme === t ? 'selected' : ''}>${P.THEME_NAMES[t]}</option>`).join('')}</select></label>
+      <label class="field" style="margin-top:10px"><span class="p-micro">Level</span><select class="sel" data-level>${[['mine', 'Around my rating'], ['easy', 'Easier: 200 below'], ['hard', 'Harder: 200 above'], ...[500, 700, 900, 1100, 1300, 1500, 1700, 1900, 2100, 2300, 2500].map((n) => [String(n), `Around ${n}`])].map(([v, t]) => `<option value="${v}" ${(T.opts.level || 'mine') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
       <div class="acts"><button class="p-btn primary" data-a="pz-rated">${icon('play')}Rated puzzle</button><button class="p-btn ghost" data-a="pz-daily">Puzzle of the day</button></div></div>
-      <div class="card"><span class="p-micro">Rush</span><p class="small">Puzzles get harder as you go. Three misses or the clock ends it.</p><div class="acts"><button class="p-btn accent-outline" data-a="rush" data-v="3">3 minutes · best ${st.rush.best3 || 0}</button><button class="p-btn accent-outline" data-a="rush" data-v="5">5 minutes · best ${st.rush.best5 || 0}</button></div></div>
+      <div class="card"><span class="p-micro">Against yourself</span><p class="small">Puzzles get harder as you go. Rush: three misses or the clock ends it. Survival: no clock, three misses. Streak: no clock, one miss.</p><div class="acts"><button class="p-btn accent-outline" data-a="rush" data-v="0" data-m="3">Survival · best ${st.rush.survive || 0}</button><button class="p-btn accent-outline" data-a="rush" data-v="0" data-m="1">Streak · best ${st.rush.streak || 0}</button><button class="p-btn accent-outline" data-a="rush" data-v="3">Rush 3 minutes · best ${st.rush.best3 || 0}</button><button class="p-btn accent-outline" data-a="rush" data-v="5">Rush 5 minutes · best ${st.rush.best5 || 0}</button></div></div>
+      <div class="card"><span class="p-micro">Sets you repeat</span><p class="small">The same 20 puzzles, round after round, until you see them at a glance. Uses the theme and level above.</p><div class="acts"><button class="p-btn accent-outline" data-a="set-new">Make a set of 20</button></div>${(st.sets || []).length ? `<div class="glist" style="margin-top:8px">${st.sets.map((s) => { const l = s.rounds[s.rounds.length - 1]; return `<div class="grow"><span>${esc(s.name)}<br><span class="small">${s.cur ? `round ${s.rounds.length + 1}, ${s.cur.i} of ${s.p.length} done` : l ? `${s.rounds.length} round${s.rounds.length === 1 ? '' : 's'}, last ${l.right} of ${s.p.length} in ${span(l.ms)}` : 'new'}</span></span><button class="p-btn" data-a="set-go" data-v="${s.id}">${s.cur ? 'Go on' : 'Start'}</button><button class="p-icon-btn" data-a="set-x" data-v="${s.id}" aria-label="Delete this set">${icon('x')}</button></div>`; }).join('')}</div>` : ''}</div>
       ${rec.length ? `<div class="card"><span class="p-micro">Recent</span><div class="glist" style="margin-top:8px">${rec.map((r) => `<div class="grow"><span>Puzzle ${esc(r.id)} · ${r.r}</span><span class="res" style="color:${r.won ? 'var(--ui-ok)' : 'var(--ui-bad)'}">${r.won ? 'solved' : 'missed'}</span><span class="s mono">${sign(r.d)}</span></div>`).join('')}</div></div>` : ''}`;
   }
   // ---------- Openings home (Remy 2026-12-17): choose what to practise first, then filter ----------
@@ -385,7 +440,7 @@ export function createTrain(x) {
   el().addEventListener('click', async (e) => {
     const sb = e.target.closest('[data-src]'); if (sb) { T.opts.src = sb.dataset.src; T.libN = 40; T.famOpen = null; saveOpts(); return show(); }
     const b = e.target.closest('[data-a],[data-tab],[data-masters]'); if (!b) return;
-    if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(T.mode.type === 'puzzle' && T.tab === 'puzzles') && !(['line', 'tut', 'trap', 'club'].includes(T.mode.type) && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes')) T.mode = null; return show(); }
+    if (b.dataset.tab) { T.tab = b.dataset.tab; T.pick = null; if (T.mode && !(T.mode.type === 'puzzle' && T.tab === 'puzzles') && !(['line', 'tut', 'trap', 'club'].includes(T.mode.type) && T.tab === 'openings') && !(T.mode.type === 'mistake' && T.tab === 'mistakes') && !(T.mode.type === 'eg' && T.tab === 'endgames')) T.mode = null; return show(); }
     if (b.hasAttribute('data-masters')) { T.opts.masters = !T.opts.masters; saveOpts(); return show(); }
     const a = b.dataset.a, v = b.dataset.v;
     if (a && a.startsWith('tut-') && TUT.click(a, v)) return;
@@ -393,6 +448,13 @@ export function createTrain(x) {
     if (a === 'ln-book') { const M = T.mode; return addToBook({ name: M.line.name, moves: M.line.moves, color: M.me }); }
     if (a === 'ln-play') { const M = T.mode; return playFrom(M.g.fen(), M.me, M.line.name); }
     if (a === 'bk-new' || a === 'bk-in' || a === 'bk-x') return bookPick(a, v);
+    const MM = T.mode; if (a.startsWith('eg')) return EGM.click(a, v);
+    if (MM && MM.sess) { if (['pz-next', 'mk-next', 'ln-next', 'sess-next'].includes(a)) return sessNext(); if (['pz-quit', 'mk-quit', 'ln-quit', 'sess-stop'].includes(a)) { T.mode = null; T.tab = 'today'; return show(); } }
+    if (a === 'sess-min') { DY.D.min = +v; DY.save(); return show(); } if (a === 'sess-go') { DY.start(+v, await sessHave()); return sessStep(); } if (a === 'sess-on') return sessStep(); if (a === 'sess-end') { T.mode = null; return show(); }
+    if (a === 'leak-l') return academy && academy.open(v); if (a === 'leak-p') return openPatterns && openPatterns();
+    if (a === 'set-new') { b.disabled = true; const s = await P.makeSet(20, T.opts.theme, P.target(T.opts.level || 'mine')); if (!s.p.length) return toast('No puzzles for that choice. Try Mixed.', 'warn'); newRound(s); return setPuzzle(s); }
+    if (a === 'set-go') { const s = (P.state.sets || []).find((z) => z.id === v); if (!s) return; if (!s.cur) newRound(s); return setPuzzle(s); } if (a === 'set-x') { P.state.sets = P.state.sets.filter((z) => z.id !== v); P.save(); return show(); }
+    if (a === 'pz-next' && MM && MM.set) return setNext(); if (a === 'rush-miss') { T.missed = MM.R.miss.slice(); return missNext(); } if (a === 'pz-next' && MM && MM.kind === 'miss') return missNext();
     if (a === 'ac-open') return academy && academy.open();
     if (a === 'pz-rated') return startPuzzle('rated');
     if (a === 'pz-daily') return startPuzzle('daily');
@@ -400,7 +462,7 @@ export function createTrain(x) {
     if (a === 'pz-hint') { T.mode.hint = true; if (T.mode.rated && !T.mode.failed) { T.mode.failed = true; finishPuzzle(false); } return show(); }
     if (a === 'pz-solve') return showSolution();
     if (a === 'pz-quit') { T.mode = null; return show(); }
-    if (a === 'rush') return startRush(+v);
+    if (a === 'rush') return startRush(+v, +(b.dataset.m || 3));
     if (a === 'rush-stop') return endRush();
     if (a === 'lib') return startLib(+b.dataset.i, b.dataset.c, b.dataset.k);
     if (a === 'ln-extend') return extendLine(6);
@@ -427,6 +489,7 @@ export function createTrain(x) {
   });
   el().addEventListener('change', (e) => {
     const of = e.target.dataset && e.target.dataset.of; if (of) { T.opts[of] = e.target.value; if (of === 'first') T.opts.reply = 'any'; T.libN = 40; T.famOpen = null; saveOpts(); return show(); }
+    if (e.target.hasAttribute('data-level')) { T.opts.level = e.target.value; saveOpts(); }
     if (e.target.hasAttribute('data-theme')) { T.opts.theme = e.target.value; saveOpts(); }
     if (e.target.hasAttribute('data-import')) { const f = e.target.files[0]; if (!f) return; f.text().then((t) => doImport(t, f.name)); }
   });
@@ -437,13 +500,15 @@ export function createTrain(x) {
 
   TUT = TU.createTutorial({ T, show, esc, icon, toast, later, plain, sideName, focus, legalTo, kingOf, tapMove, schedule: scheduleTut, extras: (name) => TRP.forCourse(name), addToBook, playFrom });
   TRP = TR.createTraps({ T, show, esc, icon, toast, later, sideName, focus, legalTo, kingOf, tapMove, engine, openTutorial: (n) => TUT.open(n) });
+  EGM = EG.createEndgames({ T, show, esc, icon, toast, later, sideName, focus, legalTo, kingOf, tapMove, engine });
   return {
-    draw: () => show(),
+    draw: () => { LK = null; show(); },
     tap(s) {
       const M = T.mode; if (!M) return;
       if (M.type === 'puzzle' && !M.done && M.g.turn() === M.me) tapMove(M.g.fen(), s, puzzleMove);
       else if (M.type === 'line' && !M.done && M.g.turn() === M.me) tapMove(M.g.fen(), s, lineMove);
       else if (M.type === 'mistake' && !M.done) tapMove(M.d.fen, s, mistakeMove);
+      else if (M.type === 'eg') EGM.tap(s);
       else if (M.type === 'tut') TUT.tap(s);
       else if (M.type === 'trap' || M.type === 'club') TRP.tap(s);
     },

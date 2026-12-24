@@ -2,6 +2,7 @@
 // the opponent model). Everything personal lives in this browser: settings and progress in localStorage, downloaded
 // games in IndexedDB. Each profile has its own copy of the personal settings and progress; switching swaps them.
 // Backup writes one file you keep; restore reads it back; reset wipes a profile or the whole app on this device.
+import * as Offline from './offline.js';
 import * as Data from './patterns_data.js';
 import { replaceAll, freeze, isFull } from './storage_guard.js';
 
@@ -59,8 +60,9 @@ export function createDataPanel(x) {
   async function refresh() {
     try { S.players = await Data.players(); } catch (e) { S.players = {}; }
     try { S.est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; S.persisted = navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; } catch (e) { /* not supported */ }
-    draw();
+    draw(); offline();
   }
+  const offline = async () => { S.off = await Offline.status(); if (!el().hidden) draw(); }; window.addEventListener('mcm:offline', () => { if (!el().hidden) offline(); });
   function draw() {
     const m = meta(), cur = m.list.find((p) => p.id === m.active), snap = snapshot(), mine = usersOf(snap);
     const rows = GROUPS.filter(([k]) => snap[k] != null).map(([k, t]) => `<div class="grow"><span>${esc(t)}</span><span class="s">${kb(bytes(snap[k]))}</span></div>`).join('');
@@ -77,6 +79,8 @@ export function createDataPanel(x) {
       <p class="small" style="margin-top:10px">Progress and settings of all profiles together: ${mb(textSize())}. The browser stops saving at about 5 MB.</p><div class="acts"><button class="p-btn ghost" data-d="freeup">Free up space: remove saved engine reviews</button></div>
       ${S.est ? `<p class="small" style="margin-top:10px">This app uses ${mb(S.est.usage || 0)} of ${mb(S.est.quota || 0)} the browser allows here, including the cached opponent model.${S.persisted === true ? ' Storage is protected from automatic clean-up.' : ''}</p>` : ''}
       ${S.persisted === false ? `<div class="acts"><button class="p-btn accent-outline" data-d="persist">${icon('shield')}Protect my data from automatic clean-up</button></div><p class="small">Browsers may clear site data when the device runs low on space. This asks the browser to keep it.</p>` : ''}</div>
+
+      ${Offline.card(S.off, icon)}
 
       <div class="card"><span class="p-micro">Backup and restore</span>
       <p class="small">A backup is one file with this profile's progress and settings. Add downloaded games to make it complete (larger file). Keep it somewhere safe, for example your Google Drive.</p>
@@ -109,6 +113,11 @@ export function createDataPanel(x) {
     if (a === 'delprof') { if (!arm('del' + v)) return; for (const u of onlyUsedBy(v)) await Data.clear(u); localStorage.removeItem(BUNDLE + v); m.list = m.list.filter((p) => p.id !== v); saveMeta(m); toast('Profile deleted.', 'trash'); return refresh(); }
     if (a === 'delplayer') { if (!arm('pl' + v)) return; await Data.clear(v); toast(`${v}'s games removed from this device.`, 'trash'); return refresh(); }
     if (a === 'freeup') { const n = x.freeSpace ? x.freeSpace() : 0; toast(n > 0 ? `Freed ${kb(n)}. Reviews are worked out again when you open them.` : 'No saved engine reviews to remove.', n > 0 ? 'check' : 'info'); return refresh(); }
+    if (a === 'install') return Offline.install();
+    if (a === 'off' || a === 'offall') {
+      const P = a === 'off' ? [v] : Object.keys(S.off.parts).filter((k) => S.off.parts[k].need); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+      try { for (const p of P) if (!(await Offline.fill(p))) return toast('Another download is still running. Try again in a moment.', 'info'); toast('Ready to use without internet.', 'check'); } catch (er) { toast('The download stopped. What arrived is kept; press it again to go on.', 'warn'); } return refresh();
+    }
     if (a === 'persist') { const ok = navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : false; toast(ok ? 'Protected.' : 'The browser said no (it often grants this after you use the app for a while, or once it is installed).', ok ? 'check' : 'warn'); return refresh(); }
     if (a === 'export') return exportNow(false);
     if (a === 'exportall') return exportNow(true);

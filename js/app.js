@@ -32,6 +32,7 @@ import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arc
 import { CLASSES as BCLASSES } from './battle_rules.js';
 import { initLayout, sectionShown, reveal } from './layout.js';
 import { createGuide } from './guide.js';
+import * as Offline from './offline.js';
 import { createAnalysis } from './analysis.js';
 import { TIMES, parseTime, Clock, clockText, clkTag, canMate, promotes, askPiece, acceptsDraw } from './play_table.js';
 
@@ -894,7 +895,7 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('#shNative')) { const p = $('#sharepop'); try { await navigator.share({ title: 'My Chess Mentor', text: p.dataset.text, url: p.dataset.url }); } catch (err) { /* cancelled */ } }
 });
 function openFromLink() {
-  const h = new URLSearchParams(location.hash.slice(1)); if (!h.get('review')) return false;
+  const h = new URLSearchParams(location.hash.slice(1)), go = h.get('go'); if (['train', 'analyse', 'academy', 'play'].includes(go)) { show(go); history.replaceState(null, '', location.pathname); return true; } if (!h.get('review')) return false;
   try { const pg = unb64(h.get('review')); const ply = +h.get('ply'); openReview(pg, h.get('me') || undefined); if (rev.rv && ply >= 0) { rev.revealed = true; rev.step = 'report'; drawReview(); free(ply); } history.replaceState(null, '', location.pathname); return true; }
   catch (e) { toast('That link could not be read.', 'warn'); return false; }
 }
@@ -1189,5 +1190,6 @@ const guide = createGuide({ esc, icon, toast, show, reveal, ctx: { tried: () => 
 $('#guideBtn').addEventListener('click', () => guide.open()); $('#showme').addEventListener('click', () => guide.page(sec));
 if (!openFromLink()) { show('play'); guide.welcome(); }
 window.addEventListener('hashchange', openFromLink);
-updateBadge();
+updateBadge(); Offline.start();
+addEventListener('offline', () => toast('No internet. Playing, lessons and the engine keep working.', 'info', 4000));
 engine.ready.then(() => { if (play.over && !play.game.history().length) status('Engine ready. Press New game.'); }).catch(() => status('The engine could not start in this browser.', 'bad'));

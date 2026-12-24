@@ -45,14 +45,19 @@ export class Engine {
   }
 
   // opts: {depth, movetime, multipv, skill (0 to 20)}
+  // opts.tag names the job, so halt(tag) ends only that one; opts.stale() skips it when nobody waits for it any more
+  halt(tag) { if (this.tag === tag) this.worker.postMessage('stop'); }
   analyse(fen, opts = {}) {
     return this.job(async () => {
+      if (opts.stale && opts.stale()) return { bestmove: null, lines: [] };
+      this.tag = opts.tag || null;
       const multipv = opts.multipv || 1;
       this.worker.postMessage('setoption name Skill Level value ' + (opts.skill ?? 20));
       this.worker.postMessage('setoption name MultiPV value ' + multipv);
       this.worker.postMessage('position fen ' + fen);
       const go = opts.movetime ? 'go movetime ' + opts.movetime : 'go depth ' + (opts.depth || 12);
       const lines = await this.raw(go, /^bestmove/, true);
+      this.tag = null;
       const whiteToMove = fen.split(' ')[1] === 'w';
       const best = {};
       for (const l of lines) {

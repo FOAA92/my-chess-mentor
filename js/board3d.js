@@ -204,6 +204,7 @@ export class Board3D {
       shield: new THREE.MeshBasicMaterial({ ...base, color: info.clone().multiplyScalar(1.5), map: outline(false) }),
       dot: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-accent-hi', '#b266ff')).multiplyScalar(1.3), opacity: 0.9 }),
       arrow: new THREE.MeshBasicMaterial({ ...base, color: info.clone().multiplyScalar(1.25), opacity: 0.82, depthTest: false }),
+      mine: new THREE.MeshBasicMaterial({ ...base, color: new THREE.Color(css('--ui-warn', '#ffc224')).multiplyScalar(1.1), opacity: 0.85, depthTest: false }),
     };
     this.sq = new THREE.PlaneGeometry(1, 1); this.sq.rotateX(-Math.PI / 2);
     this.dotG = new THREE.CircleGeometry(0.13, 24); this.dotG.rotateX(-Math.PI / 2);
@@ -316,6 +317,7 @@ export class Board3D {
     if (o.pick) plane(o.pick, this.om.pick, 0.009, 0.96);
     (o.dots || []).forEach((s) => { const m = new THREE.Mesh(this.map[s] ? this.ringG : this.dotG, this.om.dot); m.position.copy(sqPos(s)); m.position.y = 0.012; m.renderOrder = 3; ov.add(m); });
     (o.arrows || []).forEach((u) => { if (u && u.length >= 4) ov.add(this.arrow(u)); });
+    (o.mine || []).forEach((u) => { if (u.length >= 4) { const m = this.arrow(u); m.material = this.om.mine; ov.add(m); } else { const m = new THREE.Mesh(this.ringG, this.om.mine); m.position.copy(sqPos(u)); m.position.y = 0.014; m.renderOrder = 10; ov.add(m); } });
     if (o.badge) ov.add(this.badge(o.badge));
   }
   arrow(u) {

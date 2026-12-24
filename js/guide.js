@@ -37,7 +37,7 @@ export const TOURS = [
     { sec: 'look', sel: '#s-look [data-tab="view"]', do: 'click', t: 'Open View', x: 'This is where the camera lives.' },
     { sec: 'look', open: '#s-look [data-tab="view"]', sel: '#s-look .seg[data-k="mode"]', do: 'change', t: '3D or 2D', x: '3D looks best. 2D is lighter and easier to tap on a phone.', click: 'button' },
     { sec: 'look', open: '#s-look [data-tab="view"]', sel: '#s-look .seg[data-k="cam"]', do: 'change', t: 'Where you sit', x: 'Seated shows the most of the room. From above is the clearest for playing.', click: 'button', skip: (c) => !c.is3d() },
-    { sec: 'look', sel: '#s-look .ltabs', do: 'look', t: 'Mix your own', x: 'Pieces, Board, Scene, Motion and Sound let you change one thing at a time.' }] },
+    { sec: 'look', sel: '#s-look .ltabs', do: 'look', t: 'Mix your own', x: 'Pieces, Board, Scene, Motion, Sound and Effects let you change one thing at a time.' }] },
 
   { id: 'learn', icon: 'book', name: 'Lessons and puzzles', note: '119 lessons, 9,177 puzzles and openings explained move by move.', steps: [
     go('academy', 'Open the Academy', 'Lessons in order, from how a rook moves to planning an attack.'),
@@ -54,6 +54,13 @@ export const TOURS = [
     { sec: 'games', sel: '#s-games [data-gtab="classics"]', do: 'click', t: 'Open Classic games', x: '100 famous games. We use one to show you the review.' },
     { sec: 'games', open: '#s-games [data-gtab="classics"]', sel: '#s-games [data-cl]', do: 'click', t: 'Open this game', x: 'It opens in Review, just like one of your own.' },
     { sec: 'review', sel: '#run', do: 'look', t: 'Let the coach look', x: 'Press Review this game. The engine checks every move, then the coach shows the moments that mattered.', skip: (c) => c.sec() !== 'review' }] },
+
+  { id: 'analyse', icon: 'tree', name: 'The analysis board', note: 'Move both sides, try ideas, set up any position and see what the engine thinks.', steps: [
+    go('analyse', 'Open the analysis board', 'A free board: no opponent, no clock.'),
+    { sec: 'analyse', sel: '.bbox', do: 'move', t: 'Make any move', x: 'White or Black, as often as you like.', done: (c, s) => c.tried() > s.base, start: (c, s) => { s.base = c.tried(); } },
+    { sec: 'analyse', sel: '#an-tree', do: 'look', t: 'Every try is kept', x: 'Go back with the arrows and try another move: both stay. Tap a move to jump to it. You can add a note or a sign, or make a side line the main line.' },
+    { sec: 'analyse', sel: '#s-analyse [data-a="on"]', do: 'look', t: 'Engine on or off', x: 'Think first with the engine off, then switch it on and compare.' },
+    { sec: 'analyse', sel: '#s-analyse [data-a="edit"]', do: 'look', t: 'Set up a position', x: 'Put the pieces where you want them, for example from a book, then analyse it or play it against the computer.' }] },
 
   { id: 'arena', icon: 'target', name: 'Ranked games, tournaments and party', note: 'Get a rating, climb the fight ladder, play minigames, make your own fighter.', steps: [
     go('arena', 'Open the Arena', 'Everything competitive is here.'),
@@ -78,7 +85,7 @@ export const TOURS = [
     { sec: 'data', sel: ['#newprof', '#s-data [data-d="addprof"]'], do: 'look', t: 'One profile per person', x: 'Each person gets their own games, progress and look.' },
     { sec: 'data', sel: '#s-data [data-d="export"]', do: 'look', t: 'Make a backup', x: 'Saves one file. Use it to move to another device or to get everything back.' }] },
 ];
-const PAGE = { play: 'first', review: 'review', games: 'review', train: 'learn', academy: 'learn', playbook: 'patterns', patterns: 'patterns', progress: 'profile', data: 'profile', arena: 'arena', look: 'look' };
+const PAGE = { play: 'first', review: 'review', games: 'review', analyse: 'analyse', train: 'learn', academy: 'learn', playbook: 'patterns', patterns: 'patterns', progress: 'profile', data: 'profile', arena: 'arena', look: 'look' };
 
 export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
   const S = read(), save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* kept for this visit */ } };

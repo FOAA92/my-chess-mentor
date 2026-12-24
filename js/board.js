@@ -66,16 +66,17 @@ export class Board {
     });
     (o.dots || []).forEach((s) => { const [x, y] = this.xy(s); h += `<circle class="dot" cx="${x + 20}" cy="${y + 20}" r="5.5"/>`; });
     (o.arrows || []).forEach((u) => { h += this.arrow(u); });
+    (o.mine || []).forEach((u) => { if (u.length > 2) h += this.arrow(u, ' mine'); else { const [x, y] = this.xy(u); h += `<circle class="myring" cx="${x + 20}" cy="${y + 20}" r="17"/>`; } });
     if (o.badge) {
       const [x, y] = this.xy(o.badge.sq);
       h += `<g class="badge"><circle cx="${x + 33}" cy="${y + 7}" r="7.5" style="fill:var(--lb-${o.badge.key})"/><text x="${x + 33}" y="${y + 10}" text-anchor="middle">${GLYPH[o.badge.key]}</text></g>`;
     }
     this.svg.innerHTML = h;
   }
-  arrow(u) {
+  arrow(u, cls = '') {
     const [x1, y1] = this.xy(u.slice(0, 2)), [x2, y2] = this.xy(u.slice(2, 4));
     const ax = x1 + 20, ay = y1 + 20, bx = x2 + 20, by = y2 + 20, d = Math.hypot(bx - ax, by - ay) || 1;
     const ux = (bx - ax) / d, uy = (by - ay) / d, ex = bx - ux * 13, ey = by - uy * 13, hx = bx - ux * 3, hy = by - uy * 3, px = -uy * 8, py = ux * 8;
-    return `<line class="arrow" x1="${ax}" y1="${ay}" x2="${ex}" y2="${ey}"/><path class="arrowhead" d="M${hx} ${hy} L${ex + px} ${ey + py} L${ex - px} ${ey - py}Z"/>`;
+    return `<line class="arrow${cls}" x1="${ax}" y1="${ay}" x2="${ex}" y2="${ey}"/><path class="arrowhead${cls}" d="M${hx} ${hy} L${ex + px} ${ey + py} L${ex - px} ${ey - py}Z"/>`;
   }
 }

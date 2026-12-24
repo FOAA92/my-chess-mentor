@@ -13,6 +13,11 @@ export const isPhone = () => { try { return Math.min(screen.width, screen.height
 export class BoardView {
   constructor(svg, host, onTap) {
     this.svg = svg; this.host = host; this.onTap = onTap; this.b2 = new Board(svg, onTap); this.b3 = null; this.o = this.b2.o;
+    // Your own arrows and rings: right mouse button on a square (ring) or dragged to another one (arrow). They go with the position.
+    this.own = { at: '', list: [] }; let from = null; const sq = (e) => (this.is3d ? this.b3.pickSquare(e.clientX, e.clientY) : this.b2.squareAt(e.clientX, e.clientY));
+    host.addEventListener('contextmenu', (e) => { if (matchMedia('(pointer: fine)').matches) e.preventDefault(); });
+    host.addEventListener('pointerdown', (e) => { if (e.button === 2) from = sq(e); else if (this.own.list.length) { this.own.list = []; this.paint(); } }, true);
+    addEventListener('pointerup', (e) => { if (e.button !== 2 || !from) return; const to = sq(e), a = from; from = null; if (!to) return; const u = to === a ? a : a + to, L = this.own.list, i = L.indexOf(u); if (i < 0) L.push(u); else L.splice(i, 1); this.own.at = placement(this.o.fen); this.paint(); });
     this.v = { ...DEFAULTS }; let first = false, moved = false;
     try {
       const saved = localStorage.getItem(KEY); first = !saved;
@@ -28,9 +33,10 @@ export class BoardView {
   get is3d() { return this.v.mode === '3d' && !!this.b3; }
   set(o) {
     const prev = this.o; this.o = Object.assign({ flip: this.o.flip }, o);
-    (this.is3d ? this.b3 : this.b2).set(this.o);
-    this.sound(prev, this.o);
+    if (this.own.at !== placement(this.o.fen)) this.own.list = [];
+    this.paint(); this.sound(prev, this.o);
   }
+  paint() { (this.is3d ? this.b3 : this.b2).set(this.own.list.length ? { ...this.o, mine: this.own.list } : this.o); }
   // A sound for a single move: capture, castling, promotion, check or a plain move, timed to land with the piece.
   sound(prev, o) {
     if (!o.last || !prev || placement(prev.fen) === placement(o.fen)) return;

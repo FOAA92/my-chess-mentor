@@ -20,6 +20,7 @@
     <img class="logo" src="img/logo.svg" alt="My Chess Mentor">
     <button class="p-rail-btn" data-sec="play" data-short="Play" aria-label="Play" data-tip="Play"><svg class="i" viewBox="0 0 24 24" data-icon="play"></svg></button>
     <button class="p-rail-btn" data-sec="review" data-short="Review" aria-label="Review" data-tip="Review"><svg class="i" viewBox="0 0 24 24" data-icon="knight"></svg></button>
+    <button class="p-rail-btn" data-sec="analyse" data-short="Analyse" aria-label="Analysis board" data-tip="Analysis board"><svg class="i" viewBox="0 0 24 24" data-icon="tree"></svg></button>
     <button class="p-rail-btn" data-sec="train" data-short="Train" aria-label="Train" data-tip="Train"><svg class="i" viewBox="0 0 24 24" data-icon="target"></svg><span class="p-badge rail-badge" id="dueBadge" hidden></span></button>
     <button class="p-rail-btn" data-sec="academy" data-short="Academy" aria-label="Academy" data-tip="Academy"><svg class="i" viewBox="0 0 24 24" data-icon="book"></svg><span class="p-badge rail-badge" id="acBadge" hidden></span></button>
     <button class="p-rail-btn" data-sec="playbook" data-short="Playbooks" aria-label="Playbooks" data-tip="Playbooks"><svg class="i" viewBox="0 0 24 24" data-icon="flag"></svg></button>
@@ -31,7 +32,6 @@
       <button class="p-rail-btn" id="guideBtn" data-short="Guide" aria-label="Guide: show me around" data-tip="Guide: show me around"><svg class="i" viewBox="0 0 24 24" data-icon="bulb"></svg></button>
       <button class="p-rail-btn" id="dataBtn" data-sec="data" data-short="Profiles" aria-label="Profiles and data" data-tip="Profiles and data"><svg class="i" viewBox="0 0 24 24" data-icon="user"></svg></button>
       <button class="p-rail-btn" id="lookBtn" data-sec="look" data-short="Look" aria-label="Look and feel" data-tip="Look and feel"><svg class="i" viewBox="0 0 24 24" data-icon="cube"></svg></button>
-      <button class="p-rail-btn" id="gear" data-short="Effects" aria-label="Appearance" data-tip="Appearance"><svg class="i" viewBox="0 0 24 24" data-icon="gear"></svg></button>
     </div>
   </nav>
 
@@ -70,6 +70,7 @@
       <div class="coachcol">
         <section class="sec-view" id="s-play"></section>
         <section class="sec-view" id="s-review" hidden></section>
+        <section class="sec-view" id="s-analyse" hidden></section>
         <section class="sec-view" id="s-train" hidden></section>
         <section class="sec-view" id="s-academy" hidden></section>
         <section class="sec-view" id="s-playbook" hidden></section>
@@ -84,7 +85,6 @@
     </div>
   </div>
 </div>
-<div class="p-pop" id="appear" role="dialog" aria-label="Appearance"></div>
 <div class="p-toast" id="toast" role="status"></div>
 <div class="kpop" id="keyspop" role="dialog" aria-label="Keyboard shortcuts"></div>
 <div class="kpop" id="sharepop" role="dialog" aria-label="Share"></div>

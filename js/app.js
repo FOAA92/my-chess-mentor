@@ -32,11 +32,13 @@ import { SPELLS, POWER, cast as castSpell, canCast, aiSpell } from './battle_arc
 import { CLASSES as BCLASSES } from './battle_rules.js';
 import { initLayout, sectionShown, reveal } from './layout.js';
 import { createGuide } from './guide.js';
+import { createAnalysis } from './analysis.js';
 import { TIMES, parseTime, Clock, clockText, clkTag, canMate, promotes, askPiece, acceptsDraw } from './play_table.js';
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 Object.assign(UI_ICONS, {
+  tree: '<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="17.5" cy="12" r="2.2"/><path d="M6 7.2v9.6M6 8c0 3 3.5 4 9.3 4"/>',
   knight: '<path d="M7 20h11M8.5 20c0-4 1.5-6 3.5-8-1.5.3-3 1.3-4.5 1.7-1.3.3-2.2-.8-1.6-2l3-5.4-.6-2.3 2.6 1.6c5-.4 8.5 3 8.6 8.4.1 2.7-.4 4.8-1 7.4"/><circle cx="11.6" cy="7.9" r=".6"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".9"/>',
   speaker: '<path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
@@ -66,7 +68,7 @@ function save() {
 
 const engine = new Engine();
 const board = new BoardView($('#board'), $('.bbox'), onTap);
-window.mcm = { board, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, get arena() { return arena; }, playTap: (s) => playTap(s), get play() { return play; }, get guide() { return guide; } };   // for browser tests
+window.mcm = { board, get analysis() { return analysis; }, sound, get trainer() { return trainer; }, get academy() { return academy; }, get patterns() { return patterns; }, get playbook() { return playbookUI; }, get progress() { return progressUI; }, get arena() { return arena; }, playTap: (s) => playTap(s), get play() { return play; }, get guide() { return guide; } };   // for browser tests
 let sec = 'play';
 
 // ---------- player bars: names, captured pieces, material lead; a capture is shown on the board for a moment ----------
@@ -76,7 +78,7 @@ function counts(fen) { const c = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 
 function trays() {
   const o = board.o || {}, c = counts(o.fen), flip = !!o.flip, top = flip ? 'w' : 'b', bot = flip ? 'b' : 'w';
   const pl = o.fen && o.fen !== 'start' ? o.fen.split(' ')[0] : 'K k';
-  if (!pl.includes('K') || !pl.includes('k')) { ['#pbTop', '#pbBot'].forEach((sel) => { const el = $(sel); el.querySelector('.tray').innerHTML = ''; el.querySelector('.adv').textContent = ''; el.querySelector('.nm').textContent = ''; }); lastTaken = null; return; }   // teaching boards: no game, no score
+  if (o.plain || !pl.includes('K') || !pl.includes('k')) { ['#pbTop', '#pbBot'].forEach((sel) => { const el = $(sel); el.querySelector('.tray').innerHTML = ''; el.querySelector('.adv').textContent = ''; el.querySelector('.nm').textContent = ''; }); lastTaken = null; return; }   // teaching boards: no game, no score
   // pieces each side has taken = the other side's missing pieces (a promotion can make a count go up: never below 0)
   const taken = (side) => { const them = side === 'w' ? 'b' : 'w', out = []; 'qrbnp'.split('').forEach((t) => { for (let k = 0; k < Math.max(0, START[t] - c[them][t]); k++) out.push(t); }); return { list: out, them }; };
   const mat = (side) => 'pnbrq'.split('').reduce((s, t) => s + PV[t] * c[side][t], 0), lead = mat('w') - mat('b');
@@ -105,6 +107,7 @@ const setBars = (w, b) => { bars.w = w || ''; bars.b = b || ''; };
 
 // ---------- shared UI ----------
 let tt; function toast(msg, ic = 'info', ms = 2600) { const t = $('#toast'); t.innerHTML = `${icon(ic)}<span>${esc(msg)}</span>`; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); }
+function undoToast(msg, back) { toast(msg, 'info', 7000); const t = $('#toast'), b = document.createElement('button'); b.className = 'undo'; b.textContent = 'Undo'; b.onclick = () => { t.classList.remove('on'); back(); }; t.append(b); }
 function caption(html, ask) { const c = $('#cap'); c.innerHTML = html || ''; c.classList.toggle('ask', !!ask); }
 function evalBar(w, txt) { const show = w != null; $('#ebar').hidden = !show; if (!show) return; const flip = board.o.flip; const f = $('#efill'); f.style.height = w + '%'; f.style.top = flip ? 0 : 'auto'; f.style.bottom = flip ? 'auto' : 0; $('#etxt').textContent = txt || ''; }
 function boardIntoView() { const b = $('.bbox').getBoundingClientRect(); if (b.top < 0 || b.bottom > innerHeight) $('.bbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
@@ -117,17 +120,18 @@ function show(s) {
   $$('.p-rail-btn[data-sec]').forEach((b) => (b.dataset.sec === s ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   if (innerWidth <= 640) { const b = $(`.p-rail-btn[data-sec="${s}"]`), r = $('.p-rail'); if (b) r.scrollTo({ left: b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }
   $$('.sec-view').forEach((v) => (v.hidden = v.id !== 's-' + s)); setTimeout(() => sectionShown($('#s-' + s)), 0);
-  $('#title').textContent = { play: 'Play', review: 'Review', train: 'Train', academy: 'Academy', playbook: 'Playbooks', progress: 'Progress', arena: 'Arena', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
-  $('#nav').hidden = s !== 'review' || !rev.rv; $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
+  $('#title').textContent = { play: 'Play', review: 'Review', analyse: 'Analysis board', train: 'Train', academy: 'Academy', playbook: 'Playbooks', progress: 'Progress', arena: 'Arena', patterns: 'My patterns', data: 'Profiles and data', games: 'My games', look: 'Look and feel' }[s];
+  $('#nav').hidden = s !== 'analyse' && (s !== 'review' || !rev.rv); $('#tracepanel').hidden = s !== 'review' || !rev.rv; $('#say').hidden = s !== 'review' || !rev.rv;
   $('#sub').textContent = s === 'review' && rev.game ? rev.sub : '';
-  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'playbook') playbookUI.draw(); if (s === 'progress') progressUI.draw(); else progressUI.stop(); if (s === 'arena') arena.draw(); else arena.pause(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
+  if (s === 'play') { openingSets().then((x) => { oppSets = x; drawPlay(); }).catch(() => drawPlay()); } if (s === 'review') drawReview(); if (s === 'analyse') analysis.draw(); else analysis.leave(); if (s === 'train') drawTrain(); if (s === 'academy') academy.draw(); if (s === 'playbook') playbookUI.draw(); if (s === 'progress') progressUI.draw(); else progressUI.stop(); if (s === 'arena') arena.draw(); else arena.pause(); if (s === 'patterns') patterns.draw(); if (s === 'data') dataPanel.draw(); if (s === 'games') drawGames(); if (s === 'look') { drawLook(); demoReset(); }
 }
 $$('.p-rail-btn[data-sec]').forEach((b) => b.addEventListener('click', () => show(b.dataset.sec)));
 initLayout($$('.sec-view'), document.querySelector('.p-page-h .right'));
-function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); else if (sec === 'playbook') playbookUI.tap(s); else if (sec === 'progress') progressUI.tap(s); }
+function onTap(s) { if (sec === 'look') return demoStep(); if (sec === 'play') playTap(s); else if (sec === 'review') reviewTap(s); else if (sec === 'analyse') analysis.tap(s); else if (sec === 'train') trainTap(s); else if (sec === 'academy') academy.tap(s); else if (sec === 'playbook') playbookUI.tap(s); else if (sec === 'progress') progressUI.tap(s); }
 // Keyboard shortcuts (press ? for the list). Arrows never fire while you type in a box.
-const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 9', 'Play, Review, Train, Academy, Playbooks, Progress, Arena, My patterns, My games'], ['F', 'Flip the board'], ['Esc', 'Close a panel; in Review, back to My games']]],
+const KEYS = [['Everywhere', [['?', 'This list'], ['1 to 9', 'Play, Review, Train, Academy, Playbooks, Progress, Arena, My patterns, My games'], ['A', 'Analysis board'], ['F', 'Flip the board'], ['Right mouse button', 'Ring a square; drag for an arrow; a normal click clears them'], ['Esc', 'Close a panel; in Review, back to My games']]],
   ['Play', [['U', 'Take back'], ['N', 'New game'], ['C', 'Show candidates'], ['H', 'Hint']]],
+  ['Analysis board', [['Left / Right', 'Back and forward one move'], ['Up / Down', 'Another try at this point'], ['Home / End', 'Start / end of the line'], ['Space', 'Play the best move'], ['E', 'Engine on or off'], ['T', 'What is threatened?']]],
   ['Train', [['Left / Right', 'Tutorials: back one move / next move'], ['H', 'Hint']]],
   ['Review', [['Left / Right', 'Previous / next move'], ['Home / End', 'Start / end of the game'], ['Up / Down', 'Previous / next of your moves (in Key moments: previous / next moment)'], ['E', 'Next error of yours'], ['B', 'Show the best move'], ['R', 'Reveal or hide the coach'], ['S', 'Share']]]];
 function showKeys() {
@@ -137,11 +141,13 @@ document.addEventListener('click', (e) => { if (e.target.closest('#keysX')) $('#
 document.addEventListener('keydown', (e) => {
   if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key, K = k.length === 1 ? k.toLowerCase() : k, click = (sel) => { const b = $(sel); if (b && !b.disabled) { b.click(); e.preventDefault(); } };
-  if (k === 'Escape') { closeAppear(); if ($('#sharepop').classList.contains('on')) return $('#sharepop').classList.remove('on'); if ($('#keyspop').classList.contains('on')) return $('#keyspop').classList.remove('on'); if (sec === 'review' && rev.game) return show('games'); return; }
+  if (k === 'Escape') { if ($('#sharepop').classList.contains('on')) return $('#sharepop').classList.remove('on'); if ($('#keyspop').classList.contains('on')) return $('#keyspop').classList.remove('on'); if (sec === 'review' && rev.game) return show('games'); return; }
   if (k === '?') return showKeys();
+  if (K === 'a' && sec !== 'analyse') return show('analyse');
   if (/^[1-9]$/.test(k)) return show(['play', 'review', 'train', 'academy', 'playbook', 'progress', 'arena', 'patterns', 'games'][+k - 1]);
   if (sec === 'play') { if (K === 'f') click('#pflip'); if (K === 'u') click('#undo'); if (K === 'n') click('#newgame'); if (K === 'c') click('[data-c="cands"]'); if (K === 'h') click('[data-c="hint"]'); return; }
   if (sec === 'train') { if (k === 'ArrowRight') click('[data-a="tut-next"], [data-a="tut-end"], [data-a="tr-next"], [data-a="cm-next"]'); if (k === 'ArrowLeft') click('[data-a="tut-back"], [data-a="tr-back"]'); if (K === 'h') click('#s-train [data-a$="-hint"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
+  if (sec === 'analyse') { if (analysis.key(k === ' ' ? k : K)) e.preventDefault(); return; }
   if (sec === 'playbook') { if (playbookUI.key(k)) e.preventDefault(); return; }
   if (sec === 'academy') { if (k === 'ArrowRight') click('[data-a="pg"][data-v="1"]'); if (k === 'ArrowLeft') click('[data-a="pg"][data-v="-1"]'); if (K === 'f') board.set({ ...board.o, flip: !board.o.flip }); return; }
   if (sec === 'review' && rev.rv) {
@@ -639,7 +645,8 @@ function drawFocus() {
     ${!isBest && n.rule ? `<div class="sec"><span class="p-micro">Take this with you</span><div class="rule">${esc(n.rule)}</div></div>` : ''}` : '<p class="small">No engine lines for this move.</p>'}
     <div class="acts fnav"><button class="p-btn" data-fnav="prev" title="Previous move (left arrow)">${icon('chev').replace('<svg', '<svg style="transform:scaleX(-1)"')}Previous</button><button class="p-btn primary" data-fnav="next" title="Next move (right arrow)">Next ${icon('chev')}</button><button class="p-btn ghost" data-fnav="mine" title="Next of your moves (down arrow)">Next of my moves</button><button class="p-btn ghost" data-fnav="err" title="Next error (E)">Next error</button>
       ${best && !isBest ? `<button class="p-btn accent-outline" id="fBest" aria-pressed="${rev.showBest}" title="Show the best move on the board (B)">${icon('eye')}${rev.showBest ? 'Back to the game move' : 'Show the best move'}</button>` : ''}
-      <button class="p-btn ghost" id="fPlay" title="Play this position against the computer">${icon('play')}Play from here</button></div></div>`;
+      <button class="p-btn ghost" id="fPlay" title="Play this position against the computer">${icon('play')}Play from here</button>
+      <button class="p-btn ghost" id="fTry" title="Try your own moves from here, with the engine">${icon('tree')}Analyse from here</button></div></div>`;
   drawFLineActs();
 }
 function focusTop() { const c = $('.coachcol'); if (c && c.scrollHeight > c.clientHeight) c.scrollTo({ top: 0, behavior: 'smooth' }); else boardIntoView(); }
@@ -664,6 +671,7 @@ $('#s-review').addEventListener('click', (e) => {
   if (t.id === 'rvKeys') return showKeys();
   if (t.dataset.fnav) return focusNav(t.dataset.fnav);
   if (t.id === 'fBest') { rev.showBest = !rev.showBest; rev.line = null; drawBoard(); drawFocus(); return boardIntoView(); }
+  if (t.id === 'fTry') { if (analysis.openPgn(rev.pgn, rev.showBest ? rev.ply - 1 : rev.ply, board.o.flip)) show('analyse'); return; }
   if (t.id === 'fPlay') return playFrom(rev.ply >= 0 ? (rev.showBest ? R()[rev.ply].fenBefore : R()[rev.ply].fenAfter) : R()[0].fenBefore);
   if (t.dataset.fl !== undefined) { const n = noteAt(rev.ply); rev.line = n.opts[+t.dataset.fl]; rev.lineAt = rev.ply; rev.lstep = 0; drawBoard(); drawFLineActs(); return boardIntoView(); }
   if (t.id === 'flnext') { if (rev.lstep < rev.line.steps.length) rev.lstep++; drawBoard(); drawFLineActs(); return; }
@@ -705,8 +713,9 @@ function drawBoard() {
 }
 function free(i) { rev.ply = Math.max(-1, Math.min(N() - 1, i)); rev.mode = 'free'; rev.line = null; rev.lineAt = null; rev.pick = null; rev.hl = []; drawBoard(); trace(); markRow(); drawFocus(); }
 const cur = () => (rev.mode === 'free' ? rev.ply : rev.km[rev.mom]);
-$('#bStart').onclick = () => free(-1); $('#bPrev').onclick = () => free(cur() - 1); $('#bNext').onclick = () => free(cur() + 1); $('#bEnd').onclick = () => free(N() - 1);
-$('#bFlip').onclick = () => { rev.flip = !rev.flip; drawBoard(); };
+const navBtn = (id, k, f) => { $(id).onclick = () => (sec === 'analyse' ? analysis.nav(k) : f()); };
+navBtn('#bStart', 'first', () => free(-1)); navBtn('#bPrev', 'prev', () => free(cur() - 1)); navBtn('#bNext', 'next', () => free(cur() + 1)); navBtn('#bEnd', 'last', () => free(N() - 1));
+navBtn('#bFlip', 'flip', () => { rev.flip = !rev.flip; drawBoard(); });
 
 // ----- win chance trace -----
 function shape(kind, x, y, col) {
@@ -890,10 +899,10 @@ function openFromLink() {
   catch (e) { toast('That link could not be read.', 'warn'); return false; }
 }
 // Play any position from Review against the computer (the opponent you picked in Play).
-function playFrom(fen, me, name) {
+function playFrom(fen, me, name, note) {
   play.clock = null; play.two = null; endRanked(); if (opp.kind === 'two') { opp.kind = 'engine'; saveOpp(); }
-  const g = new Chess(fen); play.game = g; play.me = me || g.turn(); play.book = null; play.btlOn = false; play.over = false; play.result = null; play.pick = null; play.userFlip = false; play.note = name ? `Started from the opening: ${name}.` : 'Started from a position in Review.';
-  resetCoachTurn(); cst.last = null; cst.verdict = null; show('play'); status(`${name ? 'From the end of the line' : 'From the review position'}. You are ${play.me === 'w' ? 'White' : 'Black'}. ${g.turn() === play.me ? 'Your move.' : 'The computer moves.'}`); if (g.turn() !== play.me) engineMove();
+  const g = new Chess(fen); play.game = g; play.me = me || g.turn(); play.book = null; play.btlOn = false; play.over = false; play.result = null; play.pick = null; play.userFlip = false; play.note = note || (name ? `Started from the opening: ${name}.` : 'Started from a position in Review.');
+  resetCoachTurn(); cst.last = null; cst.verdict = null; show('play'); status(`${name ? 'From the end of the line' : note ? 'From your position' : 'From the review position'}. You are ${play.me === 'w' ? 'White' : 'Black'}. ${g.turn() === play.me ? 'Your move.' : 'The computer moves.'}`); if (g.turn() !== play.me) engineMove();
 }
 
 // ----- read aloud: you start it, you stop it -----
@@ -937,6 +946,9 @@ streakBadge();
 const playbookUI = createPlaybookUI({ board, $, esc, icon, toast, caption, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(),
   openTrain: (setId) => { show('train'); trainer.openSet(setId); }, practice: (lines, color, name) => practiceBook(lines, color, name),
   getUser: () => store.user || '', loadRecs: (u) => PD.load(u).catch(() => []) });
+// Analysis board (js/analysis.js): free moves for both sides, engine lines, side lines, set up a position
+const analysis = createAnalysis({ $, esc, icon, board, toast, undoToast, caption, evalBar, engine, legalTo, ownPiece, kingOf, coach: pc, playFrom: (f, me, nm, note) => playFrom(f, me, nm, note), bars: (w, b) => setBars(w, b),
+  opening: async (fens) => { try { if (!ECO) ECO = await (await fetch('data/eco.json')).json(); } catch (e) { return ''; } for (let i = Math.min(fens.length, 40); i-- > 0;) { const o = ECO[fens[i].split(' ').slice(0, 3).join(' ')]; if (o) return `${o[1]} (${o[0]})`; } return ''; } });
 const academy = createAcademy({ board, $, esc, icon, caption, toast, legalTo, ownPiece, kingOf, engine, boardIntoView: () => boardIntoView() });
 const trainer = createTrain({ board, $, esc, icon, caption, toast, evalBar, legalTo, ownPiece, kingOf, boardIntoView: () => boardIntoView(), engine, playFrom: (fen, me, name) => playFrom(fen, me, name), academy: { summary: () => academy.summary(), open: (id) => { show('academy'); if (id) academy.open(id); } } });
 academy.badge();
@@ -1030,9 +1042,9 @@ function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s
 // ================= Appearance panel (required in every app) =================
 const DEF = { k: 110, blur: 4, glass: 25, cb: false }; let ap = { ...DEF };
 try { Object.assign(ap, JSON.parse(localStorage.getItem('ui-appearance') || '{}')); } catch (e) { /* defaults */ }
-const pop = $('#appear');
+const pop = document.createElement('div'); pop.className = 'effects';   // shown under Look and feel, Effects
 const slider = (key, label, min, max, step, l, m, r) => `<div class="p-sl"><div class="t">${label} <b data-v="${key}"></b></div><input class="p-range" type="range" min="${min}" max="${max}" step="${step}" data-s="${key}" aria-label="${label}"><div class="r"><span>${l}</span><span>${m}</span><span>${r}</span></div></div>`;
-pop.innerHTML = `<h4>${icon('gear')}Appearance</h4><p class="sub">Changes this whole app. Saved on this device.</p>
+pop.innerHTML = `<p class="small">Glow, glass and colours of the whole app, not of the board.</p>
   ${slider('k', 'Glow', 0, 200, 5, 'off', 'default 110', '200%')}${slider('blur', 'Glass blur', 0, 12, 1, '0', 'default 4', '12 px')}${slider('glass', 'Glass density', 15, 60, 1, '15 clear', 'default 25', '60% solid')}
   <div class="p-sl"><div class="t" style="align-items:center">Colour-blind safe <button class="p-toggle" role="switch" aria-checked="false" data-cbt aria-label="Colour-blind safe"></button></div><div class="r"><span>4 colours, line styles</span><span>default off</span></div></div>
   <div style="display:flex;justify-content:space-between;align-items:center"><button class="p-btn ghost" data-reset>Reset</button><span class="p-micro">Safe glow: 60 to 160%</span></div>`;
@@ -1047,18 +1059,10 @@ function applyAp(saveIt = true) {
 pop.addEventListener('input', (e) => { const i = e.target.closest('[data-s]'); if (!i) return; ap[i.dataset.s] = +i.value; applyAp(); });
 pop.querySelector('[data-cbt]').addEventListener('click', () => { ap.cb = !ap.cb; applyAp(); toast(ap.cb ? 'Colour-blind safe on.' : 'Colour-blind safe off.', 'check'); });
 pop.querySelector('[data-reset]').addEventListener('click', () => { ap = { ...DEF }; applyAp(); toast('Reset. Defaults restored.', 'refresh'); });
-function placePop(p, btn) { const r = btn.getBoundingClientRect(), phone = innerWidth <= 640;
-  p.style.left = `${Math.max(10, Math.min(innerWidth - p.offsetWidth - 10, phone ? r.right - p.offsetWidth : r.right + 10))}px`;
-  p.style.top = `${Math.max(10, phone ? r.top - p.offsetHeight - 10 : Math.min(r.bottom - p.offsetHeight, innerHeight - p.offsetHeight - 10))}px`; }
-function openAppear() { pop.classList.add('on'); $('#gear').classList.add('on'); placePop(pop, $('#gear')); }
-function closeAppear() { pop.classList.remove('on'); $('#gear').classList.remove('on'); }
-$('#gear').addEventListener('click', (e) => { e.stopPropagation(); pop.classList.contains('on') ? closeAppear() : openAppear(); });
-document.addEventListener('mousedown', (e) => { if (pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#gear')) closeAppear(); });
-window.addEventListener('resize', closeAppear);
 window.addEventListener('mcm:3dlost', () => toast('This device ran out of graphics memory, so the board switched to 2D. Your game is kept. You can turn 3D back on under Look and feel, View.', 'warn'));
 
 // ================= Look and feel (themes, pieces, board, scene, motion, sound, view) =================
-const LOOK_TABS = [['themes', 'Themes'], ['pieces', 'Pieces'], ['board', 'Board'], ['scene', 'Scene'], ['motion', 'Motion'], ['sound', 'Sound'], ['view', 'View'], ['graphics', 'Graphics packs']];
+const LOOK_TABS = [['themes', 'Themes'], ['pieces', 'Pieces'], ['board', 'Board'], ['scene', 'Scene'], ['motion', 'Motion'], ['sound', 'Sound'], ['view', 'View'], ['effects', 'Effects'], ['graphics', 'HD rooms']];
 let lookTab = 'themes', mySet = null, demo = null;
 const thumb = (kind, id) => `assets/thumbs/${kind}_${id}.webp`;
 const tile = (k, id, name, note, kind, sel, extra = '') => `<button class="tile${sel ? ' on' : ''}" data-k="${k}" data-v="${id}" aria-pressed="${sel}">
@@ -1095,10 +1099,12 @@ function drawLook() {
     ${board.failed ? '<p class="small" style="color:var(--ui-warn)">3D could not start in this browser, so the board stays 2D.</p>' : ''}
     <p class="small">${matchMedia('(pointer: fine)').matches ? 'Mouse: drag to turn the board, scroll to zoom, double-click to reset.' : 'Tap pieces as usual. Use Camera to change the angle.'}</p>`;
   if (lookTab === 'graphics') body = graphicsHtml();
+  if (lookTab === 'effects') body = '<div id="fxhere"></div>';
   const need3d = ['pieces', 'board', 'scene', 'motion'].includes(lookTab) && !d3;
   const pv = `<div class="acts lookpv"><button class="p-btn accent-outline" data-demoauto>${icon('play')}Preview on the board</button><span class="small">Every change plays a short sample on the board: a move, a capture and a check.</span></div>`;
   el.innerHTML = `<div class="card look2" data-win-title="Look and feel">${pv}<div class="p-tabs ltabs" role="tablist" aria-label="Look and feel">${LOOK_TABS.map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${lookTab === k}">${t}</button>`).join('')}</div>
     ${need3d ? '<p class="small" style="color:var(--ui-warn)">These show on the 3D board. Switch to 3D under View.</p>' : ''}<div class="lbody${need3d ? ' off' : ''}">${body}</div></div>`;
+  const fx = $('#fxhere'); if (fx) { fx.replaceWith(pop); applyAp(false); }
 }
 // Graphics packs (js/packs.js): pictures first, then the choice. Standard is built in; HD and Ultra are optional downloads.
 let gfx = { room: 'castle', job: null, cat: null };
@@ -1177,7 +1183,7 @@ $$('.p-rail-btn[data-tip]').forEach((b) => { b.addEventListener('mouseenter', ()
 
 // ================= start =================
 // The guide: a welcome with tours on the first visit, the Guide button in the bar, and Show me on every page (js/guide.js).
-const guide = createGuide({ esc, icon, toast, show, reveal, ctx: { play, battle, coach, sec: () => sec, is3d: () => board.is3d, moves: () => play.game.history().length, running: () => !play.over && play.game.history().length > 0,
+const guide = createGuide({ esc, icon, toast, show, reveal, ctx: { tried: () => analysis.moves(), play, battle, coach, sec: () => sec, is3d: () => board.is3d, moves: () => play.game.history().length, running: () => !play.over && play.game.history().length > 0,
   lastMine: () => { const h = play.game.history({ verbose: true }); return h.some((m, i) => m.color === play.me && i >= h.length - 2); }, arrow: (u) => { if (cst.arrow !== u) { cst.arrow = u; if (sec === 'play') drawPlay(); } },
   pick: (id, v) => { const s = $('#' + id); if (s) { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); } } } });
 $('#guideBtn').addEventListener('click', () => guide.open()); $('#showme').addEventListener('click', () => guide.page(sec));

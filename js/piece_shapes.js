@@ -4,7 +4,7 @@
 // The knight keeps the carved head of the Staunton set (Poly Haven, CC0) on a new turned foot.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-const TAU = Math.PI * 2, SEG = 72;
+const TAU = Math.PI * 2, TOUCH = matchMedia('(pointer: coarse)').matches, SEG = TOUCH ? 32 : 60;   // fewer slices on phones and tablets
 
 // A profile is written from the foot up: numbers are [radius, height]; words bend the line between them.
 class Prof {
@@ -27,10 +27,10 @@ const P = () => new Prof(), join = (L) => mergeGeometries(L.map((g) => { const h
 // Battlements: n blocks standing in a ring, with softened edges.
 function blocks(n, r0, r1, y, h, gap) {
   const a = TAU / n - gap, b = 0.012, s = new THREE.Shape(), k = b / r1; s.absarc(0, 0, r1 - b, k, a - k, false); s.absarc(0, 0, r0 + b, a - k, k, true); s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: h - b, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 14 }).rotateX(-Math.PI / 2).translate(0, y, 0); return Array.from({ length: n }, (_, i) => g.clone().rotateY(i * TAU / n));
+  const g = new THREE.ExtrudeGeometry(s, { depth: h - b, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: TOUCH ? 5 : 10 }).rotateX(-Math.PI / 2).translate(0, y, 0); return Array.from({ length: n }, (_, i) => g.clone().rotateY(i * TAU / n));
 }
-const pearls = (n, r, y, rad) => Array.from({ length: n }, (_, i) => new THREE.SphereGeometry(rad, 20, 14).translate(r * Math.cos(i * TAU / n), y, r * Math.sin(i * TAU / n)));
-const ballAt = (y, r) => new THREE.SphereGeometry(r, 40, 28).translate(0, y, 0);
+const pearls = (n, r, y, rad) => Array.from({ length: n }, (_, i) => new THREE.SphereGeometry(rad, TOUCH ? 10 : 18, TOUCH ? 8 : 12).translate(r * Math.cos(i * TAU / n), y, r * Math.sin(i * TAU / n)));
+const ballAt = (y, r) => new THREE.SphereGeometry(r, TOUCH ? 24 : 36, TOUCH ? 16 : 24).translate(0, y, 0);
 // A slanted saw cut in the bishop's hat: points inside the cut move toward the middle.
 function saw(g, y0, half, depth) { const p = g.attributes.position, n = new THREE.Vector3(0.62, 0.785, 0); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = Math.abs(x * n.x + (y - y0) * n.y); if (d < half && x > 0) { const k = 1 - depth * (1 - Math.pow(d / half, 4)) * Math.min(1, x / 0.05); p.setX(i, x * k); p.setZ(i, z * k); } } g.computeVertexNormals(); return g; }
 function finer(prof, y0, y1) { const o = []; prof.p.forEach((q, i) => { const a = prof.p[i - 1]; if (a && q[1] > y0 && a[1] < y1) for (let k = 1; k < 6; k++) o.push([a[0] + (q[0] - a[0]) * k / 6, a[1] + (q[1] - a[1]) * k / 6]); o.push(q); }); prof.p = o; return prof; }
@@ -57,7 +57,7 @@ function club(knight) {
   const k = { main: join([ring(foot(0.37, 0.16).flare(0.178, 0.6, 0.3), [[0.055, 0.05], [0.03, 0.035]]).cove(0.105, 0.78, 0.6).flare(0.13, 0.86, 0.5).bead(0.045, 0.06).step(-0.03).bead(0.035, 0.04).step(-0.03).flare(0.185, 1.12, 0.6).bead(0.04, 0.02).step(-0.04).dome(0.1).geo(), P().to(0.03, 1.28).to(0.05, 1.3).bead(0.035, 0.02).to(0.034, 1.35).flare(0.062, 1.41, 0.6).ball(0.074, 14).geo()]) };
   const q = { main: join([ring(foot(0.345, 0.15).flare(0.165, 0.54, 0.3), [[0.05, 0.048], [0.026, 0.032]]).cove(0.095, 0.7, 0.6).flare(0.118, 0.77, 0.5).bead(0.042, 0.055).step(-0.028).bead(0.032, 0.035).step(-0.026).flare(0.16, 0.98, 0.7).bead(0.036, 0.018).step(-0.035).dome(0.07).geo(), P().to(0.03, 1.1).to(0.048, 1.115).ball(0.082, 16).geo()]) };
   const bp = finer(ring(foot(0.31, 0.13).flare(0.135, 0.44, 0.3), [[0.045, 0.044]]).cove(0.08, 0.58, 0.6).bead(0.038, 0.055).step(-0.018).bead(0.028, 0.03).to(0.08, 0.665).flare(0.142, 0.77, -0.4, 12).cove(0.03, 1.02, -0.42, 18), 0.72, 1);
-  const b = { main: join([saw(bp.ball(0.042, 12).geo(96), 0.875, 0.021, 0.42)]) };
+  const b = { main: join([saw(bp.ball(0.042, 12).geo(TOUCH ? 56 : 96), 0.875, 0.021, 0.42)]) };
   const r = { main: join([ring(foot(0.32, 0.13).flare(0.185, 0.36, 0.3), [[0.035, 0.042]]).to(0.178, 0.42).cove(0.168, 0.66, 0.2).bead(0.04, 0.045).step(-0.012).flare(0.215, 0.76, 0.4).to(0.215, 0.8).to(0.145, 0.8).to(0.135, 0.76).to(0, 0.76).geo(), ...blocks(8, 0.145, 0.215, 0.795, 0.075, 0.26)]) };
   const p = { main: join([foot(0.265, 0.1).cove(0.075, 0.42, 0.6).bead(0.036, 0.06).step(-0.02).bead(0.026, 0.03).to(0.07, 0.5).ball(0.125, 20).geo()]) };
   const n = { main: join([foot(0.33, 0.05).to(0.27, 0.225).bead(0.03, 0.02).to(0.26, 0.262).to(0, 0.262).geo(), head(knight, 0.27, 0.86, 0.005)]) };

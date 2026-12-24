@@ -1,7 +1,7 @@
 // My Chess Mentor: one board for the app, drawn in 2D (SVG) or 3D (three.js, loaded only when used).
 // Also owns the look-and-feel settings (themes, styles, scenes, motion, sound) and plays move sounds.
 import { Board } from './board.js';
-import { DEFAULTS, OLD_START, THEMES, THEME_KEYS, migrate, themeOf, soundPack } from './board_styles.js';
+import { DEFAULTS, OLD_START, THEMES, THEME_KEYS, freshLook, migrate, themeOf, soundPack } from './board_styles.js';
 import { sound } from './sound.js';
 import { usedBefore } from './storage_guard.js';
 const KEY = 'mcm.board.v1';
@@ -13,16 +13,16 @@ export const isPhone = () => { try { return Math.min(screen.width, screen.height
 export class BoardView {
   constructor(svg, host, onTap) {
     this.svg = svg; this.host = host; this.onTap = onTap; this.b2 = new Board(svg, onTap); this.b3 = null; this.o = this.b2.o;
-    this.v = { ...DEFAULTS }; let first = false;
-    try {   // someone who already used the app keeps the look they had; only a new visitor (or a new profile) starts on Study
+    this.v = { ...DEFAULTS }; let first = false, moved = false;
+    try {
       const saved = localStorage.getItem(KEY); first = !saved;
-      if (saved || usedBefore) Object.assign(this.v, OLD_START); Object.assign(this.v, JSON.parse(saved || '{}'));
+      if (saved || usedBefore) Object.assign(this.v, OLD_START); const s = JSON.parse(saved || '{}'); Object.assign(this.v, s); if (saved || usedBefore) moved = freshLook(this.v, s.lookV || 1);
     } catch (e) { /* defaults */ }
-    migrate(this.v); sound.on = this.v.soundOn; sound.setVolume(this.v.volume);
+    migrate(this.v); sound.on = this.v.soundOn; sound.setVolume(this.v.volume); sound.ready(soundPack(this.v));
     // Phones start in 2D (Remy 2026-12-16): clearer to tap and light on memory. 3D stays one tap away under Look and feel,
     // and once someone picks a board mode on this device, that choice wins.
     if (!this.v.modeChosen && isPhone()) this.v.mode = '2d';
-    if (first) this.save();   // remember it, or the second visit would count as someone who used the app before
+    if (first || moved) this.save();   // remember it, or the second visit would count as someone who used the app before
     this.ready = this.v.mode === '3d' ? this.use3d().catch(() => {}) : Promise.resolve();
   }
   get is3d() { return this.v.mode === '3d' && !!this.b3; }
@@ -40,7 +40,7 @@ export class BoardView {
     const mover = a[from] || b[to], kind = o.check ? 'check' : a[to] || (mover.toLowerCase() === 'p' && from[0] !== to[0]) ? 'capture'
       : mover.toLowerCase() === 'k' && Math.abs(from.charCodeAt(0) - to.charCodeAt(0)) === 2 ? 'castle' : a[from] && b[to] !== a[from] ? 'promote' : 'move';
     const delay = this.is3d ? this.b3.landing(from, to, !!a[to]) : 0;
-    sound.play(kind, soundPack(this.v), delay);
+    sound.play(kind, soundPack(this.v), delay, { piece: mover.toLowerCase(), taken: this.v.capture });
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.v)); } catch (e) { /* not saved */ } }
   async use3d() {
@@ -62,13 +62,13 @@ export class BoardView {
     if ('mode' in ch) this.v.modeChosen = true;
     Object.assign(this.v, ch); if (!ch.theme && THEME_KEYS.some((k) => k in ch)) this.v.theme = themeOf(this.v);
     if ('soundOn' in ch) sound.on = ch.soundOn; if ('volume' in ch) sound.setVolume(ch.volume);
-    this.save();
+    sound.ready(soundPack(this.v)); this.save();
     if ('mode' in ch) { if (ch.mode === '3d') await this.use3d(); else this.use2d(); return; }
     if (!this.b3) return;
     this.host.classList.add('loading3d');
     try { if ((await this.b3.style(ch)) === 'reload') { this.b3.dispose(); this.b3 = null; if (this.v.mode === '3d') await this.use3d(); } }
     finally { this.host.classList.remove('loading3d'); }
   }
-  preview(kind) { sound.on = true; sound.play(kind || 'move', soundPack(this.v)); sound.on = this.v.soundOn; }
+  preview(kind) { const on = this.v.soundOn; sound.on = true; sound.ready(soundPack(this.v)); Promise.resolve(sound.play(kind || 'move', soundPack(this.v), 0, { taken: this.v.capture })).finally(() => { sound.on = on; }); }
   resetView() { if (this.b3) this.b3.resetView(); }
 }

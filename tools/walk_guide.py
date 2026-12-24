@@ -40,7 +40,7 @@ with sync_playwright() as p:
                     if id=='battle' and s['i']==0 : pg.click('.gd-card [data-g="next"]'); pg.wait_for_timeout(500)
                     pg.click('.gd-card [data-g="next"]')
             else: print('  ',id,'DID NOT FINISH')
-            pg.wait_for_timeout(300)
+            pg.wait_for_timeout(900)
             if SHOT and id=='first': pg.screenshot(path=f'{SHOT}/{kind}_end.png')
             pg.click('.gd-card [data-g="end"]')
         print(kind,'errors',log[:5],'done',pg.evaluate("Object.keys(mcm.guide.state.S.done).length")); pg.reload(); pg.wait_for_function('window.mcm&&mcm.guide'); pg.wait_for_timeout(800); print('second visit, welcome open:',pg.evaluate("mcm.guide.state.hub")); b.close()

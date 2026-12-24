@@ -1,65 +1,56 @@
-// My Chess Mentor: board sounds, synthesized live with Web Audio (no sound files, nothing to licence).
-// Each pack models a material: wood (warm tock), stone (hard clack), glass (bright ring), synth (soft electronic).
+// My Chess Mentor: board sounds. Real recordings of pieces being put down (assets/sounds, made by tools/build_piece_sounds.py;
+// all public domain, listed in ASSETS.md). Remy 2026-12-23: "realism is my thing", so: no bells, no beeps, no made-up tones.
+// Each material has 8 placements, 3 light touches and a king laid on its side. No placement plays twice in a row, and every one
+// changes a little in pitch and strength, the way a hand does. Heavier pieces land lower and firmer than pawns.
 import { createKit } from './fight_sound.js';
-let ctx = null, master = null, noiseBuf = null;
-const PACKS = {
-  wood: { modes: [[180, 0.05, 0.9], [620, 0.045, 0.5], [1450, 0.03, 0.35], [2900, 0.018, 0.2]], click: [2400, 1.2, 0.012], body: 0.9 },
-  stone: { modes: [[320, 0.04, 0.5], [1180, 0.06, 0.55], [2650, 0.05, 0.45], [4300, 0.035, 0.3]], click: [5200, 2, 0.008], body: 0.75 },
-  glass: { modes: [[1900, 0.22, 0.4], [2950, 0.26, 0.3], [4700, 0.18, 0.22], [6900, 0.12, 0.12]], click: [7000, 3, 0.006], body: 0.6 },
-  synth: { modes: [[220, 0.09, 0.6], [440, 0.11, 0.35], [880, 0.08, 0.15]], click: [3200, 1, 0.01], body: 0.7, sweep: true },
-};
+const ROOT = new URL('../assets/sounds/', import.meta.url).href, SLOT = 0.5, TOUCH = 8, LAY = 11;
+export const MATERIALS = ['wood', 'stone', 'glass', 'metal'];
+const WEIGHT = { p: [0.84, 1.07], n: [0.95, 1.02], b: [0.95, 1.02], r: [1, 0.98], q: [1.06, 0.95], k: [1.1, 0.93] };   // strength, pitch
+let ctx = null, master = null, kit = null; const files = {}, bufs = {}, last = {};
+
+function fetchPack(p) { return (files[p] ||= fetch(ROOT + p + '.wav').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).catch(() => { files[p] = null; return null; })); }
+// The files are plain 16 bit WAV, read here directly: no decoder differences between browsers.
+function toBuffer(a) { const d = new DataView(a), sr = d.getUint32(24, true), n = (a.byteLength - 44) >> 1, b = ctx.createBuffer(1, n, sr), c = b.getChannelData(0); for (let i = 0; i < n; i++) c[i] = d.getInt16(44 + i * 2, true) / 32768; return b; }
+async function pack(p) { if (bufs[p]) return bufs[p]; const a = await fetchPack(p); if (a && ctx && !bufs[p]) bufs[p] = toBuffer(a); return bufs[p]; }
 function ensure() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.7;
-  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3;
-  master.connect(comp).connect(ctx.destination);
-  noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  ctx = new AC(); master = ctx.createGain(); master.gain.value = sound.vol;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 3; master.connect(comp).connect(ctx.destination);
   return ctx;
 }
 // Browsers only start audio after the first tap or key press.
-['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { const c = ensure(); if (c && c.state === 'suspended') c.resume(); }, { passive: true }));
+['pointerdown', 'keydown'].forEach((ev) => window.addEventListener(ev, () => { const c = ensure(); if (c && c.state === 'suspended') c.resume(); if (c) pack(sound.pack); }, { passive: true }));
 
-function tone(t, f, dur, gain, type = 'sine', sweep = 0) {
-  const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (sweep) o.frequency.exponentialRampToValueAtTime(f * sweep, t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02);
-}
-function noise(t, f, q, dur, gain) {
-  const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noiseBuf; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(bp).connect(g).connect(master); s.start(t); s.stop(t + dur + 0.02);
-}
-// One knock of a piece on the board: a short click plus the material's ringing modes, slightly detuned each time.
-function knock(pack, t, k = 1) {
-  const P = PACKS[pack] || PACKS.wood, det = 0.94 + Math.random() * 0.12;
-  noise(t, P.click[0] * det, P.click[1], P.click[2] * 2.5, 0.5 * k);
-  P.modes.forEach(([f, d, g]) => tone(t, f * det, d * (0.85 + Math.random() * 0.3), g * P.body * k, 'sine', P.sweep ? 0.6 : 0));
-}
+function slot(b, i, t, gain, rate) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; s.connect(g).connect(master); s.start(Math.max(ctx.currentTime, t), i * SLOT, SLOT - 0.01); }
+const vary = (k) => 1 + (Math.random() * 2 - 1) * k;
+function pick(p, from, n) { let i; do i = from + Math.floor(Math.random() * n); while (n > 1 && i === last[p + from]); last[p + from] = i; return i; }
+const place = (p, b, t, piece = 'n', k = 1) => { const [g, r] = WEIGHT[piece] || WEIGHT.n; slot(b, pick(p, 0, 8), t, 0.62 * g * k * vary(0.1), r * vary(0.025)); };
+const touch = (p, b, t, k = 1, r = 1) => slot(b, pick(p, TOUCH, 3), t, 0.3 * k * vary(0.15), r * vary(0.04));
 
-let kit = null;
+// Fights and minigames share one kit (js/fight_sound.js); these are the names the minigames use for it.
+const KIT = { swing: ['swing', { type: 'b' }], hit: ['hit', { on: 'plate' }], block: ['block', { type: 'b' }], shoot: ['shoot', {}], heal: ['heal', {}], ko: ['ko', {}], power: ['heal', {}], fight: ['ready', {}], win: ['win', {}] };
 export const sound = {
-  on: true,
+  on: true, vol: 0.63, pack: 'wood',
   // Fight sounds share the volume, the on or off switch and the first-tap rule of the board sounds.
   fight(kind, o = {}) { if (!this.on || !ensure() || ctx.state !== 'running') return null; kit ||= createKit(ctx, master); return kit[kind] ? kit[kind](o) : null; },
-  setVolume(v) { ensure(); if (master) master.gain.value = Math.max(0, Math.min(1, v / 100)) * 0.9; },
-  play(kind, pack = 'wood', delay = 0) {
+  setVolume(v) { this.vol = Math.max(0, Math.min(1, v / 100)) * 0.9; if (master) master.gain.value = this.vol; },
+  ready(p) { this.pack = MATERIALS.includes(p) ? p : 'wood'; if (this.on) fetchPack(this.pack); if (ctx) pack(this.pack); },
+  // piece: what lands (p n b r q k). taken: how the captured piece leaves ('fade' knocked over, 'sparks' broken, 'none').
+  async play(kind, p = 'wood', delay = 0, { piece, taken } = {}) {
+    if (KIT[kind]) return this.fight(...KIT[kind]);
     if (!this.on || !ensure() || ctx.state !== 'running') return;
-    const t = ctx.currentTime + delay / 1000;
-    if (kind === 'move') knock(pack, t);
-    else if (kind === 'capture') { knock(pack, t, 1.25); noise(t + 0.004, 900, 0.8, 0.09, 0.25); knock(pack, t + 0.05, 0.55); }
-    else if (kind === 'castle') { knock(pack, t, 0.9); knock(pack, t + 0.11, 0.9); }
-    else if (kind === 'check') { knock(pack, t); const f = pack === 'synth' ? 660 : pack === 'glass' ? 1320 : 990; tone(t + 0.06, f, 0.35, 0.18, 'triangle'); tone(t + 0.16, f * 1.335, 0.45, 0.16, 'triangle'); }
-    else if (kind === 'end') { [523.25, 659.25, 783.99].forEach((f, i) => tone(t + i * 0.09, f, 0.9, 0.12, 'triangle')); }
-    // Battle mode
-    else if (kind === 'swing') noise(t, 1400 + Math.random() * 600, 0.9, 0.16, 0.22);
-    else if (kind === 'hit') { noise(t, 260, 0.8, 0.12, 0.6); tone(t, 110, 0.12, 0.35, 'sine', 0.5); }
-    else if (kind === 'block') { noise(t, 3800, 4, 0.09, 0.35); tone(t, 1760, 0.18, 0.08, 'triangle'); tone(t, 2350, 0.14, 0.05, 'triangle'); }
-    else if (kind === 'shoot') tone(t, 900, 0.22, 0.12, 'sawtooth', 0.25);
-    else if (kind === 'heal') [523.25, 783.99, 1046.5].forEach((f, i) => tone(t + i * 0.07, f, 0.5, 0.08, 'sine'));
-    else if (kind === 'ko') { tone(t, 220, 0.7, 0.3, 'sawtooth', 0.3); noise(t, 180, 0.6, 0.4, 0.5); }
-    else if (kind === 'coin') { tone(t, 1318.5, 0.09, 0.09, 'square', 0.4); tone(t + 0.06, 1975.5, 0.16, 0.08, 'square', 0.4); }
-    else if (kind === 'power') [392, 523.25, 659.25, 1046.5].forEach((f, i) => tone(t + i * 0.05, f, 0.3, 0.09, 'triangle'));
-    else if (kind === 'fight') { tone(t, 392, 0.18, 0.14, 'square'); tone(t + 0.12, 587.33, 0.35, 0.14, 'square'); }
-    else if (kind === 'promote') { knock(pack, t); [784, 1046.5].forEach((f, i) => tone(t + 0.05 + i * 0.08, f, 0.4, 0.14, 'triangle')); }
+    const t0 = ctx.currentTime + delay / 1000; if (kind === 'coin') p = 'glass'; if (!MATERIALS.includes(p)) p = 'wood';
+    const b = bufs[p] || await pack(p); if (!b || ctx.currentTime > t0 + 0.4) return; const t = Math.max(t0, ctx.currentTime + 0.002);
+    if (kind === 'coin') return touch(p, b, t, 0.7, 1.35);
+    if (kind === 'end') return slot(b, LAY, t + 0.25, 0.5, 0.96);           // the king is laid down
+    if (kind === 'castle') { place(p, b, t, 'k'); place(p, b, t + 0.24, 'r', 0.9); return; }
+    if (kind === 'promote') { touch(p, b, t, 0.8); place(p, b, t + 0.2, 'q'); return; }
+    if (kind === 'capture') {                                               // the two pieces meet, yours takes the square, his goes
+      touch(p, b, Math.max(ctx.currentTime, t - 0.05), 1.15); place(p, b, t + 0.03, piece, 1.05);
+      if (taken === 'sparks') [0.09, 0.15, 0.24].forEach((o, i) => touch(p, b, t + o, 0.6 - i * 0.15, 1.1 + i * 0.12)); else if (taken !== 'none') slot(b, LAY, t + 0.16, 0.24, 1.06 * vary(0.03));
+      return;
+    }
+    place(p, b, t, piece, kind === 'check' ? 1.22 : 1);                     // a check is simply put down more firmly
   },
 };

@@ -113,9 +113,11 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
   function finish() {
     const was = T; S.done[was.id] = Date.now(); save(); if (step && step.leave) step.leave(c, step); step = null; clearInterval(timer); token++; els = []; lastBox = '';
     const next = list().find((t) => !S.done[t.id]); root.classList.add('end'); ring.hidden = true;
-    card.innerHTML = `<div class="gd-h"><span class="gd-c">${icon('check')}Done</span></div><h3 id="gd-t">${esc(was.name)}: you know the way</h3><p id="gd-x">${next ? `Next, if you like: ${esc(next.name.charAt(0).toLowerCase() + next.name.slice(1))}.` : 'That was the last one. You have seen everything.'}</p><div class="gd-a"><button class="p-btn ghost" data-g="end">Close</button>${next ? `<button class="p-btn primary" data-g="nexttour" data-id="${next.id}">Show me</button>` : ''}</div>`;
+    card.innerHTML = `<div class="gd-h"><span class="gd-c">${icon('check')}Done</span></div><h3 id="gd-t">${esc(was.name)}: you know the way</h3><p id="gd-x">${next ? (was.id === 'first' && c.running() ? 'Your game is still going. Press Done and play on.' : 'Press Done and carry on. The other tours are under Guide.') : 'That was the last one. You have seen everything.'}</p><div class="gd-a"><button class="p-btn primary" data-g="end">Done</button></div>${next ? `<button class="gd-more" data-g="nexttour" data-id="${next.id}">Start the next tour: ${esc(next.name)}</button>` : ''}`;
+    calm = Date.now() + 700;   // a second, late press on Next must not choose anything here (Remy was thrown into another tour that way)
     placeCard(null); card.focus({ preventScroll: true });
   }
+  let calm = 0;
   const find = () => { const L = [].concat(step.sel).map((s) => document.querySelector(s)).filter(Boolean); return L; };
   const visible = (e) => e && e.getClientRects().length && e.offsetWidth > 0;
   async function enter(k, dir) {
@@ -126,7 +128,7 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
     if (dir > 0) trail.push(k);
     if (step.sec && c.sec() !== step.sec) { if (step.sec === 'review') return enter(k + 1, 1); show(step.sec); await wait(60); if (my !== token) return; }
     if (step.start) step.start(c, step); if (step.enter) step.enter(c, step);
-    draw(); place(); clearInterval(timer); let n = 0, opened = false; const t0 = Date.now();
+    draw(); place(); calm = Date.now() + 250; clearInterval(timer); let n = 0, opened = false; const t0 = Date.now();
     const tick = () => {
       if (my !== token || !step) return;
       if (document.querySelector('#battle')) { root.style.visibility = 'hidden'; return; } root.style.visibility = '';
@@ -186,7 +188,7 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
     card.dataset.side = side; card.style.left = x + 'px'; card.style.top = y + 'px';
     if (B && side) card.style.setProperty('--ar', (side === 'r' || side === 'l' ? cl((B.t + B.b) / 2 - y, 16, h - 16) : cl((B.l + B.r) / 2 - x, 16, w - 16)) + 'px');
   }
-  const forward = () => { const was = step; clearTimeout(forward.t); forward.t = setTimeout(() => { if (step === was) enter(i + 1, 1); }, 160); };
+  const forward = () => { const was = step; if (forward.of === was) return; forward.of = was; clearTimeout(forward.t); forward.t = setTimeout(() => { forward.of = null; if (step === was) enter(i + 1, 1); }, 160); };
   function next() {
     if (!step) return;
     if (step.must && !step.must(c)) { step.help(c); step.changed = true; lastBox = ''; return; }
@@ -194,7 +196,7 @@ export function createGuide({ esc, icon, toast, show, reveal, ctx }) {
     enter(i + 1, 1);
   }
   card.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-g]'); if (!b) return; const a = b.dataset.g;
+    const b = e.target.closest('[data-g]'); if (!b) return; const a = b.dataset.g; if (a !== 'quit' && Date.now() < calm) return;
     if (a === 'quit') quit(); if (a === 'next') next();
     if (a === 'back') { trail.pop(); const k = trail.pop() ?? 0; enter(k, 1); }
     if (a === 'end') stop(); if (a === 'nexttour') start(b.dataset.id);

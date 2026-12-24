@@ -246,13 +246,23 @@ Game-Profile, Repertoire, Ponziani-Playbook). Read them before big decisions; do
   soft shadows, smooth edges, lens blur; any movement stops it. Not on Low. Rooms: assets/photo/<room>_soft.jpg (lens blur is in the
   picture), _back.jpg (only for Sharp), _light.hdr (what shines up from below is the table). Method and targets: FLOW
   My-Chess-Mentor/Realistic-Board. Fill lamps must not mirror into the player view (the hall's moon did). Camera Seated shows the room.
-  LIVE 2026-12-23: new visitors and new profiles start on study_dusk; people who used the app before keep their look (boardview.js, OLD_START).
 - Guide (2026-12-23, Remy: "highlighted on the screen where I could go ... guide me step by step"): js/guide.js. Welcome on the first
   visit (not from a shared link), Guide button in the bar, Show me in every page header. TOURS = 8 tours of 5 to 7 steps; a step names the
   real element (sel), what it waits for (do: click, change, move, look) and when to leave it out (skip). The engine finds the element
   again every 120 ms, reopens closed windows (layout.js reveal), brings it back into view and never dead ends. Progress in mcm.guide.v1.
   A one-time card with the fight controls comes before the first fight. WHEN A PAGE CHANGES (ids, data-tab, new option): update its step,
   then walk every tour on desktop and phone: python3 tools/walk_guide.py (local server on port 8765, Playwright).
+- Realism round (2026-12-23, evening; Remy: "realism is my thing ... clean up all the shitty ones"):
+  Sound: js/sound.js plays real CC0 recordings (assets/sounds/<wood|stone|glass|metal>.wav, tools/build_piece_sounds.py): 8 placements,
+  3 light touches, king laid down; never the same twice in a row; pitch and strength by piece. NO bells, beeps or synth tones on the board.
+  Measured target: energy at 300 to 1,200 Hz, 20 dB down within 10 to 50 ms. soundPack(v): the set decides first, then the board.
+  Minigames use the fight kit (KIT map in sound.js).
+  Looks: default for everyone is crystal_night; freshLook() moves people off the old neon default once (lookV 2), later choices stay.
+  Crystal: about a third of the see-through light is scattered inside (body in photo_looks.js crystal()). 4 new themes: cafe_club, old_salon,
+  jade_palace, brass_lounge. New shapes tall and club in js/piece_shapes.js (Prof = lathe profile; parts marked alt take the other side's
+  material). Scanned rooms from Poly Haven HDRIs: tools/build_scanned_rooms.py; put the RIGS lamps where the photo's windows are.
+  OLDER in board_styles.js: what goes under "Older looks" in Look and feel. New looks must be realistic; do not add to the older ones.
+  Guide: the last card never puts a "go on" button where Next was, and ignores presses for 0.7 s.
 - Then: P7 optional Claude coach chat (parked by Remy 2026-12-15). Details in Feature-Map.md.
 - Rule (Remy, 2026-12-15): research before implementing anything new (what works, what to avoid), then build.
 

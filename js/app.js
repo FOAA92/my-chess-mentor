@@ -3,7 +3,7 @@ import './storage_guard.js';
 import { Engine, winPct } from './engine.js';
 import { GLYPH } from './board.js';
 import { BoardView, isPhone } from './boardview.js';
-import { STYLES, FINISHES, BOARDS, SCENES, MOTION, SOUNDS, THEMES } from './board_styles.js';
+import { STYLES, FINISHES, BOARDS, SCENES, MOTION, SOUNDS, THEMES, OLDER } from './board_styles.js';
 import { sound } from './sound.js';
 import { review, keyMoments, accuracy, LABELS, VERSION, isError } from './review.js';
 import { noteFor, debrief } from './coach.js';
@@ -1007,20 +1007,22 @@ let lookTab = 'themes', mySet = null, demo = null;
 const thumb = (kind, id) => `assets/thumbs/${kind}_${id}.webp`;
 const tile = (k, id, name, note, kind, sel, extra = '') => `<button class="tile${sel ? ' on' : ''}" data-k="${k}" data-v="${id}" aria-pressed="${sel}">
   <span class="pic"><img src="${thumb(kind, id)}" alt="" loading="lazy" onerror="this.remove()">${extra}</span><span class="nm">${esc(name)}</span>${note ? `<span class="nt">${esc(note)}</span>` : ''}</button>`;
+// Realistic choices first; older ones are one tap away, and open by themselves when one of them is in use.
+const shelf = (k, list, draw) => { const old = OLDER[k] || [], A = list.filter(([id]) => !old.includes(id)), B = list.filter(([id]) => old.includes(id)); return `<div class="tiles">${A.map(draw).join('')}</div>${B.length ? `<details class="olderlooks"${B.some(([id]) => id === board.v[k]) ? ' open' : ''}><summary>Older looks (${B.length})</summary><div class="tiles">${B.map(draw).join('')}</div></details>` : ''}`; };
 const seg = (k, opts) => `<div class="seg" role="group" data-k="${k}">${Object.entries(opts).map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(board.v[k]) === v}">${t}</button>`).join('')}</div>`;
 function drawLook() {
   const v = board.v, d3 = v.mode === '3d' && !board.failed, el = $('#s-look');
   const off = (only3d) => (only3d && !d3 ? ' off' : '');
   let body = '';
   if (lookTab === 'themes') body = `<p class="small">A theme sets the pieces, board, room, movement and sound in one tap. Change anything after and it becomes Custom.</p>
-    <div class="tiles">${Object.entries(THEMES).map(([id, t]) => tile('theme', id, t.name, `${STYLES[t.style].name}, ${FINISHES[t.set].name}, ${SCENES[t.scene].name}`, 'theme', v.theme === id)).join('')}</div>
+    ${shelf('theme', Object.entries(THEMES), ([id, t]) => tile('theme', id, t.name, `${STYLES[t.style].name}, ${FINISHES[t.set].name}`, 'theme', v.theme === id))}
     ${v.theme === 'custom' ? '<p class="small" style="margin-top:8px">Now: Custom (your own mix).</p>' : ''}`;
-  if (lookTab === 'pieces') body = `<span class="p-micro">Shape</span><div class="tiles">${Object.entries(STYLES).filter(([id, S]) => !S.optional || mySet).map(([id, S]) => tile('style', id, S.name, S.note, 'style', v.style === id)).join('')}</div>
+  if (lookTab === 'pieces') body = `<span class="p-micro">Shape</span>${shelf('style', Object.entries(STYLES).filter(([id, S]) => !S.optional || mySet), ([id, S]) => tile('style', id, S.name, S.note, 'style', v.style === id))}
     ${mySet ? '' : '<p class="small">Your own set appears here once its file is in the app (see the kit in FLOW).</p>'}<p class="small">Modern set: "A Beautiful Game" by Moeen Sayed and Mujtaba Sayed, Academy Software Foundation, CC BY 4.0.</p>
-    <span class="p-micro" style="margin-top:14px;display:block">Finish</span><div class="tiles">${Object.entries(FINISHES).map(([id, F]) => tile('set', id, F.name, id === 'classic' ? "The shape's own materials" : '', 'finish', v.set === id, `<i class="sw2" style="--w:${F.w};--b:${F.b}"></i>`)).join('')}</div>`;
-  if (lookTab === 'board') body = `<div class="tiles">${Object.entries(BOARDS).map(([id, B]) => tile('board', id, B.name, '', 'board', v.board === id, `<i class="chk2" style="--l:${B.l};--d:${B.d};--f:${B.frame}"></i>`)).join('')}</div>
+    <span class="p-micro" style="margin-top:14px;display:block">Finish</span>${shelf('set', Object.entries(FINISHES), ([id, F]) => tile('set', id, F.name, id === 'classic' ? "The shape's own materials" : '', 'finish', v.set === id, `<i class="sw2" style="--w:${F.w};--b:${F.b}"></i>`))}`;
+  if (lookTab === 'board') body = `${shelf('board', Object.entries(BOARDS), ([id, B]) => tile('board', id, B.name, '', 'board', v.board === id, `<i class="chk2" style="--l:${B.l};--d:${B.d};--f:${B.frame}"></i>`))}
     <span class="p-micro" style="margin-top:14px;display:block">Last move</span>${seg('highlight', MOTION.highlight.opts)}`;
-  if (lookTab === 'scene') body = `<p class="small">The room around the board. Rooms put the board on a table and light the pieces with that room's light.</p><div class="tiles">${Object.entries(SCENES).map(([id, S]) => tile('scene', id, S.name, S.note, 'scene', v.scene === id)).join('')}</div>
+  if (lookTab === 'scene') body = `<p class="small">The room around the board. Rooms put the board on a table and light the pieces with that room's light.</p>${shelf('scene', Object.entries(SCENES), ([id, S]) => tile('scene', id, S.name, S.note, 'scene', v.scene === id))}
     <span class="p-micro" style="margin-top:14px;display:block">Room background</span>${seg('backBlur', { sharp: 'Sharp', soft: 'Soft', blurred: 'Blurred' })}
     <p class="small">Sharp shows the room in full detail (best with the HD or Ultra graphics pack). Blurred keeps the eye on the board, like a camera's depth of field. Also used in Battle chess and the minigames.</p>`;
   if (lookTab === 'motion') body = ['anim', 'motion', 'capture'].map((k) => `<span class="p-micro">${MOTION[k].name}</span>${seg(k, MOTION[k].opts)}`).join('<div style="height:10px"></div>')
@@ -1029,7 +1031,7 @@ function drawLook() {
     <div class="p-sl" style="margin-top:10px"><div class="t">Volume <b>${v.volume}%</b></div><input class="p-range" type="range" min="0" max="100" step="5" value="${v.volume}" data-vol aria-label="Volume"></div>
     <span class="p-micro" style="margin-top:12px;display:block">Sound of the pieces</span>${seg('sound', SOUNDS)}
     <div class="acts"><button class="p-btn ghost" data-try="move">Move</button><button class="p-btn ghost" data-try="capture">Capture</button><button class="p-btn ghost" data-try="castle">Castle</button><button class="p-btn ghost" data-try="check">Check</button><button class="p-btn ghost" data-try="end">Game over</button></div>
-    <p class="small">Made live in your browser to match the board: wood knocks, stone clacks, glass rings, soft synth. No sound files.</p>`;
+    <p class="small">Real recordings of pieces being put down, never the same twice in a row. Heavier pieces land lower and firmer. A check is put down harder, and at the end the king is laid on its side. No bells or beeps.</p>`;
   if (lookTab === 'view') body = `<span class="p-micro">Board</span>${seg('mode', { '3d': '3D', '2d': '2D' })}${isPhone() ? '<p class="small">Phones start in 2D: easier to tap and lighter on memory. Tap 3D to try it; this phone then remembers your choice.</p>' : ''}
     <div class="${off(true)}"><span class="p-micro" style="margin-top:12px;display:block">Camera</span><div class="row">${seg('cam', { player: 'Player', low: 'Low', seat: 'Seated', top: 'From above' })}<button class="p-btn ghost" data-resetview>Reset</button></div>
     <span class="p-micro" style="margin-top:12px;display:block">Quality</span>${seg('quality', { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' })}

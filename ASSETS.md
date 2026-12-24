@@ -97,3 +97,33 @@ Study at dusk, Dark modern, Candlelit hall and Crystal night (js/photo_looks.js,
 | Walnut squares and frame | walnut*.webp | Poly Haven, "Walnut Veneer 02", https://polyhaven.com/a/walnut_veneer_02 | CC0 |
 | Oak table | oak*.webp | Poly Haven, "Oak Veneer 01", https://polyhaven.com/a/oak_veneer_01 | CC0 |
 | Wood, steel, marble, stone, gold and crystal of the pieces and boards | js/photo_looks.js (worked out in code) | Made for this app with Claude | Original work, GPL-3.0 with the app |
+
+## Board sounds (assets/sounds, 2026-12-23)
+
+Built by tools/build_piece_sounds.py from the public previews of these Freesound recordings, each marked Creative Commons 0
+on its page (checked 2026-12-23). Nothing else is used.
+
+| Used for | Recording | Author | Source | Licence |
+|---|---|---|---|---|
+| Wood | Chess Pieces Move (Close) | JJTaynos | https://freesound.org/s/733927/ | CC0 |
+| Wood | chess pieces.wav | simone_ds | https://freesound.org/s/366065/ | CC0 |
+| Wood | Chess Pieces | theunseenspirit | https://freesound.org/s/765866/ | CC0 |
+| Weight of stone, glass and metal pieces | Glass: Putting down 1 | Sheyvan | https://freesound.org/s/471914/ | CC0 |
+| Touch of stone | baduk2 (go stones) | Hongsungbock | https://freesound.org/s/840425/ | CC0 |
+| Touch of glass | Glass cup on wood | nyxlitten | https://freesound.org/s/824378/ | CC0 |
+| Touch of metal | Small Metal Object on Wooden Table | CheesyKirah | https://freesound.org/s/688725/ | CC0 |
+
+## Scanned rooms and woods (assets/photo, 2026-12-23)
+
+Built by tools/build_scanned_rooms.py. The two new piece shapes (js/piece_shapes.js) are made in code; their knights use the
+head of the Chess Set by Riley Queen listed above (CC0).
+
+| Asset | File | Source | Licence |
+|---|---|---|---|
+| Room: Old salon | salon_* | Poly Haven, "Combination Room" by Sergej Majboroda, https://polyhaven.com/a/combination_room | CC0 |
+| Room: Chess cafe | cafe_* | Poly Haven, "Comfy Cafe" by Sergej Majboroda, https://polyhaven.com/a/comfy_cafe | CC0 |
+| Room: Palace hall | palace_* | Poly Haven, "Old Hall" by Sergej Majboroda, https://polyhaven.com/a/old_hall | CC0 |
+| Room: Wooden lounge | lodge_* | Poly Haven, "Wooden Lounge" by Greg Zaal, https://polyhaven.com/a/wooden_lounge | CC0 |
+| Rosewood | rosewood*.webp | Poly Haven, "Rosewood Veneer1" by Jenelle van Heerden, https://polyhaven.com/a/rosewood_veneer1 | CC0 |
+| Mahogany (sapele) | mahogany*.webp | Poly Haven, "Sapele Veneer" by Jenelle van Heerden, https://polyhaven.com/a/sapele_veneer | CC0 |
+| Ash | ash*.webp | Poly Haven, "Ash Veneer" by Jenelle van Heerden, https://polyhaven.com/a/ash_veneer | CC0 |

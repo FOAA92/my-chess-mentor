@@ -97,6 +97,8 @@ export function loadStyle(id) {
       const board = g.scene.getObjectByName('Chessboard');
       if (board) { const bg = toFloat(board.geometry); bg.applyMatrix4(board.matrixWorld); bg.scale(16, 16, 16); bg.translate(0, -0.015 * 16, 0); bg.rotateY(Math.PI); st.board = { geo: bg, mat: board.material }; }
       st.knightYaw = Math.PI;
+    } else if (id === 'tall' || id === 'club') {   // turned in code (js/piece_shapes.js)
+      const [m, stn] = await Promise.all([import('./piece_shapes.js'), loadStyle('staunton')]); m.shapeStyle(st, id, stn);
     } else {
       geometricStyle(st);
     }

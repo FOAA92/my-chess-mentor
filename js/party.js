@@ -137,7 +137,7 @@ export async function runParty(opts) {
       if (S.done && phase !== 'end' && phase !== 'pause' && phase !== 'intro') {
         phase = 'end'; endT = 2.2; const r = S.result, w = r.winner === 'att' ? 0 : 1;
         if (stage.win) stage.win(w);
-        sound.play(w === youIdx || youIdx < 0 ? 'end' : 'ko');
+        sound.play(w === youIdx || youIdx < 0 ? 'win' : 'ko');
         banner(`${nm(F[w])} wins ${r.scores[w]} to ${r.scores[1 - w]}${r.tie ? ' (tie goes to the attacker)' : ''}`);
       }
       stage.draw(t, phase === 'play' || phase === 'end' ? dt : dt * 0.5); hud();

@@ -6,8 +6,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const ROOT = new URL('../assets/photo/', import.meta.url).href;
-export const PHOTO_SETS = ['boxwood', 'steel', 'marblegold', 'crystalnight'];
-export const PHOTO_BOARDS = ['walnutmaple', 'blackstone', 'marblegold', 'darkglass'];
 
 // Light per room. at: where the light stands; size: how wide it is (a wide light gives soft shadows).
 export const RIGS = {
@@ -15,6 +13,11 @@ export const RIGS = {
   modern: { env: 0.8, back: 0.85, exposure: 1, key: { at: [-9, 7, 1.5], c: '#f6f9ff', i: 2.05, size: 2.8 }, second: { at: [5, 7, -8], c: '#ffd0a0', i: 0.9, size: 2 }, fill: { at: [5, 6, 8], c: '#dfe8f5', i: 0.35 }, table: 'blackstone' },
   hall: { env: 0.8, back: 0.85, exposure: 1.1, key: { at: [-8, 5.6, 0.5], c: '#ffd3a6', i: 2.5, size: 1.2 }, second: { at: [8, 5.5, -2], c: '#ffc08a', i: 1.4, size: 1.2 }, fill: { at: [9.5, 10, 1], c: '#b4ccff', i: 1.15 }, table: 'oldstone' },
   night: { env: 4.4, back: 1.15, exposure: 1.22, key: { at: [6.5, 7.5, -3.5], c: '#e9eeff', i: 2.6, size: 1.6 }, second: { at: [-7.5, 5.5, -2.5], c: '#9a63ff', i: 1.9, size: 1.6 }, fill: { at: [-1, 9, 7], c: '#d3d0ff', i: 0.7 }, table: 'slate' },
+  // the scanned rooms: lamps stand where the windows and lights of the photograph are
+  salon: { env: 1, back: 0.8, exposure: 1.05, key: { at: [5.5, 6.5, -6], c: '#eef3ff', i: 2.6, size: 2.6 }, second: { at: [-6, 8, 3.5], c: '#ffd9a8', i: 1.5, size: 1.6 }, fill: { at: [1, 7, 9], c: '#ffe8cc', i: 0.4 }, table: 'mahogany' },
+  cafe: { env: 0.95, back: 0.8, exposure: 1.02, key: { at: [-6, 8.5, -1.5], c: '#fff1de', i: 2.4, size: 2 }, second: { at: [8, 5.5, -3], c: '#ffd29a', i: 1.1, size: 1.6 }, fill: { at: [3, 7, 9], c: '#f1f3ff', i: 0.35 }, table: 'cafemarble' },
+  palace: { env: 1, back: 0.75, exposure: 1.02, key: { at: [6, 6, -6.5], c: '#f2f6ff', i: 2.7, size: 2.6 }, second: { at: [-8.5, 5, -1.5], c: '#ffe0b4', i: 1.2, size: 2 }, fill: { at: [-1, 8, 8], c: '#fff3df', i: 0.35 }, table: 'honedpale' },
+  lodge: { env: 1, back: 0.85, exposure: 1.06, key: { at: [-6.5, 8, -2], c: '#ffdcb0', i: 2.7, size: 1.3 }, second: { at: [8, 5.5, -4.5], c: '#dfe9ff', i: 1.4, size: 2 }, fill: { at: [1, 7, 9], c: '#ffe6c8', i: 0.35 }, table: 'oak' },
 };
 
 // ---------- solid materials ----------
@@ -50,6 +53,27 @@ const RECIPES = {
     col = mix(vec3(0.005), vec3(0.021, 0.0205, 0.022), cl); col = mix(col, vec3(0.46, 0.43, 0.39), v * 0.75 + v2 * 0.35); rgh = 0.09 + 0.05 * cl;`,
   honedblack: `vec3 p = vObj; float n = fbm(p * 1.3), k = fine(fwidth(p.x * 60.0)), s = mix(0.5, vn(p * 60.0), k); col = vec3(0.0085, 0.009, 0.0105) * (0.7 + 0.8 * n) * (0.8 + 0.4 * s); rgh = 0.36 + 0.16 * n + 0.08 * s; hgt = (s * 0.5 + fbm(p * 12.0)) * 0.0022;`,
   honedpale: `vec3 p = vObj; float n = fbm(p * 1.8 + 4.0), k = fine(fwidth(p.x * 55.0)), s = mix(0.5, vn(p * 55.0), k); col = mix(vec3(0.27, 0.285, 0.29), vec3(0.40, 0.415, 0.415), n) * (0.9 + 0.2 * s); rgh = 0.36 + 0.14 * n; hgt = s * 0.0011;`,
+  maple: `vec3 p = vObj; float w = fbm(p * vec3(1.3, 0.3, 1.3)); float r = length(p.xz * vec2(1.0, 0.8) + vec2(1.2, 0.3)) + 0.2 * w; float ring = pow(0.5 + 0.5 * sin(r * 46.0 + 3.0 * w), 3.0); float k = fine(fwidth(p.x * 50.0)), fib = mix(0.5, vn(p * vec3(50.0, 2.6, 50.0)), k), curl = fbm(vec3(p.x * 3.0, p.y * 11.0, p.z * 3.0));
+    col = mix(vec3(0.68, 0.47, 0.25), vec3(0.55, 0.345, 0.155), ring * 0.45 + 0.35 * w) * (0.9 + 0.2 * fib) * (0.88 + 0.24 * curl); rgh = 0.3 + 0.12 * fib; hgt = fib * 0.0007;`,
+  rosewood: `vec3 p = vObj; float w = fbm(p * vec3(1.8, 0.45, 1.8)); float r = length(p.xz * vec2(1.0, 0.75) + vec2(0.7, 0.5)) + 0.3 * w; float band = 0.5 + 0.5 * sin(r * 78.0 + 5.0 * w), k = fine(fwidth(p.x * 60.0)), fib = mix(0.5, vn(p * vec3(60.0, 2.2, 60.0)), k), pore = smoothstep(0.78, 0.92, vn(p * vec3(64.0, 6.0, 64.0))) * k;
+    col = mix(vec3(0.135, 0.043, 0.0205), vec3(0.046, 0.0165, 0.0105), smoothstep(0.3, 0.95, band) * 0.85) * (0.75 + 0.5 * fib); col *= 1.0 - 0.5 * pore; rgh = 0.3 + 0.14 * fib; hgt = (fib * 0.5 - pore) * 0.0011;`,
+  bone: `vec3 p = vObj; float k = fine(fwidth(p.x * 48.0)), fl = smoothstep(0.76, 0.94, vn(p * vec3(48.0, 4.0, 48.0))) * k, cl = fbm(p * vec3(2.4, 1.2, 2.4)), age = fbm(p * 5.0 + 3.0);
+    col = mix(vec3(0.62, 0.50, 0.31), vec3(0.47, 0.335, 0.165), cl * 0.9); col = mix(col, vec3(0.40, 0.27, 0.13), fl * 0.5); col *= 0.88 + 0.22 * age; rgh = 0.3 + 0.1 * cl; hgt = -fl * 0.0012;`,
+  redbone: `vec3 p = vObj; float k = fine(fwidth(p.x * 48.0)), fl = smoothstep(0.76, 0.94, vn(p * vec3(48.0, 4.0, 48.0))) * k, cl = fbm(p * vec3(2.4, 1.2, 2.4)), age = smoothstep(0.52, 0.8, fbm(p * 4.0 + 5.0));
+    col = mix(vec3(0.185, 0.0125, 0.0085), vec3(0.075, 0.0045, 0.0045), cl); col = mix(col, vec3(0.29, 0.06, 0.028), age * 0.5); col = mix(col, vec3(0.05, 0.003, 0.003), fl * 0.7); rgh = 0.28 + 0.12 * cl; hgt = -fl * 0.0012;`,
+  jade: `vec3 p = vObj * 1.5 + 2.0; float a = fbm(p * 1.1 + 0.8 * fbm(p * 2.0)), b = fbm(p * 3.4 + 4.0), v = vein(p * 0.8, 0.12), sp = smoothstep(0.7, 0.86, vn(p * 9.0));
+    col = mix(vec3(0.007, 0.034, 0.021), vec3(0.036, 0.115, 0.066), smoothstep(0.25, 0.75, a)); col = mix(col, vec3(0.13, 0.24, 0.155), v * 0.4); col *= 0.75 + 0.5 * b; col = mix(col, vec3(0.006, 0.03, 0.018), sp * 0.4); rgh = 0.17 + 0.08 * b;`,
+  alabaster: `vec3 p = vObj; float w = fbm(p * 1.6), band = 0.5 + 0.5 * sin(p.y * 13.0 + p.x * 3.0 + 7.0 * w), v = vein(p * 1.2 + 3.0, 0.1), cl = fbm(p * 3.0 + 6.0);
+    col = mix(vec3(0.68, 0.54, 0.36), vec3(0.50, 0.30, 0.135), smoothstep(0.3, 0.95, band) * 0.75); col = mix(col, vec3(0.74, 0.65, 0.50), cl * 0.5); col = mix(col, vec3(0.30, 0.15, 0.06), v * 0.5); rgh = 0.2 + 0.07 * cl;`,
+  brass: `vec3 p = vObj; float a = atan(p.z, p.x), k = fine(fwidth(p.y * 120.0)), b = mix(0.5, vn(vec3(a * 1.4, p.y * 120.0, 3.0)), k), big = fbm(p * 2.6), pat = smoothstep(0.5, 0.78, fbm(p * 5.5 + 2.0)) * 0.55;
+    col = mix(vec3(0.83, 0.58, 0.23), vec3(0.60, 0.37, 0.115), big) * (0.9 + 0.16 * b); col = mix(col, vec3(0.20, 0.115, 0.045), pat); met = 1.0; rgh = 0.2 + 0.09 * b + 0.26 * pat + 0.05 * big; hgt = b * 0.0011;`,
+  bronze: `vec3 p = vObj; float big = fbm(p * 2.4), pat = smoothstep(0.52, 0.78, fbm(p * 5.0 + 7.0)), s = vn(p * 30.0) * fine(fwidth(p.x * 30.0));
+    col = mix(vec3(0.115, 0.062, 0.036), vec3(0.042, 0.027, 0.02), big); col = mix(col, vec3(0.23, 0.115, 0.058), pat * 0.5); met = 0.92; rgh = 0.3 + 0.14 * big + 0.08 * s; hgt = s * 0.0008;`,
+  slabcream: `vec3 p = vObj * 0.62; float id = h31(vec3(floor(vObj.x + 4.0), floor(vObj.z + 4.0), 7.0)); p += id * 31.0; if (id > 0.5) p.xz = p.zx; float v = vein(p, 0.09), v2 = vein(p * 2.4 + 5.0, 0.05), cl = fbm(p * 2.2);
+    col = mix(vec3(0.66, 0.575, 0.44), vec3(0.52, 0.42, 0.285), cl * 0.9); col = mix(col, vec3(0.32, 0.20, 0.10), v * 0.6); col = mix(col, vec3(0.74, 0.69, 0.60), v2 * 0.6); rgh = 0.12 + 0.06 * cl;`,
+  slabgreen: `vec3 p = vObj * 0.75; float id = h31(vec3(floor(vObj.x + 4.0), floor(vObj.z + 4.0), 9.0)); p += id * 23.0; float far = fine(fwidth(vObj.x) * 24.0), v = vein(p, 0.075) * far, v2 = vein(p * 2.6 + 4.0, 0.05) * far, cl = fbm(p * 2.6);
+    col = mix(vec3(0.007, 0.028, 0.018), vec3(0.028, 0.082, 0.052), cl); col = mix(col, vec3(0.30, 0.40, 0.32), v * 0.6 + v2 * 0.35); rgh = 0.1 + 0.05 * cl;`,
+  cafemarble: `vec3 p = vObj * 0.34 + 2.0; float v = vein(p, 0.1), v2 = vein(p * 2.3 + 5.0, 0.06), cl = fbm(p * 2.0); col = mix(vec3(0.50, 0.49, 0.475), vec3(0.36, 0.355, 0.35), cl); col = mix(col, vec3(0.13, 0.13, 0.135), v * 0.7 + v2 * 0.3); rgh = 0.2 + 0.08 * cl;`,
   slate: `vec3 p = vObj; float n = fbm(p * 0.9), r = fbm(p * vec3(3.2, 3.2, 5.0)), k = fine(fwidth(p.x * 40.0)), s = mix(0.5, vn(p * 40.0), k); col = vec3(0.017, 0.0175, 0.021) * (0.55 + 0.9 * n) * (0.8 + 0.4 * s); rgh = 0.34 + 0.3 * r; hgt = (r * 1.6 + s * 0.16) * 0.028;`,
   oldstone: `vec3 p = vObj; float n = fbm(p * 1.1), r = fbm(p * 5.0 + 2.0), k = fine(fwidth(p.x * 34.0)), s = mix(0.5, vn(p * 34.0), k), pit = smoothstep(0.62, 0.8, vn(p * 9.0)) * 0.6; col = mix(vec3(0.07, 0.056, 0.042), vec3(0.19, 0.155, 0.115), n * 0.6 + r * 0.5) * (0.72 + 0.4 * s) * (1.0 - 0.35 * pit); rgh = 0.78 + 0.16 * r; hgt = (r * 1.3 + s * 0.28 - pit * 0.7) * 0.03;`,
 };
@@ -89,6 +113,12 @@ export function pieceMats(id, tier, nmap) {
   if (id === 'boxwood') return { w: P({ clearcoat: 0.32, clearcoatRoughness: 0.24, ...n }, 'boxwood'), b: P({ clearcoat: 0.55, clearcoatRoughness: 0.2, ...n }, 'ebony'), wfx: '#ffe0b0', bfx: '#ffb070' };
   if (id === 'steel') return { w: P({ metalness: 1, envMapIntensity: 1.25 }, 'steel'), b: P({ metalness: 0.75, clearcoat: 0.25, clearcoatRoughness: 0.3, envMapIntensity: 1.3 }, 'blacksteel'), wfx: '#eef4ff', bfx: '#ffcf9a' };
   if (id === 'marblegold') return { w: P({ clearcoat: 0.7, clearcoatRoughness: 0.06, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color('#fff0dc') }, 'marblew'), b: P({ clearcoat: 0.8, clearcoatRoughness: 0.05 }, 'marbleb'), gold: new THREE.MeshPhysicalMaterial({ color: '#efbb62', metalness: 1, roughness: 0.26, envMapIntensity: 1.9 }), wfx: '#ffe9c4', bfx: '#ffc56a' };
+  // light goes a little way into bone, jade and alabaster and comes back out: a soft glow of the stone's own colour (sheen), never see-through
+  const soft = (c, k, o = {}) => ({ clearcoat: 0.5, clearcoatRoughness: 0.14, sheen: k, sheenRoughness: 0.55, sheenColor: new THREE.Color(c), ...o });
+  if (id === 'rosewood') return { w: P({ clearcoat: 0.4, clearcoatRoughness: 0.2 }, 'maple'), b: P({ clearcoat: 0.6, clearcoatRoughness: 0.16 }, 'rosewood'), wfx: '#ffe3b8', bfx: '#ff9a68' };
+  if (id === 'redbone') return { w: P(soft('#ffe2b4', 0.15), 'bone'), b: P(soft('#ff6a4c', 0.08), 'redbone'), wfx: '#fff0d2', bfx: '#ff7a5e' };
+  if (id === 'jade') return { w: P(soft('#ffd9a4', 0.3, { clearcoat: 0.7, clearcoatRoughness: 0.08 }), 'alabaster'), b: P(soft('#6fd39c', 0.16, { clearcoat: 0.8, clearcoatRoughness: 0.07 }), 'jade'), wfx: '#fff1d8', bfx: '#8dffc0' };
+  if (id === 'brass') return { w: P({ metalness: 1, envMapIntensity: 1.25 }, 'brass'), b: P({ metalness: 0.9, clearcoat: 0.3, clearcoatRoughness: 0.28, envMapIntensity: 1.35 }, 'bronze'), wfx: '#ffdf9a', bfx: '#ffb27a' };
   return { w: crystal(), b: edge(new THREE.MeshPhysicalMaterial({ color: '#050308', roughness: 0.06, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.7 }), new THREE.Color('#8f4dff'), 2.3, 0.8), wfx: '#efe6ff', bfx: '#b266ff' };
 }
 // Clear cut crystal, worked out for a turned piece: the ray bends on the way in, crosses the body, and at the far wall either
@@ -113,8 +143,10 @@ function crystal() {
         vec3 e = vRad + d * t, m = normalize(vec3(e.x, 0.22 * sin(e.y * 21.0), e.z)); vec3 o = refract(d, -m, eta); float loss = exp(-t * 0.35); if (dot(o, o) > 0.01) return roomLight(normalize(o)) * loss; vec3 k = reflect(d, -m); vec3 m2 = normalize(vec3(-m.x, 0.3, -m.z)); vec3 o2 = refract(k, -m2, eta); return roomLight(normalize(dot(o2, o2) > 0.01 ? o2 : reflect(k, m2))) * loss * 0.85; }
       void main() {`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 wn = inverseTransformDirection(normalize(normal), viewMatrix), wv = inverseTransformDirection(-normalize(vViewPosition), viewMatrix); float nv = saturate(-dot(wn, wv)), fr = 0.055 + 0.945 * pow(1.0 - nv, 5.0);
-        vec3 c = vec3(through(wv, wn, 1.50).r, through(wv, wn, 1.525).g, through(wv, wn, 1.55).b); float lm = dot(c, vec3(0.33)); c = mix(c, vec3(0.34, 0.33, 0.4), smoothstep(0.35, 1.3, fwidth(lm)) * 0.75); totalEmissiveRadiance += (c * 0.95 + vec3(0.02, 0.018, 0.026)) * (1.0 - fr) + vec3(0.62, 0.56, 0.8) * 0.14 * pow(1.0 - nv, 3.0); }`); };
-  m.customProgramCacheKey = () => 'crystalroom'; return m;
+        vec3 c = vec3(through(wv, wn, 1.50).r, through(wv, wn, 1.525).g, through(wv, wn, 1.55).b); float lm = dot(c, vec3(0.33)); c = mix(c, vec3(0.34, 0.33, 0.4), smoothstep(0.35, 1.3, fwidth(lm)) * 0.75); float body = smoothstep(0.16, 0.34, length(vRad.xz)) * 0.06 + 0.3;   // milky inside: about a third of what you would see through it is scattered in the crystal instead (Remy: a little less glassy)
+        vec3 lit = vec3(0.21, 0.19, 0.275) * (0.42 + 0.58 * saturate(wn.y * 0.5 + 0.5)) + cC1 * (0.10 + 0.30 * pow(saturate(dot(wn, cL1) * 0.6 + 0.4), 1.5)) + cC2 * (0.06 + 0.22 * pow(saturate(dot(wn, cL2) * 0.6 + 0.4), 1.5));
+        c = min(c, vec3(1.6)); totalEmissiveRadiance += mix(c * 0.95 + vec3(0.02, 0.018, 0.026), lit, body) * (1.0 - fr) + vec3(0.62, 0.56, 0.8) * 0.14 * pow(1.0 - nv, 3.0); }`); };
+  m.customProgramCacheKey = () => 'crystalroom3'; return m;
 }
 function edge(m, c, pow, k) {   // light caught in the edges of cut glass
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { eC: { value: c }, eK: { value: k } }); s.fragmentShader = 'uniform vec3 eC; uniform float eK;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += eC * eK * pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), ${pow.toFixed(1)});`); };
@@ -130,7 +162,7 @@ function goldRings(st, t) {
 }
 export function dressStyle(base, id, tier) {
   const nm = base.parts.w.p[0] && base.parts.w.p[0].mat.normalMap, m = pieceMats(id, tier, nm), st = { ...base, parts: { w: {}, b: {} } };
-  for (const c of ['w', 'b']) for (const t in base.parts[c]) { st.parts[c][t] = base.parts[c][t].map((p) => ({ geo: p.geo, mat: m[c] })); if (m.gold) st.parts[c][t].push({ geo: goldRings(base, t), mat: m.gold }); }
+  for (const c of ['w', 'b']) for (const t in base.parts[c]) { st.parts[c][t] = base.parts[c][t].map((p) => ({ geo: p.geo, mat: p.alt ? m[c === 'w' ? 'b' : 'w'] : m[c], alt: p.alt })); if (m.gold) st.parts[c][t].push({ geo: goldRings(base, t), mat: m.gold }); }
   st.turn = id !== 'crystalnight';   // round pieces are each turned a little, so no two show the same grain
   return { st, m: { own: true, wfx: new THREE.Color(m.wfx), bfx: new THREE.Color(m.bfx), list: [m.w, m.b, m.gold].filter(Boolean) } };
 }
@@ -168,6 +200,18 @@ export async function photoBoard(id, tier) {
     const gold = M({ color: '#f0be68', metalness: 1, roughness: 0.4, envMapIntensity: 2.4, emissive: '#3a2408', emissiveIntensity: 1 }, null, { k: 0.6, lod: 2 }), S = (r) => M({ clearcoat: 0.6, clearcoatRoughness: 0.05 }, r, { k: 1.25, lod: 1.1 });
     add(tiles(true, 0.018, 0.5), S('slabw')); add(tiles(false, 0.018, 0.5), S('slabb')); add(new THREE.BoxGeometry(8.04, 0.1, 8.04).translate(0, -0.053, 0), gold);
     add(frameGeo(4.02, 4.1, H - 0.03, 1), S('slabb'), true); add(frameGeo(4.1, 4.125, H - 0.028, 1), gold); add(frameGeo(4.125, half + 0.05, H, 0.22), S('slabb'), true); half += 0.05; labelCol = 'rgba(244,206,132,0.92)';
+  } else if (id === 'rosewoodash' || id === 'mahogany' || id === 'oakbrass') {
+    const N = { rosewoodash: ['ash', 'rosewood', '#e0c396', '#a08070', '#6a5548', 0.36, 0.3], mahogany: ['maple', 'mahogany', '#d6ab70', '#5a3a20', '#472c17', 0.34, 0.3], oakbrass: ['oak', 'oak', '#b79a72', '#3b3027', '#2b231d', 0.4, 0.36] }[id];
+    const [la, lan, da, dan] = await Promise.all([tex(N[0]), tex(N[0] + '_n', false), tex(N[1]), tex(N[1] + '_n', false)]), W = (map, nm, color, k) => M({ map, normalMap: nm, normalScale: V2(0.5), color, roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.18 }, null, { k, lod: 2.8 });
+    const metal = id === 'oakbrass', gap = metal ? 0.02 : 0.004; add(tiles(true, gap, N[5], true), W(la, lan, N[2], 0.9)); add(tiles(false, gap, N[6], true), W(da, dan, N[3], 0.9));
+    const line = metal ? M({ color: '#d9a550', metalness: 1, roughness: 0.32, envMapIntensity: 1.6 }, null, { k: 0.6, lod: 2 }) : W(la, lan, id === 'mahogany' ? '#e8c48c' : '#ecd7b0', 0.7);
+    add(new THREE.BoxGeometry(8.03, 0.1, 8.03).translate(0, -0.054, 0), metal ? line : new THREE.MeshStandardMaterial({ color: '#160a05', roughness: 0.8 }));
+    add(frameGeo(4.0, 4.09, H - 0.01, 0.16), W(da, dan, N[4], 0.8), true); add(frameGeo(4.09, 4.125, H - 0.008, 0.2), line); add(frameGeo(4.125, half + 0.04, H, 0.16), W(da, dan, N[4], 0.8), true); half += 0.04;   // a thin line of light wood or brass set into the frame
+    if (metal) labelCol = 'rgba(226,178,96,0.8)';
+  } else if (id === 'greenmarble') {
+    const S = (r) => M({ clearcoat: 0.6, clearcoatRoughness: 0.05 }, r, { k: 1.15, lod: 1.2 }), brass = M({ color: '#d9a550', metalness: 1, roughness: 0.34, envMapIntensity: 1.7 }, null, { k: 0.6, lod: 2 });
+    add(tiles(true, 0.012, 0.5), S('slabcream')); add(tiles(false, 0.012, 0.5), S('slabgreen')); add(new THREE.BoxGeometry(8.04, 0.1, 8.04).translate(0, -0.053, 0), brass);
+    add(frameGeo(4.02, 4.1, H - 0.02, 0.3), S('slabcream'), true); add(frameGeo(4.1, half + 0.05, H, 0.22), S('slabgreen'), true); half += 0.05; labelCol = 'rgba(236,214,164,0.75)';
   } else {
     const G = (color, rough, k) => M({ color, roughness: rough, metalness: 0.1, clearcoat: rough > 0.2 ? 0.12 : 1, clearcoatRoughness: 0.03, envMapIntensity: 0.8 }, null, { k, lod: rough > 0.2 ? 2.6 : 0.6 });
     add(tiles(true, 0.02, 1), G('#4f4c60', 0.46, 0.8)); add(tiles(false, 0.02, 1), G('#050409', 0.06, 1.7)); add(new THREE.BoxGeometry(8.03, 0.1, 8.03).translate(0, -0.056, 0), new THREE.MeshStandardMaterial({ color: '#000', emissive: '#8f3dff', emissiveIntensity: 2.3 }));
@@ -177,7 +221,7 @@ export async function photoBoard(id, tier) {
 }
 export async function photoTable(kind, y, tier) {
   const oct = tier === 'low' ? 2 : 4; let mat;
-  if (kind === 'oak') { const [d, n] = await Promise.all([tex('oak'), tex('oak_n', false)]); const D = d.clone(), N = n.clone(); [D, N].forEach((t) => { t.repeat.set(3.4, 2.6); t.rotation = Math.PI / 2; t.needsUpdate = true; }); mat = hook(new THREE.MeshPhysicalMaterial({ map: D, normalMap: N, normalScale: V2(0.9), color: '#7f6e58', roughness: 0.55, clearcoat: 0.18, clearcoatRoughness: 0.35 }), null, oct); } else mat = hook(new THREE.MeshPhysicalMaterial({ clearcoat: kind === 'oldstone' ? 0 : 0.12, clearcoatRoughness: 0.4 }), { blackstone: 'honedblack' }[kind] || kind, oct);
+  if (kind === 'oak' || kind === 'mahogany') { const [d, n] = await Promise.all([tex(kind), tex(kind + '_n', false)]); const D = d.clone(), N = n.clone(); [D, N].forEach((t) => { t.repeat.set(3.4, 2.6); t.rotation = Math.PI / 2; t.needsUpdate = true; }); mat = hook(new THREE.MeshPhysicalMaterial({ map: D, normalMap: N, normalScale: V2(0.9), color: kind === 'mahogany' ? '#4a2f1b' : '#7f6e58', roughness: kind === 'mahogany' ? 0.4 : 0.55, clearcoat: 0.18, clearcoatRoughness: 0.35 }), null, oct); } else mat = hook(new THREE.MeshPhysicalMaterial({ clearcoat: kind === 'oldstone' ? 0 : 0.12, clearcoatRoughness: 0.4 }), { blackstone: 'honedblack' }[kind] || kind, oct);
   const t = new THREE.Mesh(new RoundedBoxGeometry(26, 0.7, 19, 4, 0.14), mat); t.position.set(0, y - 0.35, -1); t.receiveShadow = true;
   if (kind === 'oldstone') {   // the hall's table: carved vines, mirrored tile by tile so no seam shows
     const [d, n] = await Promise.all([tex('carved'), tex('carved_n', false)]), D = d.clone(), N = n.clone(); [D, N].forEach((x) => { x.wrapS = x.wrapT = THREE.MirroredRepeatWrapping; x.repeat.set(2.5, 3.2); x.offset.set(0.25, 0.4); x.needsUpdate = true; });

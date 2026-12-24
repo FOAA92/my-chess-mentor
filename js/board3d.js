@@ -13,7 +13,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { GLYPH } from './board.js';
 import { loadBase, loadStyle, loadScene, loadPhotoRoom, pieceMaterials, fallbackStyle, buildBoard, buildTable, labels, radial, canvas, tex, F } from './board3d_assets.js';
 import { SCENES, DEFAULTS, migrate } from './board_styles.js';
-const PHOTO_SETS = ['boxwood', 'steel', 'marblegold', 'crystalnight'], PHOTO_BOARDS = ['walnutmaple', 'blackstone', 'marblegold', 'darkglass'];   // js/photo_looks.js
+const PHOTO_SETS = ['boxwood', 'steel', 'marblegold', 'crystalnight', 'rosewood', 'redbone', 'jade', 'brass'], PHOTO_BOARDS = ['walnutmaple', 'blackstone', 'marblegold', 'darkglass', 'rosewoodash', 'mahogany', 'greenmarble', 'oakbrass'];   // js/photo_looks.js
 import { breakPiece, warmBreak, dropBreak } from './board3d_break.js';
 
 const STRIKE = 0.76;   // a capturing piece lands on its target at this part of its move
